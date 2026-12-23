@@ -70,7 +70,12 @@ def register_provider(provider: Provider | None) -> None:
 
 
 def get_provider() -> Provider:
-	return _registered or SampleProvider()
+	"""A registered provider, else the site's key pool, else the labelled sample."""
+	if _registered:
+		return _registered
+	from cronbi_chat.ai import pool
+
+	return pool.provider_for_site() or SampleProvider()
 
 
 def output_label(response: AIResponse) -> str:

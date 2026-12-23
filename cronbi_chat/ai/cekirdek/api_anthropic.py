@@ -1,0 +1,113 @@
+"""Anthropic Messages API eşlemesi. Sürüm başlığı `2026-10-21`.
+
+Bu sürümde `temperature`, `top_p` ve `top_k` alanları 400 döndürür: hiçbiri gönderilmez.
+Güncel modellerde düşünme kendiliğinden açıktır: `thinking` alanı gönderilmez.
+Güncel modeller zorla araç seçimini reddeder: `tool_choice` gönderilmez.
+Yapılı çıktı `output_config.format` alanıyla istenir.
+"""
+
+from __future__ import annotations
+
+import json
+
+from . import hatalar
+from .hatalar import SaglayiciHatasi, Siniflama
+from .turler import (
+    API_ANTHROPIC,
+    BITIS_ARAC,
+    BITIS_KESILDI,
+    BITIS_REDDEDILDI,
+    BITIS_TAMAM,
+    ROL_ARAC,
+    ROL_ASISTAN,
+    AracCagrisi,
+    Istek,
+    Kullanim,
+    SaglayiciAyari,
+    Yanit,
+)
+
+SURUM_BASLIGI = "2026-10-21"
+YOL = "/v1/messages"
+
+BITISLER = {
+    "end_turn": BITIS_TAMAM,
+    "stop_sequence": BITIS_TAMAM,
+    "tool_use": BITIS_ARAC,
+    "max_tokens": BITIS_KESILDI,
+    # Girdi sığdı, çıktı bağlam penceresini doldurdu. Cevap yarımdır.
+    "model_context_window_exceeded": BITIS_KESILDI,
+    # Yalnız sunucu araçlarında görülür. Bu katman sunucu aracı kullanmaz.
+    "pause_turn": BITIS_KESILDI,
+    "refusal": BITIS_REDDEDILDI,
+}
+
+
+def _mesaj(m) -> dict:
+    if m.rol == ROL_ASISTAN:
+        if m.ham and m.ham.get("api") == API_ANTHROPIC:
+            # Düşünme blokları imzalarıyla ve sırasıyla geri gitmek zorundadır.
+            return {"role": "assistant", "content": m.ham["icerik"]}
+        icerik = [{"type": "text", "text": m.metin}] if m.metin else []
+        icerik += [{"type": "tool_use", "id": c.kimlik, "name": c.ad, "input": c.girdi} for c in m.arac_cagrilari]
+        return {"role": "assistant", "content": icerik}
+    icerik = []
+    if m.rol == ROL_ARAC:
+        # Araç sonuçları metinden önce gelir.
+        for s in m.arac_sonuclari:
+            blok = {"type": "tool_result", "tool_use_id": s.cagri_kimligi, "content": s.icerik}
+            if s.hata:
+                blok["is_error"] = True
+            icerik.append(blok)
+    if m.metin:
+        icerik.append({"type": "text", "text": m.metin})
+    return {"role": "user", "content": icerik}
+
+
+def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -> tuple:
+    secret_basliklar = {"x-api-key": key_degeri, "anthropic-version": SURUM_BASLIGI, "content-type": "application/json"}
+    govde: dict = {"model": model, "max_tokens": istek.en_cok_belirtec}
+    if istek.sistem:
+        govde["system"] = istek.sistem
+    govde["messages"] = [_mesaj(m) for m in istek.mesajlar]
+    if istek.araclar:
+        govde["tools"] = [{"name": a.ad, "description": a.aciklama, "input_schema": a.sema} for a in istek.araclar]
+    if istek.yapi is not None:
+        govde["output_config"] = {"format": {"type": "json_schema", "schema": istek.yapi}}
+    if istek.kullanici_izi:
+        govde["metadata"] = {"user_id": istek.kullanici_izi}
+    return ayar.taban_adres.rstrip("/") + YOL, secret_basliklar, govde
+
+
+def yanit_coz(govde: dict, istek: Istek) -> Yanit:
+    neden = govde.get("stop_reason")
+    if neden == "schema_enforcement_failed":
+        raise SaglayiciHatasi(Siniflama(hatalar.YANIT_BOZUK))
+    # `content` alanı yoksa yanıt bozuktur.
+    icerik = govde["content"]
+    metin = "".join(b.get("text", "") for b in icerik if b.get("type") == "text")
+    cagrilar = tuple(
+        AracCagrisi(kimlik=b["id"], ad=b["name"], girdi=b.get("input") or {}) for b in icerik if b.get("type") == "tool_use"
+    )
+    bitis = BITISLER.get(neden, BITIS_ARAC if cagrilar else BITIS_TAMAM)
+    yapi = None
+    if istek.yapi is not None and bitis == BITIS_TAMAM:
+        try:
+            yapi = json.loads(metin)
+        except ValueError:
+            raise SaglayiciHatasi(Siniflama(hatalar.YANIT_BOZUK)) from None
+    k = govde.get("usage") or {}
+    okuma, yazma = int(k.get("cache_read_input_tokens") or 0), int(k.get("cache_creation_input_tokens") or 0)
+    return Yanit(
+        metin=metin,
+        arac_cagrilari=cagrilar,
+        yapi=yapi,
+        bitis=bitis,
+        kullanim=Kullanim(
+            girdi=int(k.get("input_tokens") or 0) + okuma + yazma,
+            cikti=int(k.get("output_tokens") or 0),
+            onbellek_okuma=okuma,
+            onbellek_yazma=yazma,
+        ),
+        ham={"api": API_ANTHROPIC, "icerik": icerik},
+    )

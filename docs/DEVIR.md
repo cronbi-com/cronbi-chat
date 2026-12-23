@@ -17,6 +17,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 9. Gömülebilir sohbet modülünün ilk sürümü yazıldı: kanal listesi, mesajlar, mesaj gönderme ve alıntılı yanıt.
 10. Modüle açık ve koyu tema eklendi. Modül 320 × 480 piksel ekranda ölçümle denetleniyor.
 11. Sohbet tarafının 48 saatlik planı `docs/PLAN-48-SAAT.md` dosyasına yazıldı.
+12. Ortak AI çekirdeği kopyalandı ve Frappe 16 saklama katmanı yazıldı. Birden çok anahtar ve kendiliğinden geçiş sahte sağlayıcıyla çalışıyor.
 
 ## Kalan adımlar
 
@@ -24,7 +25,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 2. CRM sitesindeki “kod iste” ucu.
 3. Sohbet modülünün panellere yerleştirilmesi. CRM frontend'inde yerel bir deneme ekranı var, kod henüz gönderilmedi.
 4. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
-5. Gerçek AI sağlayıcısı, özetin ekranı ve yanıt taslağı.
+5. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
 6. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
 
 ## Dal ve commit
@@ -38,7 +39,9 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Denetim | Sonuç |
 |---|---|
 | Birim testleri | 33 testin 33'ü geçti. |
-| Site testleri | 106 testin 106'sı geçti. |
+| Site testleri | 118 testin 118'i geçti. |
+| Ortak AI çekirdeğinin kendi testleri | 186 testin 186'sı Frappe 16 ortamında geçti. Kopya denetimi geçti. |
+| AI bozma denemesi | 5 bozmanın 5'ini testler yakaladı. |
 | Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
 | Sohbet modülü, izole Chromium ve WebKit | 67 adımın 67'si geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |

@@ -35,7 +35,7 @@ Her iş ekran görüntüsüyle ve ölçümle doğrulanır. Ölçüm, hesaplanmı
 | 8 | Talep özetinin ekranı: kapsam, mod, kaynak ve etiket | Sırada |
 | 9 | Yanıt taslağı: insan düzeltir ve gönderir | Sırada |
 | 10 | Kanal özeti: kaçırılan mesajların özeti | Sırada |
-| 11 | AI saklama katmanı: Frappe'nin `Flow Provider` ve `Flow Model` kayıtlarının üstünde | Çekirdek bekleniyor |
+| 11 | AI saklama katmanı: Frappe'nin `Flow Provider` kayıtlarının üstünde | Bitti. Sahte sağlayıcıyla denendi. `Flow Model` eşlemesi çekirdeğin ikinci turunu bekliyor. |
 | 12 | 360, 375, 390, yatay telefon ve tablet ölçümleri | Sırada |
 | 13 | Raven'in kendi ekranının 320 piksel ölçümü ve bulgu listesi | Sırada |
 | 14 | Yeni kodun bağımsız incelemesi | Sırada |

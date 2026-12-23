@@ -1,0 +1,167 @@
+{
+ "actions": [],
+ "autoname": "prompt",
+ "creation": "2026-12-23 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "provider",
+  "label",
+  "source",
+  "api_key",
+  "sort_order",
+  "enabled",
+  "allowed_models",
+  "last_four",
+  "secret_version",
+  "state_section",
+  "status",
+  "status_until",
+  "consecutive_errors",
+  "circuit_until",
+  "circuit_count",
+  "limit_count",
+  "last_used",
+  "last_error_class"
+ ],
+ "fields": [
+  {
+   "description": "The provider code as in Flow Provider, for example anthropic.",
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Provider",
+   "reqd": 1
+  },
+  {
+   "description": "A short name for this key. It is shown in logs. The key itself never is.",
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label",
+   "reqd": 1
+  },
+  {
+   "default": "own",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "own\nflow",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key"
+  },
+  {
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Order"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "One model per line. Empty means every model.",
+   "fieldname": "allowed_models",
+   "fieldtype": "Small Text",
+   "label": "Allowed Models"
+  },
+  {
+   "fieldname": "last_four",
+   "fieldtype": "Data",
+   "label": "Last Four Characters",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secret_version",
+   "fieldtype": "Int",
+   "label": "Secret Version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "state_section",
+   "fieldtype": "Section Break",
+   "label": "State"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_until",
+   "fieldtype": "Float",
+   "label": "Status Until",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consecutive_errors",
+   "fieldtype": "Int",
+   "label": "Consecutive Errors",
+   "read_only": 1
+  },
+  {
+   "fieldname": "circuit_until",
+   "fieldtype": "Float",
+   "label": "Circuit Until",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "circuit_count",
+   "fieldtype": "Int",
+   "label": "Circuit Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "limit_count",
+   "fieldtype": "Int",
+   "label": "Limit Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_used",
+   "fieldtype": "Float",
+   "label": "Last Used",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error_class",
+   "fieldtype": "Data",
+   "label": "Last Error Class",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Cronbi Chat",
+ "name": "Cronbi Chat AI Key",
+ "naming_rule": "Set by user",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

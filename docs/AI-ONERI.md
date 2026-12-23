@@ -70,15 +70,29 @@ Karar 23 Aralık 2026 Çarşamba günü verildi:
 - Sohbet sitesinde saklama katmanını ben yazacağım: sağlayıcı ve anahtar kayıtları, şifreli anahtar alanı ve kullanım kaydı.
 - Anahtarı sohbet sitesinin süper yöneticisi girecek. Anahtar hiçbir uçtan geri dönmeyecek.
 
-Çekirdek henüz yazılıyor. Dosya yolları gelince kopyayı alacağım.
+## Ortak AI çekirdeği bu depoda
 
-## Yazılan ilk parça
+- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `1ce7368`.
+- Kopyadaki dosyalar düzenlenmez. `python -m cronbi_chat.ai.cekirdek.kopya denetle` komutu kopyanın değişmediğini denetler.
+- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 186 testi Frappe 16 ortamında geçti.
+- Saklama katmanı `cronbi_chat/ai/depo.py` dosyasındadır.
+- Sağlayıcılar Frappe'nin kendi `Flow Provider` kayıtlarıdır. O ekranda girilen anahtar sağlayıcının ilk anahtarıdır.
+- Ek anahtarlar “Cronbi Chat AI Key” kaydına girilir. Böylece bir sağlayıcının birden çok anahtarı olur.
+- Bir anahtarın sınırı dolunca havuz sıradaki anahtara kendiliğinden geçer. Geçiş “Cronbi Chat AI Transition” kaydına yazılır.
+- Her çağrı “Cronbi Chat AI Usage” kaydına yazılır. Kayıtta istek ve yanıt metni yoktur, anahtar da yoktur.
+- Site ve kişi başına günlük sınır “Cronbi Chat AI Settings” kaydından verilir.
+- Hiçbir anahtar yanıt veremezse özellik “Örnek çıktı” etiketli kural tabanlı çıktıyı gösterir.
+
+Bu parça yalnız sahte sağlayıcıyla denendi. Gerçek bir API anahtarıyla denenmedi.
+
+## Yazılan parçalar
 
 - Arayüz `cronbi_chat/ai/interface.py` dosyasındadır. Özellik `hizli`, `dengeli` ya da `guclu` kalite düzeyini ister.
 - “Örnek” uyarlayıcı aynı dosyadadır. Bu uyarlayıcı AI çağırmaz ve çıktısı her zaman “Örnek çıktı” etiketi taşır.
+- Havuz bağlantısı `cronbi_chat/ai/pool.py` dosyasındadır.
 - Talep özeti `cronbi_chat/ai/ticket_summary.py` dosyasındadır. Özet kapsamı, modu, kaynak mesajları ve etiketi birlikte döndürür.
 - Özet hiçbir mesaj yazmaz ve hiçbir kaydı değiştirmez. Kanalın üyesi olmayan kişi özeti alamaz.
-- Özetin ekranı henüz yok. Ekran panel frontend'iyle birlikte gelecek.
+- Özetin ekranı henüz yok.
 
 ## Bilmeniz gereken sınır
 

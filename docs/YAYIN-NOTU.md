@@ -29,13 +29,13 @@ Notta kişi adı yoktur. Görevler rol adıyla yazılmıştır.
 
 Raven 3.3.0, Frappe 16.56.0 ile açılmadı. Frappe'yi 16.68.0 sürümünün altına kurmayın.
 
-## Önemli uyarı: depo adı
+## Depo adı
 
-Bu deponun adı `raven` adıdır. Raven'in bench içindeki klasörünün adı da `raven` adıdır.
+Bu deponun adı `cronbi-chat` adıdır. Uygulamanın bench içindeki klasör adı `cronbi_chat` olur.
 
-- `bench get-app` komutu bu depoyla çalışınca Raven'in klasörünün üstüne yazmayı sorar.
-- Yayın sorumlusu Press'in bu depoyu hangi klasöre kopyaladığını önce deneme ortamında denetler.
-- Uygulamanın klasör adı `cronbi_chat` olmalıdır.
+Deponun eski adı `raven` idi. O ad Raven'in bench klasörüyle çakışıyordu. Ad 23 Aralık 2026 Çarşamba günü değişti.
+
+Yayın sorumlusu yine de deneme ortamında iki uygulamanın ayrı klasörde durduğunu denetler.
 
 ## Sıra
 
@@ -62,7 +62,7 @@ Kayıt açıldıktan sonra alan adı sorumlusu DevOps mühendisine haber verir.
 
 1. Press'te Frappe 16 ile yeni bir bench açın. Frappe sürümü en az 16.68.0 olsun.
 2. Bench'e Raven'i ekleyin. Kaynak `https://github.com/frappe/raven`, etiket `v3.3.0`.
-3. Bench'e bu uygulamayı ekleyin. Kaynak `https://github.com/cronbi-com/raven`, dal `main`.
+3. Bench'e bu uygulamayı ekleyin. Kaynak `https://github.com/cronbi-com/cronbi-chat`, dal `main`.
 4. Deneme ortamında iki uygulamanın da ayrı klasörde durduğunu denetleyin.
 5. Siteyi açın ve iki uygulamayı siteye kurun: önce `raven`, sonra `cronbi_chat`.
 6. Sitede zamanlayıcının açık olduğunu denetleyin.
@@ -183,7 +183,7 @@ Deneme betikleri anahtarı özel bir dosyadan okur. Bu dosyayı sunucuda bırakm
 
 ## Henüz bilinmeyenler
 
-- Press'in bu depoyu hangi klasör adıyla kopyaladığı.
+- Press'in bu depoyu `cronbi_chat` klasörüne kopyalayıp kopyalamadığı.
 - Press'in vekil sunucusunun başka adresten gelen canlı bağlantıya (socket) izin verip vermediği.
 - Vekil sunucunun arkasında istemci IP adresinin doğru görünüp görünmediği. Hız sınırı bu adrese göre çalışır.
 - Telefon bildirimi için Raven Cloud hesabının açılıp açılmayacağı.

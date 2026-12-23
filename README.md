@@ -25,33 +25,19 @@ Raven 3.3.0, Frappe 16.56.0 ile açılmadı. Bu yüzden alt sınır 16.68.0 sür
 
 ## Kurulum
 
-Dikkat: bu deponun adı `raven` adıdır. Raven'in bench içindeki klasörünün adı da `raven` adıdır.
-
-Bu depoyu `bench get-app` komutuyla kurmayın. Komut, Raven'in klasörünün üstüne yazmayı sorar. “Evet” derseniz Raven silinir.
-
-Bunun yerine şu adımları izleyin. Komutları bench klasöründe çalıştırın.
-
-1. Önce Raven'i kurun.
-2. Bu depoyu uygulamanın adıyla kopyalayın:
+Önce Raven'i kurun. Sonra bu uygulamayı kurun. Komutları bench klasöründe çalıştırın.
 
 ```bash
-git clone https://github.com/cronbi-com/raven apps/cronbi_chat
+bench get-app https://github.com/cronbi-com/cronbi-chat --branch main
 ```
-
-3. Uygulamayı Python ortamına kurun:
-
-```bash
-./env/bin/pip install -e apps/cronbi_chat
-```
-
-4. `sites/apps.txt` dosyasının sonuna `cronbi_chat` satırını ekleyin.
-5. Uygulamayı siteye kurun:
 
 ```bash
 bench --site siteniz install-app cronbi_chat
 ```
 
-İlk dört adım geçici bir kapta denendi. Frappe Press üzerinde kurulum denenmedi.
+İlk komut, Raven kurulu geçici bir kapta denendi. Komut uygulamayı `apps/cronbi_chat` klasörüne kurdu ve Raven'e dokunmadı.
+
+Frappe Press üzerinde kurulum denenmedi.
 
 Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 

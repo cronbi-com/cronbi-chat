@@ -24,7 +24,7 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 
 ## Dal ve commit
 
-- Depo <https://github.com/cronbi-com/raven> adresindedir. Ana dal `main` dalıdır.
+- Depo <https://github.com/cronbi-com/cronbi-chat> adresindedir. Ana dal `main` dalıdır.
 - Son commit'i `git log -1` komutu gösterir. Süren iş `feat/kurulum-ve-yayin-notu` dalındadır.
 - CRM tarafının kodu ayrı depodadır. O kod henüz gönderilmedi.
 
@@ -84,7 +84,7 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Sistem hesabı (Administrator) özel kanalları göremez. Bu, Raven'in doğru davranışıdır.
 - Yeni kullanıcı ilk girişte Raven'in “Profilinizi oluşturun” ekranını görür.
 - Telefon bildirimi Raven Cloud aktarma hizmetini ister.
-- Bu deponun adı Raven'in bench klasörüyle aynıdır. `bench get-app` komutu Raven'in üstüne yazmayı sorar. Güvenli kurulum adımları `README.md` dosyasındadır.
+- Deponun eski adı `raven` idi. O adla `bench get-app` komutu Raven'in üstüne yazmayı soruyordu. Ad `cronbi-chat` oldu ve komut artık Raven'e dokunmuyor.
 - Başka adresten gelen canlı bağlantı (socket) sunucu ayarına bağlıdır. Paneldeki sohbet yeni mesajı kısa aralıkla soracak.
 
 ## Sıradaki tek adım

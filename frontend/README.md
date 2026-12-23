@@ -26,6 +26,7 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Bir mesajı alıntılayarak yanıtlar. Alıntılanan mesaj yanıtın üstünde görünür.
 - Konu dizisini açar.
 - Sohbet açılamazsa hata göstermez, panele gizlenmesini söyler.
+- Açık ve koyu temayı destekler. Panel temayı `tema` seçeneğiyle ya da `temaAyarla` işleviyle seçer.
 
 ## Modülde henüz olmayanlar
 
@@ -45,6 +46,7 @@ const baglanti = window.CronbiSohbet.sohbetModulunuBagla(oge, {
   modulAdresi: '/sohbet-modul/',
   kodAl: async () => kod, // panelin backend'inden tek kullanımlık kod
   gizle: () => {}, // sohbet açılamazsa panel sohbeti gizler
+  tema: 'sistem', // 'sistem', 'acik' ya da 'koyu'
 });
 baglanti.kaldir();
 ```

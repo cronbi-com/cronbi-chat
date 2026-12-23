@@ -11,7 +11,9 @@
  *     modulAdresi: '/sohbet-modul/',      // bu dosyanın durduğu klasör
  *     kodAl: async () => '...' ya da null, // panelin backend'inden tek kullanımlık kod
  *     gizle: () => {},                     // sohbet açılamazsa panel sohbeti gizler
+ *     tema: 'sistem',                      // 'sistem', 'acik' ya da 'koyu'
  *   });
+ *   baglanti.temaAyarla('koyu');
  *   baglanti.kaldir();
  *
  * Oturum belirteci yalnız bellekte durur. Adrese, çereze ve tarayıcı deposuna yazılmaz.
@@ -84,7 +86,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
   const zamanlayicilar = new Set();
   const temizlikler = [];
 
-  const kok = oge('section', { class: 'cronbi-sohbet', 'aria-label': 'Sohbet', 'data-duzen': 'dar' });
+  const TEMALAR = ['sistem', 'acik', 'koyu'];
+  const temaSec = (tema) => (TEMALAR.includes(tema) ? tema : 'sistem');
+  const kok = oge('section', {
+    class: 'cronbi-sohbet', 'aria-label': 'Sohbet', 'data-duzen': 'dar', 'data-tema': temaSec(secenekler.tema),
+  });
   const stil = oge('link', { rel: 'stylesheet', href: new URL('sohbet-modulu.css', new URL(modulAdresi, location.href)).href });
   document.head.append(stil);
   temizlikler.push(() => stil.remove());
@@ -375,6 +381,10 @@ export function sohbetModulunuBagla(kap, secenekler) {
 
   return {
     hazir,
+    /** Panel temasını değiştirince modül de değişir. */
+    temaAyarla(tema) {
+      kok.dataset.tema = temaSec(tema);
+    },
     kaldir() {
       durum.kapandi = true;
       durum.belirtec = null;

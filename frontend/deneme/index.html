@@ -19,6 +19,7 @@
       window.baglanti = window.CronbiSohbet.sohbetModulunuBagla(document.getElementById('kap'), {
         sohbetAdresi: ayar.get('sohbet') || 'http://chat.localhost:8520',
         modulAdresi: '../sohbet-modulu/',
+        tema: ayar.get('tema') || 'sistem',
         kodAl: async () => {
           if (ayar.get('kod') === 'yok') return null;
           const yanit = await fetch('/sohbet-yerel/kod', { method: 'POST' });

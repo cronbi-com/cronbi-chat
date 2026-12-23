@@ -51,6 +51,7 @@ Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 | `docs/YAYIN-NOTU.md` | Canlıya alma adımları ve zamanlayıcının hazır işleri |
 | `docs/DEVIR.md` | İşin durumu: biten, kalan ve test sonuçları |
 | `frontend/README.md` | Panele gömülen sohbet modülü |
+| `docs/PLAN-48-SAAT.md` | Sohbet tarafının 48 saatlik planı ve ölçütleri |
 
 ## Gizlilik
 

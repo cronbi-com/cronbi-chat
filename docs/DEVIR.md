@@ -15,6 +15,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 7. Kaynak kurulumu tek oturum ayarını da kuruyor. Kurulum hesabı olmayan kişiyi listeye almıyor.
 8. Kanal yapısı ve kişi listesi depoya girdi. Her `bench migrate` komutu ikisini de siteye uyguluyor. Bir site kendi listesini kullanabilir.
 9. Gömülebilir sohbet modülünün ilk sürümü yazıldı: kanal listesi, mesajlar, mesaj gönderme ve alıntılı yanıt.
+10. Modüle açık ve koyu tema eklendi. Modül 320 × 480 piksel ekranda ölçümle denetleniyor.
+11. Sohbet tarafının 48 saatlik planı `docs/PLAN-48-SAAT.md` dosyasına yazıldı.
 
 ## Kalan adımlar
 
@@ -36,9 +38,9 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Denetim | Sonuç |
 |---|---|
 | Birim testleri | 33 testin 33'ü geçti. |
-| Site testleri | 105 testin 105'i geçti. |
+| Site testleri | 106 testin 106'sı geçti. |
 | Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
-| Sohbet modülü, izole Chromium ve WebKit | 41 adımın 41'i geçti. Genişlikler 320 ve 1280 pikseldir. |
+| Sohbet modülü, izole Chromium ve WebKit | 67 adımın 67'si geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
 | Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |
 | Tek oturum, gerçek HTTP | 19 denemenin 19'u beklenen yanıtı verdi. |

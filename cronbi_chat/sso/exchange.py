@@ -129,7 +129,7 @@ def issue(headers: Mapping[str, str], body: bytes, now: float | None = None, ip:
 		LOG,
 		{"source": source.name, "email": user, "status": ["!=", "Refused"], "creation": [">=", since]},
 	)
-	if recent >= MAX_CODES_PER_PERSON:
+	if recent >= codes_per_person():
 		refuse(429, "too-many")
 
 	code = secrets.token_urlsafe(32)
@@ -199,6 +199,18 @@ def redeem(code: str | None, origin: str, now: datetime | None = None, ip: str |
 		},
 	)
 	return {"access_token": access_token, "expires_in": SESSION_LIFETIME_SECONDS, "user": row.email}
+
+
+def codes_per_person() -> int:
+	"""How many codes one person may get from one source in ten minutes.
+
+	A site can set its own number with `cronbi_chat_sso_codes_per_person`.
+	"""
+	try:
+		own = int(frappe.conf.get("cronbi_chat_sso_codes_per_person") or 0)
+	except (TypeError, ValueError):
+		own = 0
+	return own if own > 0 else MAX_CODES_PER_PERSON
 
 
 def _refusal_reason(row, origin: str, now: datetime) -> str:

@@ -14,6 +14,8 @@
   --cs-vurgu-ustu: #ffffff;
   --cs-cizgi: #d5dbe1;
   --cs-hata: #a12a2a;
+  --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #000);
+  --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #000);
   --cs-boyut: 1rem;
   --cs-boyut-kucuk: 0.875rem;
   --cs-boyut-baslik: 1.125rem;
@@ -38,6 +40,42 @@
   line-height: 1.45;
   text-align: start;
 }
+/*
+ * Koyu tema. Panel temayı kendisi seçebilir: data-tema="koyu" ya da "acik".
+ * Seçmezse (data-tema="sistem") cihazın tercihi geçerlidir.
+ * Renkler iki yerde aynıdır: CSS, bir kuralı iki koşula birden bağlayamaz.
+ */
+.cronbi-sohbet[data-tema="koyu"] {
+  --cs-zemin: #14171a;
+  --cs-zemin-ikinci: #20252b;
+  --cs-zemin-secili: #1f3a34;
+  --cs-metin: #eef1f4;
+  --cs-metin-ikinci: #aab3bd;
+  --cs-vurgu: #5fd0bb;
+  --cs-vurgu-ustu: #0b1f1b;
+  --cs-cizgi: #3a424b;
+  --cs-hata: #ff9a9a;
+  --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
+  --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .cronbi-sohbet[data-tema="sistem"] {
+    --cs-zemin: #14171a;
+    --cs-zemin-ikinci: #20252b;
+    --cs-zemin-secili: #1f3a34;
+    --cs-metin: #eef1f4;
+    --cs-metin-ikinci: #aab3bd;
+    --cs-vurgu: #5fd0bb;
+    --cs-vurgu-ustu: #0b1f1b;
+    --cs-cizgi: #3a424b;
+    --cs-hata: #ff9a9a;
+    --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
+    --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
+    color-scheme: dark;
+  }
+}
+
 .cronbi-sohbet *,
 .cronbi-sohbet *::before,
 .cronbi-sohbet *::after { box-sizing: border-box; }
@@ -236,8 +274,8 @@
   color: var(--cs-vurgu-ustu);
   font-weight: 600;
 }
-.cronbi-sohbet .cs-gonder:hover { background: color-mix(in srgb, var(--cs-vurgu) 88%, #000); }
-.cronbi-sohbet .cs-gonder:active { background: color-mix(in srgb, var(--cs-vurgu) 76%, #000); }
+.cronbi-sohbet .cs-gonder:hover { background: var(--cs-vurgu-gel); }
+.cronbi-sohbet .cs-gonder:active { background: var(--cs-vurgu-bas); }
 
 /*
  * Klavye odağı. Görünür odak yalnız Tab ile açılır.

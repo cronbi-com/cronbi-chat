@@ -14,8 +14,8 @@ const adim = (ad, ok, not = '') => { ok ? gecen++ : kalan++; console.log(`${ok ?
 const browser = await (motorAdi === 'webkit' ? webkit : chromium).launch();
 console.log('tarayici', motorAdi, browser.version());
 
-async function ac(genislik, yukseklik, sorgu = '') {
-  const context = await browser.newContext({ viewport: { width: genislik, height: yukseklik }, locale: 'tr-TR' });
+async function ac(genislik, yukseklik, sorgu = '', ayar = {}) {
+  const context = await browser.newContext({ viewport: { width: genislik, height: yukseklik }, locale: 'tr-TR', ...ayar });
   const page = await context.newPage();
   const istekler = [], hatalar = [];
   page.on('request', (r) => istekler.push(r.url()));
@@ -141,6 +141,68 @@ async function ac(genislik, yukseklik, sorgu = '') {
   adim('1280: sayfa yana taşmıyor', (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1);
   adim('1280: konsolda hata yok', hatalar.length === 0, hatalar.slice(0, 2).join(' || '));
   await page.screenshot({ path: process.env.KANIT ? `${process.env.KANIT}/modul-${motorAdi}-1280.png` : undefined }).catch(() => {});
+  await context.close();
+}
+
+// --- iPhone 4 ekranı (320 x 480): ölçümler, tema ve hareket ----------------------
+const KARSITLIK = `(() => {
+  const ayir = (r) => { const m = r.match(/[\\d.]+/g).map(Number); return m.length >= 3 ? m : [0, 0, 0]; };
+  const isik = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const zemin = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; const p = ayir(c); if (!(c.startsWith('rgba') && p[3] === 0) && c !== 'transparent') return p; } return [255, 255, 255]; };
+  let enDusuk = 99, kim = '';
+  for (const e of document.querySelectorAll('.cronbi-sohbet *')) {
+    if (!e.offsetParent || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const a = isik(ayir(getComputedStyle(e).color)), b = isik(zemin(e));
+    const oran = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (oran < enDusuk) { enDusuk = oran; kim = e.className + ':' + e.textContent.trim().slice(0, 20); }
+  }
+  return { enDusuk: Math.round(enDusuk * 100) / 100, kim, kokZemin: getComputedStyle(document.querySelector('.cronbi-sohbet')).backgroundColor };
+})()`;
+for (const tema of ['light', 'dark']) {
+  const { context, page, hatalar } = await ac(320, 480, '', { colorScheme: tema });
+  const kanal = page.getByRole('button', { name: /segika-crm/ });
+  await kanal.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  const liste = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet'), ust = kok.querySelector('.cs-ust'), satir = kok.querySelector('.cs-satir');
+    const s = getComputedStyle(satir), u = getComputedStyle(ust);
+    return { ustYukseklik: ust.getBoundingClientRect().height, satirYukseklik: satir.getBoundingClientRect().height, satirIc: parseFloat(s.paddingLeft), ustIc: parseFloat(u.paddingLeft), baslikSol: ust.querySelector('.cs-baslik').getBoundingClientRect().left, adSol: satir.querySelector('.cs-satir-ad').getBoundingClientRect().left, sure: s.transitionDuration, egri: s.transitionTimingFunction, ozellik: s.transitionProperty };
+  });
+  adim(`iPhone 4 ${tema}: üst şerit ve satır en az 56 piksel`, liste.ustYukseklik >= 56 && liste.satirYukseklik >= 56, `üst ${liste.ustYukseklik}px, satır ${liste.satirYukseklik}px`);
+  adim(`iPhone 4 ${tema}: yan boşluk 16 piksel ve başlık ile satır aynı hizada`, liste.satirIc === 16 && liste.ustIc === 16 && Math.abs(liste.baslikSol - liste.adSol) < 0.5, `satır ${liste.satirIc}px, üst ${liste.ustIc}px, hiza farkı ${Math.abs(liste.baslikSol - liste.adSol)}px`);
+  adim(`iPhone 4 ${tema}: geçiş süresi sıfırdan büyük ve eğri simetrik`, liste.sure.split(',').every((d) => parseFloat(d) > 0) && liste.egri.includes('cubic-bezier(0.65, 0, 0.35, 1)') && !liste.ozellik.includes('all'), `${liste.sure} | ${liste.egri} | ${liste.ozellik}`);
+  const k1 = await page.evaluate(KARSITLIK);
+  adim(`iPhone 4 ${tema}: liste metninin karşıtlığı en az 4,5`, k1.enDusuk >= 4.5, `${k1.enDusuk} (${k1.kim})`);
+  const koyuMu = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).map(Number); return (r + g + b) / 3 < 80; };
+  adim(`iPhone 4 ${tema}: zemin temaya uyuyor`, koyuMu(k1.kokZemin) === (tema === 'dark'), k1.kokZemin);
+
+  await kanal.click();
+  await page.getByText('TLP-0001').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  const konusma = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet'), yaz = kok.querySelector('.cs-yaz'), kutu = kok.querySelector('.cs-kutu'), gonder = kok.querySelector('.cs-gonder'), liste = kok.querySelector('.cs-mesajlar'), ust = kok.querySelector('.cs-konusma .cs-ust');
+    const y = yaz.getBoundingClientRect(), l = liste.getBoundingClientRect(), u = ust.getBoundingClientRect();
+    const mesajlar = [...kok.querySelectorAll('.cs-mesaj')].map((m) => m.getBoundingClientRect());
+    return { yazAlt: y.bottom, pencere: innerHeight, kutuYukseklik: kutu.getBoundingClientRect().height, gonderYukseklik: gonder.getBoundingClientRect().height, gonderGenislik: gonder.getBoundingClientRect().width, listeYukseklik: l.height, ustAlt: u.bottom, listeUst: l.top, aralik: mesajlar.length > 1 ? mesajlar[1].top - mesajlar[0].bottom : 12, mesajSol: mesajlar[0]?.left, mesajSag: innerWidth - (mesajlar[0]?.right ?? 0), tasma: document.documentElement.scrollWidth - innerWidth };
+  });
+  adim(`iPhone 4 ${tema}: mesaj kutusu ekranın içinde`, konusma.yazAlt <= konusma.pencere + 0.5, `alt kenar ${konusma.yazAlt}px, ekran ${konusma.pencere}px`);
+  adim(`iPhone 4 ${tema}: mesaj kutusu ve gönder düğmesi en az 44 piksel`, konusma.kutuYukseklik >= 44 && konusma.gonderYukseklik >= 44 && konusma.gonderGenislik >= 44, `kutu ${konusma.kutuYukseklik}px, düğme ${konusma.gonderGenislik}x${konusma.gonderYukseklik}px`);
+  adim(`iPhone 4 ${tema}: mesaj alanı ekranın en az yarısı`, konusma.listeYukseklik >= konusma.pencere * 0.5, `${konusma.listeYukseklik}px`);
+  adim(`iPhone 4 ${tema}: mesajlar arası boşluk 12 piksel, yan boşluk 16 piksel`, Math.abs(konusma.aralik - 12) < 0.5 && Math.abs(konusma.mesajSol - 16) < 0.5 && konusma.mesajSag >= 15.5, `aralık ${konusma.aralik}px, sol ${konusma.mesajSol}px, sağ ${konusma.mesajSag}px`);
+  adim(`iPhone 4 ${tema}: üst şerit ile mesaj alanı arasında boşluk yok`, Math.abs(konusma.listeUst - konusma.ustAlt) < 0.5 && konusma.tasma <= 0);
+  const k2 = await page.evaluate(KARSITLIK);
+  adim(`iPhone 4 ${tema}: konuşma metninin karşıtlığı en az 4,5`, k2.enDusuk >= 4.5, `${k2.enDusuk} (${k2.kim})`);
+  adim(`iPhone 4 ${tema}: konsolda hata yok`, hatalar.length === 0, hatalar.slice(0, 2).join(' || '));
+  await page.screenshot({ path: process.env.KANIT ? `${process.env.KANIT}/modul-${motorAdi}-iphone4-${tema}.png` : undefined }).catch(() => {});
+  await context.close();
+}
+
+// --- Ev sahibi temayı kendisi seçebilir; az hareket tercihi geçişi kapatır -------------
+{
+  const { context, page } = await ac(320, 480, '?tema=koyu', { colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: /segika-crm/ }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  const d = await page.evaluate(() => { const kok = document.querySelector('.cronbi-sohbet'); const [r, g, b] = getComputedStyle(kok).backgroundColor.match(/[\d.]+/g).map(Number); return { koyu: (r + g + b) / 3 < 80, sure: getComputedStyle(kok.querySelector('.cs-satir')).transitionDuration }; });
+  adim('tema seçeneği: panel koyu temayı zorlayabiliyor', d.koyu);
+  adim('az hareket tercihi: geçiş kapalı', d.sure.split(',').every((x) => parseFloat(x) === 0), d.sure);
   await context.close();
 }
 

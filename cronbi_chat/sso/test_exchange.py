@@ -1,5 +1,6 @@
 import json
 import time
+from unittest.mock import patch
 from datetime import timedelta
 
 import frappe
@@ -145,6 +146,16 @@ class TestExchange(IntegrationTestCase):
 			exchange.redeem(code, ORIGIN_A)
 		self.assertEqual((caught.exception.status, caught.exception.code), (503, "not-ready"))
 		self.assertEqual(frappe.db.count("OAuth Client", {"app_name": exchange.OAUTH_CLIENT_NAME}), 0)
+
+	def test_site_can_set_its_own_limit_per_person(self):
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 2}):
+			self.issue(request_id="r-ayar-1")
+			self.issue(request_id="r-ayar-2")
+			self.assert_issue_refused(429, "too-many", request_id="r-ayar-3")
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": "bozuk"}):
+			self.assertEqual(exchange.codes_per_person(), exchange.MAX_CODES_PER_PERSON)
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 0}):
+			self.assertEqual(exchange.codes_per_person(), exchange.MAX_CODES_PER_PERSON)
 
 	def test_one_site_cannot_use_up_the_limit_of_another_site(self):
 		frappe.set_user("Administrator")

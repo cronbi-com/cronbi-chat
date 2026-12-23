@@ -1,0 +1,14 @@
+# Özel dosyalar: gerçek kişi adları, parolalar ve yerel ayarlar depoya girmez.
+/ozel/
+.env
+.env.*
+!.env.example
+*.pyc
+__pycache__/
+*.egg-info/
+node_modules/
+dist/
+dist-*/
+.DS_Store
+.serena/
+/kanit/

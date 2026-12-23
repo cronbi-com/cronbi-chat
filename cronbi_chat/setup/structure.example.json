@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "admins": ["yonetici@ornek.test"],
+  "people": [
+    { "email": "yonetici@ornek.test", "full_name": "Deniz Yönetici", "groups": [] },
+    { "email": "gelistirici1@ornek.test", "full_name": "Ada Geliştirici", "groups": ["yazilim"] },
+    { "email": "gelistirici2@ornek.test", "full_name": "Bora Geliştirici", "groups": ["yazilim", "devops"] },
+    { "email": "destek1@ornek.test", "full_name": "Cem Destek", "groups": ["a-sirketi-destek"] },
+    { "email": "saha1@ornek.test", "full_name": "Derya Saha", "groups": ["b-sirketi-saha"] },
+    { "email": "destek2@ornek.test", "full_name": "Ege Destek", "groups": ["b-sirketi-destek"] }
+  ],
+  "workspaces": [
+    {
+      "name": "Departmanlar",
+      "type": "Private",
+      "channels": [
+        { "name": "dev", "type": "Private", "members": ["yazilim"] },
+        { "name": "devops", "type": "Private", "members": ["devops"] }
+      ]
+    },
+    {
+      "name": "Helpdesk",
+      "type": "Private",
+      "channels": [
+        { "name": "a sirketi crm", "type": "Private", "members": ["a-sirketi-destek"] },
+        { "name": "b sirketi crm", "type": "Private", "members": ["b-sirketi-destek", "b-sirketi-saha"] }
+      ]
+    }
+  ]
+}

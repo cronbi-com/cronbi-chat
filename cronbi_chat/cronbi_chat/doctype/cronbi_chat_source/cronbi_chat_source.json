@@ -1,0 +1,146 @@
+{
+ "actions": [],
+ "autoname": "field:source_key",
+ "creation": "2026-12-23 17:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_key",
+  "title",
+  "enabled",
+  "base_url",
+  "signing_key",
+  "bot",
+  "routes_section",
+  "routes",
+  "rotation_section",
+  "previous_signing_key",
+  "previous_key_valid_until",
+  "sso_section",
+  "sso_enabled",
+  "allowed_origins",
+  "sso_users"
+ ],
+ "fields": [
+  {
+   "description": "Short id of the CRM site, for example a-sirketi.",
+   "fieldname": "source_key",
+   "fieldtype": "Data",
+   "label": "Source Key",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "Ticket links must start with this address.",
+   "fieldname": "base_url",
+   "fieldtype": "Data",
+   "label": "Base URL",
+   "reqd": 1
+  },
+  {
+   "description": "Shared with the CRM site. Never written to a file or a log.",
+   "fieldname": "signing_key",
+   "fieldtype": "Password",
+   "label": "Signing Key",
+   "reqd": 1
+  },
+  {
+   "description": "Notifications are posted in the name of this bot.",
+   "fieldname": "bot",
+   "fieldtype": "Link",
+   "label": "Bot",
+   "options": "Raven Bot",
+   "reqd": 1
+  },
+  {
+   "fieldname": "routes_section",
+   "fieldtype": "Section Break",
+   "label": "Routes"
+  },
+  {
+   "fieldname": "routes",
+   "fieldtype": "Table",
+   "label": "Routes",
+   "options": "Cronbi Chat Route",
+   "reqd": 1
+  },
+  {
+   "fieldname": "rotation_section",
+   "fieldtype": "Section Break",
+   "label": "Key Rotation"
+  },
+  {
+   "description": "The old key stays valid until the time below, so both sites can change keys without downtime.",
+   "fieldname": "previous_signing_key",
+   "fieldtype": "Password",
+   "label": "Previous Signing Key"
+  },
+  {
+   "fieldname": "previous_key_valid_until",
+   "fieldtype": "Datetime",
+   "label": "Previous Key Valid Until"
+  },
+  {
+   "fieldname": "sso_section",
+   "fieldtype": "Section Break",
+   "label": "Single Sign-On"
+  },
+  {
+   "default": "0",
+   "fieldname": "sso_enabled",
+   "fieldtype": "Check",
+   "label": "Single Sign-On Enabled"
+  },
+  {
+   "description": "Browser addresses of the panels of this site, one per line. Example: https://panel.example.com",
+   "fieldname": "allowed_origins",
+   "fieldtype": "Small Text",
+   "label": "Allowed Origins"
+  },
+  {
+   "description": "Only these people can be signed in to chat from this site.",
+   "fieldname": "sso_users",
+   "fieldtype": "Table",
+   "label": "Single Sign-On Users",
+   "options": "Cronbi Chat SSO User"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Cronbi Chat",
+ "name": "Cronbi Chat Source",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

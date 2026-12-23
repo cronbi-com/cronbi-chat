@@ -1,0 +1,91 @@
+### Devir notu
+
+Bu not 23 Aralık 2026 Çarşamba günü yazıldı. İşi devralan kişi önce bu notu okur.
+
+Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
+
+## Biten adımlar
+
+1. Yerel deneme ortamı kuruldu. Ortamda Frappe 16.68.0, Raven 3.3.0 ve bu uygulama çalışır.
+2. Kanal kurulumu yazıldı. Kanallar ve üyelikler bir ayar dosyasından kurulur.
+3. CRM köprüsünün sohbet tarafı yazıldı. Alıcı imzalı bildirimi doğru kanala yazar.
+4. Tek oturumun sohbet tarafı yazıldı. Yöntem imzalı belirteç değişimidir.
+5. AI arayüzü, örnek uyarlayıcı ve talep özetinin backend'i yazıldı.
+6. Köprü ve tek oturum kodu bağımsız inceleyiciye okutuldu. Bulgular düzeltildi.
+
+## Kalan adımlar
+
+1. CRM sitesindeki gönderici: kanca, ayar kaydı ve gönderim kutusu.
+2. CRM sitesindeki “kod iste” ucu.
+3. Panellere gömülen sohbet frontend'i.
+4. Gerçek AI sağlayıcısı, özetin ekranı ve yanıt taslağı.
+5. Yayın planı.
+
+## Dal ve commit
+
+- Depo <https://github.com/cronbi-com/raven> adresindedir. Ana dal `main` dalıdır.
+- Son commit'i `git log -1` komutu gösterir.
+- CRM tarafının kodu ayrı depodadır. O kod henüz gönderilmedi.
+
+## Test sonucu
+
+| Denetim | Sonuç |
+|---|---|
+| Birim testleri | 28 testin 28'i geçti. |
+| Site testleri | 91 testin 91'i geçti. |
+| Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
+| Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |
+| Tek oturum, gerçek HTTP | 19 denemenin 19'u beklenen yanıtı verdi. |
+| Aynı kod, 20 eşzamanlı istek | Yalnız 1 istek kabul edildi. |
+| Kanal ekranı, izole Chromium | 27 adımın 27'si geçti. Genişlikler 320, 390 ve 1280 pikseldir. |
+| Kanal ekranı, izole WebKit | 27 adımın 24'ü geçti. Kalan 3 adım Raven'in kendi konsol hatasıdır. |
+| Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
+
+Test komutu `deploy/local/README.md` dosyasındadır.
+
+## Denenmeyenler
+
+- Gerçek Chrome, Safari ve gerçek telefon ile denenmedi. WebKit sonucu Safari sonucu değildir.
+- 360 ve 375 piksel genişlikte denenmedi.
+- Çalışan bir CRM sitesinden gönderim denenmedi.
+- Frappe Press üzerinde kurulum denenmedi.
+- Raven'in kendi testleri çalıştırılmadı.
+- Biçim denetimi (ruff) çalıştırılmadı.
+- İnceleme düzeltmeleri ikinci kez incelenmedi.
+- CI yoktur. Bütün sonuçlar yerel sonuçtur.
+
+## Açık kalan inceleme bulguları
+
+- Konu dizisine yazılan yanıt kanal üyelerine bildirim göndermeyebilir. Ekranda denenmedi.
+- Bilinmeyen kaynak ile bilinen kaynağın yanıt süresi farklıdır.
+- Hız sınırı IP adresi başınadır.
+- Kanal kurulumu yalnız eksik kaydı ekler. Var olan kanalın türünü değiştirmez.
+- Olay ve denetim kayıtları için saklama süresi yoktur.
+- Kayıt türü tanımları elle yazıldı.
+- HTTP uçlarını otomatik test çalıştırmaz. Uçlar elle denendi.
+- İmza, isteğin amacını kapsamaz. Amaç gövdededir.
+
+## Verilen kararlar
+
+| Konu | Karar |
+|---|---|
+| Depo biçimi | Raven çatallanmaz. Bu depo ayrı bir uygulamadır. |
+| Lisans | MIT |
+| Tek oturum | İmzalı belirteç değişimi. Keycloak yok. |
+| AI sağlayıcısı | Anthropic, OpenAI ve Gemini eklenebilir. Her sağlayıcı için birden çok anahtar olur. |
+| Canlıda zamanlayıcı | Frappe'nin kendi zamanlayıcısı açık kalır. Bu uygulama yeni zamanlanmış iş eklemez. |
+
+## Önemli teknik bulgular
+
+- Raven'in kendi ekranı başka adresteki bir panele gömülemez. Raven'de gömme kipi yoktur.
+- Raven'in gelen webhook'u imza denetlemez. Bu yüzden bu uygulama kendi imzalı alıcısını taşır.
+- Raven'in hazır AI botu yalnız OpenAI ve OpenAI uyumlu adreslerle çalışır.
+- Sistem hesabı (Administrator) özel kanalları göremez. Bu, Raven'in doğru davranışıdır.
+- Yeni kullanıcı ilk girişte Raven'in “Profilinizi oluşturun” ekranını görür.
+- Telefon bildirimi Raven Cloud aktarma hizmetini ister.
+- Bu deponun adı Raven'in bench klasörüyle aynıdır. `bench get-app` komutu Raven'in üstüne yazmayı sorar. Güvenli kurulum adımları `README.md` dosyasındadır.
+- Başka adresten gelen canlı bağlantı (socket) sunucu ayarına bağlıdır. Paneldeki sohbet yeni mesajı kısa aralıkla soracak.
+
+## Sıradaki tek adım
+
+CRM sitesinde kancaları, ayar kaydını ve gönderim kutusunu yazın.

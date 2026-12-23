@@ -1,0 +1,57 @@
+"""Keeps a single sign-on session token inside chat.
+
+Frappe treats a bearer token as the person: it may call anything that person
+may call, and it could even be traded for a longer-lived token. A token that
+was opened from a panel must not be that strong. So for those tokens:
+
+- only the chat methods and chat files can be reached, everything else is
+  refused, and
+- on every request the person must still be allowed: still on the source's
+  list, still active, the source still on, and not a site administrator.
+
+Tokens of other clients, such as the Raven mobile app, are not touched.
+"""
+
+from __future__ import annotations
+
+import re
+
+import frappe
+
+from cronbi_chat.sso import exchange
+
+ALLOWED_PATH = re.compile(
+	r"/api/(?:v\d+/)?method/(?:raven\.api\.[A-Za-z0-9_.]+|cronbi_chat\.[A-Za-z0-9_.]+"
+	r"|frappe\.realtime\.[A-Za-z0-9_]+|upload_file)"
+	r"|/(?:private/)?files/[^?#\\\\]+"
+)
+
+
+def restrict_sso_token() -> None:
+	"""`before_request` hook."""
+	request = getattr(frappe.local, "request", None)
+	if not request:
+		return
+	scheme, _separator, token = (request.headers.get("Authorization") or "").partition(" ")
+	if scheme.lower() != "bearer" or not token.strip():
+		return
+	if verdict(request.path, token.strip()) == "deny":
+		raise frappe.PermissionError
+
+
+def verdict(path: str, access_token: str) -> str:
+	"""`pass` for a token this guard does not own, else `allow` or `deny`."""
+	client = frappe.db.get_value("OAuth Client", {"app_name": exchange.OAUTH_CLIENT_NAME}, "name")
+	if not client or frappe.db.get_value("OAuth Bearer Token", access_token, "client") != client:
+		return "pass"
+	if ".." in path or not ALLOWED_PATH.fullmatch(path):
+		return "deny"
+	row = frappe.db.get_value(
+		exchange.LOG,
+		{"token_hash": exchange._hash(access_token), "status": "Redeemed"},
+		["source", "email"],
+		as_dict=True,
+	)
+	if not row or exchange.eligibility_problem(row.source, row.email):
+		return "deny"
+	return "allow"

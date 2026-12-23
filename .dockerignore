@@ -1,0 +1,8 @@
+.git
+ozel
+kanit
+node_modules
+frontend/node_modules
+**/__pycache__
+deploy/local/.env
+docs

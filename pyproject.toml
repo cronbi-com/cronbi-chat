@@ -1,0 +1,33 @@
+[project]
+name = "cronbi_chat"
+authors = [
+    { name = "Cronbi" }
+]
+description = "Raven üzerinde çalışan ekip sohbeti, CRM köprüsü ve AI katmanı"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+readme = "README.md"
+dynamic = ["version"]
+dependencies = []
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+# Raven 3.3.0 did not start on Frappe 16.56.0. It was tested on 16.68.0 only.
+frappe = ">=16.68.0,<17.0.0"
+# The bridge uses Raven internals. Widen this after the tests pass on a new minor.
+raven = ">=3.3.0,<3.4.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"

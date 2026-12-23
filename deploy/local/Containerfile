@@ -1,0 +1,73 @@
+# Yerel geliştirme imajı. Bu dosya canlı yayın için değildir.
+#
+# Taban, resmî frappe/erpnext imajıdır. Neden: bu Mac'in diski dardır ve
+# bu imaj diskte zaten vardır. İmajdaki Frappe 16.56.0 sürümüdür.
+# Raven 3.3.0 bu sürümle çalışmaz. Bu yüzden Frappe aşağıda yükseltilir.
+# ERPNext bench'ten çıkarılır. Sitede yalnız Frappe, Raven ve cronbi_chat olur.
+ARG BASE_IMAGE=frappe/erpnext:v16.55.0
+FROM ${BASE_IMAGE}
+
+ARG FRAPPE_TAG=v16.68.0
+ARG RAVEN_TAG=v3.3.0
+
+# Raven'in bir Python paketi (blurhash-python) C derleyicisi ister.
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends gcc libc6-dev libffi-dev \
+  && rm -rf /var/lib/apt/lists/*
+
+USER frappe
+WORKDIR /home/frappe/frappe-bench
+
+# Frappe'yi sabit sürüme yükseltir ve ERPNext'i bench'ten çıkarır.
+RUN set -eux; \
+  env/bin/pip uninstall -y erpnext; \
+  rm -rf apps/erpnext assets/erpnext apps/frappe; \
+  git clone --depth 1 --branch "${FRAPPE_TAG}" https://github.com/frappe/frappe apps/frappe; \
+  git -C apps/frappe rev-parse HEAD > apps/frappe/.surum-commit; \
+  rm -rf apps/frappe/.git; \
+  env/bin/pip install --no-cache-dir -e apps/frappe; \
+  cd apps/frappe; \
+  yarn install --frozen-lockfile --network-timeout 600000; \
+  cd /home/frappe/frappe-bench; \
+  ln -sfn /home/frappe/frappe-bench/assets sites/assets; \
+  printf 'frappe\n' > sites/apps.txt; \
+  echo '{"socketio_port": 9000}' > sites/common_site_config.json; \
+  bench build --app frappe; \
+  rm -f sites/assets; \
+  yarn cache clean; \
+  rm -rf /home/frappe/.cache/yarn /home/frappe/.cache/pip; \
+  grep -q '16.68.0' apps/frappe/frappe/__init__.py
+
+# Raven'i kaynak koddan kurar ve frontend'ini derler.
+# node_modules aynı adımda silinir. Böylece imaj katmanı küçük kalır.
+RUN set -eux; \
+  git clone --depth 1 --branch "${RAVEN_TAG}" https://github.com/frappe/raven apps/raven; \
+  git -C apps/raven rev-parse HEAD > apps/raven/.surum-commit; \
+  rm -rf apps/raven/.git; \
+  env/bin/pip install --no-cache-dir -e apps/raven; \
+  cd apps/raven; \
+  yarn install --frozen-lockfile --network-timeout 600000; \
+  yarn build; \
+  cd /home/frappe/frappe-bench; \
+  ln -sfn /home/frappe/frappe-bench/assets sites/assets; \
+  printf 'frappe\nraven\n' > sites/apps.txt; \
+  echo '{"socketio_port": 9000}' > sites/common_site_config.json; \
+  bench build --app raven; \
+  rm -f sites/assets; \
+  find apps/raven -name node_modules -type d -prune -exec rm -rf {} +; \
+  yarn cache clean; \
+  rm -rf /home/frappe/.cache/yarn /home/frappe/.cache/pip; \
+  test -f apps/raven/raven/www/raven.html; \
+  test -e assets/raven
+
+# Test çalıştırmak için Frappe'nin geliştirme paketleri gerekir.
+# Sürümler Frappe 16 deposundaki pyproject.toml dosyasından alındı.
+RUN env/bin/pip install --no-cache-dir \
+  "coverage~=7.10.0" "Faker~=18.10.1" "unittest-xml-reporting~=3.2.0" \
+  "hypothesis~=6.77.0" "responses==0.23.1" "freezegun~=1.5.5"
+
+# Uygulama düzenlenebilir kurulur. Çalışırken depo bu klasörün üstüne bağlanır.
+COPY --chown=frappe:0 pyproject.toml README.md apps/cronbi_chat/
+COPY --chown=frappe:0 cronbi_chat apps/cronbi_chat/cronbi_chat
+RUN env/bin/pip install --no-cache-dir -e apps/cronbi_chat

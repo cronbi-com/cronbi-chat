@@ -1,0 +1,90 @@
+"""Idempotent setup of CRM sources from a config.
+
+A source is one CRM site that may post ticket events to this chat site.
+Adding a site is a new entry in the config, no code. An existing source keeps
+its signing key: this module never overwrites and never returns a key.
+
+An existing source is never changed, except for routes of new projects. If the
+config says something else than the stored record, the difference is listed
+under `differs` and an admin decides in the form.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+
+import frappe
+from frappe import _
+
+from cronbi_chat.setup.structure import channel_slug
+
+
+def apply(config: dict) -> dict:
+	frappe.only_for("System Manager")
+	report: dict = {"created": [], "existing": [], "routes_added": 0, "differs": []}
+
+	for row in config.get("sources") or []:
+		routes = [_resolve_route(route) for route in row.get("routes") or []]
+		_ensure_bot(row["bot"])
+
+		if frappe.db.exists("Cronbi Chat Source", row["source_key"]):
+			source = frappe.get_doc("Cronbi Chat Source", row["source_key"])
+			stored = {existing.project: existing.channel for existing in source.routes}
+			added = [route for route in routes if route["project"] not in stored]
+			if added:
+				source.extend("routes", added)
+				source.save(ignore_permissions=True)
+			report["existing"].append(source.name)
+			report["routes_added"] += len(added)
+			report["differs"].extend(_differences(source, row, routes, stored))
+			continue
+
+		frappe.get_doc(
+			{
+				"doctype": "Cronbi Chat Source",
+				"source_key": row["source_key"],
+				"title": row.get("title") or row["source_key"],
+				"enabled": 1,
+				"base_url": row["base_url"],
+				"signing_key": row.get("signing_key") or secrets.token_urlsafe(48),
+				"bot": row["bot"],
+				"routes": routes,
+			}
+		).insert(ignore_permissions=True)
+		report["created"].append(row["source_key"])
+		report["routes_added"] += len(routes)
+	return report
+
+
+def _differences(source, row: dict, routes: list[dict], stored: dict) -> list[dict]:
+	found = []
+	if row["base_url"].strip().rstrip("/") != source.base_url:
+		found.append({"source": source.name, "field": "base_url"})
+	if row["bot"] != source.bot:
+		found.append({"source": source.name, "field": "bot"})
+	for route in routes:
+		if route["project"] in stored and stored[route["project"]] != route["channel"]:
+			found.append({"source": source.name, "field": f"route:{route['project']}"})
+	return found
+
+
+def apply_file(path: str) -> dict:
+	"""Usage: bench --site <site> execute cronbi_chat.setup.sources.apply_file --kwargs '{"path": "..."}'"""
+	with open(path, encoding="utf-8") as handle:
+		return apply(json.load(handle))
+
+
+def _resolve_route(route: dict) -> dict:
+	slug = channel_slug(route["channel"])
+	channel = frappe.db.get_value(
+		"Raven Channel", {"workspace": route["workspace"], "channel_name": slug, "is_thread": 0}, "name"
+	)
+	if not channel:
+		frappe.throw(_("Channel {0} was not found in workspace {1}").format(slug, route["workspace"]))
+	return {"project": route["project"].strip(), "channel": channel}
+
+
+def _ensure_bot(bot_name: str) -> None:
+	if not frappe.db.exists("Raven Bot", bot_name):
+		frappe.get_doc({"doctype": "Raven Bot", "bot_name": bot_name}).insert(ignore_permissions=True)

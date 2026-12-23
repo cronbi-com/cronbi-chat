@@ -28,7 +28,7 @@ Her iş ekran görüntüsüyle ve ölçümle doğrulanır. Ölçüm, hesaplanmı
 | 1 | Modülün 320 × 480 piksel ölçüm testi | Bitti |
 | 2 | Modülde açık ve koyu tema | Bitti |
 | 3 | Modülde alıntılı yanıt | Bitti |
-| 4 | Telefonda tam ekran sohbet: mesaj kutusu her zaman ekranın içinde | Sırada |
+| 4 | Telefonda tam ekran sohbet: mesaj kutusu her zaman ekranın içinde | CRM'in yerel kopyasında bitti. Kod o depoya henüz gönderilmedi. |
 | 5 | Modülde tepkiler | Sırada |
 | 6 | Modülde dosya ve resim gönderme | Sırada |
 | 7 | Modülde bahsetme, düzenleme ve silme | Sırada |

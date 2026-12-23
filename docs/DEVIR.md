@@ -12,6 +12,7 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 4. Tek oturumun sohbet tarafı yazıldı. Yöntem imzalı belirteç değişimidir.
 5. AI arayüzü, örnek uyarlayıcı ve talep özetinin backend'i yazıldı.
 6. Köprü ve tek oturum kodu bağımsız inceleyiciye okutuldu. Bulgular düzeltildi.
+7. Kaynak kurulumu tek oturum ayarını da kuruyor. Kurulum hesabı olmayan kişiyi listeye almıyor.
 
 ## Kalan adımlar
 
@@ -19,12 +20,12 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 2. CRM sitesindeki “kod iste” ucu.
 3. Panellere gömülen sohbet frontend'i.
 4. Gerçek AI sağlayıcısı, özetin ekranı ve yanıt taslağı.
-5. Yayın planı.
+5. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
 
 ## Dal ve commit
 
 - Depo <https://github.com/cronbi-com/raven> adresindedir. Ana dal `main` dalıdır.
-- Son commit'i `git log -1` komutu gösterir.
+- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/kurulum-ve-yayin-notu` dalındadır.
 - CRM tarafının kodu ayrı depodadır. O kod henüz gönderilmedi.
 
 ## Test sonucu
@@ -32,7 +33,7 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 | Denetim | Sonuç |
 |---|---|
 | Birim testleri | 28 testin 28'i geçti. |
-| Site testleri | 91 testin 91'i geçti. |
+| Site testleri | 94 testin 94'ü geçti. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
 | Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |
 | Tek oturum, gerçek HTTP | 19 denemenin 19'u beklenen yanıtı verdi. |

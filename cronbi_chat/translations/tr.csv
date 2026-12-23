@@ -20,3 +20,4 @@
 "Allowed Origins must hold addresses like https://panel.example.com, one per line","İzinli adresler https://panel.example.com biçiminde olmalı. Her satıra bir adres yazın.",""
 "Another source already uses this Signing Key","Bu imza anahtarını başka bir kaynak kullanıyor",""
 "The previous key can stay valid for at most {0} days","Eski anahtar en çok {0} gün geçerli kalabilir",""
+"{0} has no account on this site","{0} adresinin bu sitede hesabı yok",""

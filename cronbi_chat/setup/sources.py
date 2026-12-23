@@ -17,6 +17,7 @@ import secrets
 import frappe
 from frappe import _
 
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
 from cronbi_chat.setup.structure import channel_slug
 
 
@@ -26,6 +27,7 @@ def apply(config: dict) -> dict:
 
 	for row in config.get("sources") or []:
 		routes = [_resolve_route(route) for route in row.get("routes") or []]
+		sso = _resolve_sso(row.get("sso"))
 		_ensure_bot(row["bot"])
 
 		if frappe.db.exists("Cronbi Chat Source", row["source_key"]):
@@ -38,6 +40,8 @@ def apply(config: dict) -> dict:
 			report["existing"].append(source.name)
 			report["routes_added"] += len(added)
 			report["differs"].extend(_differences(source, row, routes, stored))
+			if sso and _sso_differs(source, sso):
+				report["differs"].append({"source": source.name, "field": "sso"})
 			continue
 
 		frappe.get_doc(
@@ -50,11 +54,39 @@ def apply(config: dict) -> dict:
 				"signing_key": row.get("signing_key") or secrets.token_urlsafe(48),
 				"bot": row["bot"],
 				"routes": routes,
+				**sso,
 			}
 		).insert(ignore_permissions=True)
 		report["created"].append(row["source_key"])
 		report["routes_added"] += len(routes)
 	return report
+
+
+def _resolve_sso(block: dict | None) -> dict:
+	"""Turn the `sso` part of the config into field values. Nobody is created here."""
+	if not block:
+		return {}
+	users: list[str] = []
+	for email in block.get("users") or []:
+		user = frappe.db.get_value("User", email.strip().lower(), "name")
+		if not user:
+			frappe.throw(_("{0} has no account on this site").format(email))
+		if user not in users:
+			users.append(user)
+	return {
+		"sso_enabled": 1 if block.get("enabled") else 0,
+		"allowed_origins": "\n".join(block.get("allowed_origins") or []),
+		"sso_users": [{"user": user} for user in users],
+	}
+
+
+def _sso_differs(source, sso: dict) -> bool:
+	wanted_origins = [normalise_origin(line) for line in sso["allowed_origins"].splitlines() if line.strip()]
+	return (
+		int(source.sso_enabled or 0) != sso["sso_enabled"]
+		or sorted(source.origins()) != sorted(wanted_origins)
+		or sorted(row.user for row in source.sso_users) != sorted(row["user"] for row in sso["sso_users"])
+	)
 
 
 def _differences(source, row: dict, routes: list[dict], stored: dict) -> list[dict]:

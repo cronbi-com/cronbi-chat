@@ -49,6 +49,22 @@ class TestCommittedStructure(UnitTestCase):
 		self.assertNotIn("people", json.loads(text))
 		self.assertNotIn("admins", json.loads(text))
 
+	def test_committed_people_fit_the_committed_structure(self):
+		structure = migrate.committed_structure()
+		people = migrate.committed_people()
+		self.assertGreaterEqual(len(people), 1)
+		config = migrate._as_config(structure, people)
+		self.assertEqual(migrate.structure_setup.validate_config(config, allow_empty=True), [])
+		self.assertGreaterEqual(len(config["admins"]), 1)
+		for row in people:
+			self.assertEqual(set(row), {"email", "full_name", "groups"})
+
+	def test_committed_people_rows_hold_nothing_but_name_address_and_groups(self):
+		for row in migrate.committed_people():
+			self.assertEqual(set(row), {"email", "full_name", "groups"})
+			self.assertIsNone(re.search(r"\d{7,}", json.dumps(row)), "a phone-like number is in the people file")
+			self.assertIsInstance(row["groups"], list)
+
 	def test_unknown_keys_and_types_are_reported(self):
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "", "channels": []}]}))
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "A", "channels": [{"name": "x", "type": "Gizli"}]}]}))
@@ -124,6 +140,24 @@ class TestApplyOnMigrate(IntegrationTestCase):
 
 			with patch.dict(frappe.local.conf, {"cronbi_chat_apply_structure": 0}):
 				self.assertEqual(migrate.apply_on_migrate()["status"], "off")
+
+	def test_site_setting_wins_over_the_committed_people(self):
+		with patch.object(migrate, "committed_people", return_value=[PEOPLE[0]]):
+			self.assertEqual(migrate.people_for_site(), [PEOPLE[0]])
+			with patch.dict(frappe.local.conf, {"cronbi_chat_people": PEOPLE}):
+				self.assertEqual(len(migrate.people_for_site()), 3)
+
+	def test_committed_people_can_be_switched_off_for_a_site(self):
+		with patch.object(migrate, "committed_people", return_value=PEOPLE):
+			with patch.dict(frappe.local.conf, {"cronbi_chat_use_committed_people": 0}):
+				self.assertIsNone(migrate.people_for_site())
+
+	def test_hook_uses_the_committed_people_when_the_site_has_no_setting(self):
+		with patch.object(migrate, "committed_structure", return_value=STRUCTURE):
+			with patch.object(migrate, "committed_people", return_value=PEOPLE):
+				result = migrate.apply_on_migrate()
+		self.assertEqual((result["status"], result["people"]), ("applied", 3))
+		self.assertEqual(members("destek"), ["goc.destek@ornek.test", "goc.yonetici@ornek.test"])
 
 	def test_people_can_come_from_a_private_file(self):
 		path = os.path.join(frappe.get_site_path("private"), "goc-test-kisiler.json")

@@ -1,0 +1,87 @@
+{
+  "_not": "Kişi listesi. Proje sahibinin 23 Aralık 2026 Çarşamba günkü kararıyla depodadır. Parola, telefon ve anahtar bu dosyaya yazılmaz.",
+  "people": [
+    {
+      "email": "ismail.karaca@turksab.com",
+      "full_name": "Ismail Karaca",
+      "groups": [
+        "yonetici"
+      ]
+    },
+    {
+      "email": "ahmet.seker@turksab.com",
+      "full_name": "Ahmet Seker",
+      "groups": [
+        "yazilim"
+      ]
+    },
+    {
+      "email": "metin.bektemur@turksab.com",
+      "full_name": "Metin Bektemur",
+      "groups": [
+        "yazilim"
+      ]
+    },
+    {
+      "email": "ali.bal@turksab.com",
+      "full_name": "Ali Bal",
+      "groups": [
+        "yazilim"
+      ]
+    },
+    {
+      "email": "bora.aydeger@turksab.com",
+      "full_name": "Bora Aydeger",
+      "groups": [
+        "yazilim"
+      ]
+    },
+    {
+      "email": "aysun.ustaoglu@istoc.com",
+      "full_name": "Aysun Ustaoglu",
+      "groups": [
+        "istoc-saha"
+      ]
+    },
+    {
+      "email": "seyhmus.kaymaz@istoc.com",
+      "full_name": "Seyhmus Kaymaz",
+      "groups": [
+        "istoc-saha"
+      ]
+    },
+    {
+      "email": "nehir.akkoc@turksab.com",
+      "full_name": "Nehir Akkoc",
+      "groups": [
+        "istoc-destek"
+      ]
+    },
+    {
+      "email": "kubra.sanli@turksab.com",
+      "full_name": "Kubra Sanli",
+      "groups": [
+        "segika-satis"
+      ]
+    },
+    {
+      "email": "pinar.kaya@turksab.com",
+      "full_name": "Pinar Kaya",
+      "groups": [
+        "segika-destek"
+      ]
+    },
+    {
+      "email": "murat.yapici@turksab.com",
+      "full_name": "Murat Yapici",
+      "groups": [
+        "patron"
+      ]
+    },
+    {
+      "email": "seyfullah.yapici@turksab.com",
+      "full_name": "Seyfullah Yapici",
+      "groups": []
+    }
+  ]
+}

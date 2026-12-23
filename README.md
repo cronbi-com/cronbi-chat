@@ -6,7 +6,7 @@ Raven açık kaynak bir ekip sohbeti uygulamasıdır. Cronbi Chat, Raven'in yan�
 
 ## Bu uygulama ne yapar?
 
-1. Kanalları ve üyelikleri her `bench migrate` komutunda kurar. Kanal yapısı depodadır, kişi listesi sitenin özel ayarındadır.
+1. Kanalları ve üyelikleri her `bench migrate` komutunda kurar. Kanal yapısı ve kişi listesi depodadır.
 2. CRM sitelerinden gelen destek bildirimlerini doğru kanala yazar.
 3. Bir paneldeki kişiyi ikinci parola sormadan sohbete sokar. Buna tek oturum denir.
 4. Sohbete AI yardımı ekler. Örneğin bir destek talebini özetler.
@@ -54,9 +54,11 @@ Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 
 ## Gizlilik
 
-Gerçek kişi adları, e-posta adresleri, parolalar ve API anahtarları bu depoya girmez. Bu bilgiler `ozel/` klasöründe ve site ayarında durur. `ozel/` klasörü depoya eklenmez.
+Parolalar, API anahtarları, imza anahtarları ve telefon numaraları bu depoya girmez. Bu bilgiler site ayarında durur.
 
-Depodaki örneklerde geçen kişi adları ve adresler uydurmadır.
+Ekibin kişi listesi depodadır: `cronbi_chat/setup/data/people.json`. Listede ad, iş e-postası ve grup vardır. Proje sahibi bu kararı 23 Aralık 2026 Çarşamba günü verdi.
+
+Testlerde ve örnek dosyalarda geçen `ornek.test` adresleri uydurmadır.
 
 ## Güvenlik açığı bildirmek
 

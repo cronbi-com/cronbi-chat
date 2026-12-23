@@ -4,9 +4,11 @@ Two sources, on purpose:
 
 - The structure (workspaces, channels and group names) is in this repository:
   `data/structure.json`. It reaches production with the code.
-- The people (names and e-mail addresses) are never in the repository. They
-  come from the site's own private setting: `cronbi_chat_people` (a list) or
-  `cronbi_chat_people_file` (the path of a JSON file with a `people` list).
+- The people (names and e-mail addresses) are in `data/people.json`. The
+  project owner decided on 23 December 2026 to keep this list in the
+  repository. A site can use its own list instead: `cronbi_chat_people` (a
+  list) or `cronbi_chat_people_file` (the path of a JSON file with a `people`
+  list). No password, phone number or key ever belongs in these lists.
 
 Each run only adds what is missing. Nothing is deleted and nobody gets a
 password or an e-mail. Without a people list only the workspaces and channels
@@ -16,6 +18,7 @@ Site settings:
   cronbi_chat_apply_structure  0 turns this off for the site
   cronbi_chat_people           [{"email", "full_name", "groups": [...]}, ...]
   cronbi_chat_people_file      "/path/to/people.json"
+  cronbi_chat_use_committed_people  0 makes the site ignore data/people.json
 """
 
 from __future__ import annotations
@@ -28,15 +31,16 @@ import frappe
 from cronbi_chat.setup import structure as structure_setup
 
 STRUCTURE_PATH = os.path.join(os.path.dirname(__file__), "data", "structure.json")
+PEOPLE_PATH = os.path.join(os.path.dirname(__file__), "data", "people.json")
 COUNTED = ("users", "workspaces", "workspace_members", "channels", "channel_members")
 
 
 def apply_on_migrate() -> dict:
 	"""`after_migrate` hook."""
-	if str(frappe.conf.get("cronbi_chat_apply_structure", 1)) in ("0", "False", "false"):
+	if _is_off(frappe.conf.get("cronbi_chat_apply_structure", 1)):
 		return {"status": "off"}
 	try:
-		result = apply(committed_structure(), people_from_site_config())
+		result = apply(committed_structure(), people_for_site())
 	except Exception:
 		# A fault here must not fail a deployment. The error log has the details.
 		frappe.log_error(title="Cronbi Chat: the channel structure could not be applied")
@@ -74,7 +78,7 @@ def check() -> list[str]:
 	structure = committed_structure()
 	problems = structure_problems(structure)
 	if not problems:
-		config = _as_config(structure, people_from_site_config() or [])
+		config = _as_config(structure, people_for_site() or [])
 		problems = structure_setup.validate_config(config, allow_empty=True)
 	return problems
 
@@ -82,6 +86,27 @@ def check() -> list[str]:
 def committed_structure() -> dict:
 	with open(STRUCTURE_PATH, encoding="utf-8") as handle:
 		return json.load(handle)
+
+
+def committed_people() -> list:
+	if not os.path.exists(PEOPLE_PATH):
+		return []
+	with open(PEOPLE_PATH, encoding="utf-8") as handle:
+		return json.load(handle).get("people") or []
+
+
+def people_for_site() -> list | None:
+	"""The site's own list if it has one, else the committed list."""
+	own = people_from_site_config()
+	if own:
+		return own
+	if _is_off(frappe.conf.get("cronbi_chat_use_committed_people", 1)):
+		return None
+	return committed_people() or None
+
+
+def _is_off(value) -> bool:
+	return str(value) in ("0", "False", "false")
 
 
 def people_from_site_config() -> list | None:

@@ -2,7 +2,7 @@
 
 Bu not 23 Aralık 2026 Çarşamba günü yazıldı. İşi devralan kişi önce bu notu okur.
 
-Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
+Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
 
 ## Biten adımlar
 
@@ -13,7 +13,7 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 5. AI arayüzü, örnek uyarlayıcı ve talep özetinin backend'i yazıldı.
 6. Köprü ve tek oturum kodu bağımsız inceleyiciye okutuldu. Bulgular düzeltildi.
 7. Kaynak kurulumu tek oturum ayarını da kuruyor. Kurulum hesabı olmayan kişiyi listeye almıyor.
-8. Kanal yapısı depoya girdi ve her `bench migrate` komutunda uygulanıyor. Kişi listesi sitenin özel ayarından okunuyor.
+8. Kanal yapısı ve kişi listesi depoya girdi. Her `bench migrate` komutu ikisini de siteye uyguluyor. Bir site kendi listesini kullanabilir.
 9. Gömülebilir sohbet modülünün ilk sürümü yazıldı: kanal listesi, mesajlar, mesaj gönderme ve alıntılı yanıt.
 
 ## Kalan adımlar
@@ -35,9 +35,9 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 
 | Denetim | Sonuç |
 |---|---|
-| Birim testleri | 31 testin 31'i geçti. |
-| Site testleri | 102 testin 102'si geçti. |
-| Gerçek `bench migrate`, sıfırdan site | Kişisiz çalıştırma 5 çalışma alanı ve 15 kanal kurdu. Kişili çalıştırma 12 kişi ekledi. Yineleme kayıt eklemedi. |
+| Birim testleri | 33 testin 33'ü geçti. |
+| Site testleri | 105 testin 105'i geçti. |
+| Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
 | Sohbet modülü, izole Chromium ve WebKit | 41 adımın 41'i geçti. Genişlikler 320 ve 1280 pikseldir. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
 | Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |

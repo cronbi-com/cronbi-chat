@@ -146,24 +146,25 @@ Kanal yapısı depodadır: `cronbi_chat/setup/data/structure.json`. Bu dosyada �
 
 Her `bench migrate` komutu bu yapıyı siteye uygular. Komut yalnız eksik kaydı ekler. Komut hiçbir kaydı silmez.
 
-Kişi listesi depoya girmez, çünkü depo herkese açıktır. Kişi listesi sitenin özel ayarından okunur. İki yol vardır:
-
-| Site ayarı | Değer |
-|---|---|
-| `cronbi_chat_people` | Kişi listesi. Her kişide `email`, `full_name` ve `groups` alanı vardır. |
-| `cronbi_chat_people_file` | Sunucudaki özel bir JSON dosyasının yolu. Dosyada `people` listesi vardır. |
+Kişi listesi de depodadır: `cronbi_chat/setup/data/people.json`. Listede ad, iş e-postası ve grup vardır. Proje sahibi bu kararı 23 Aralık 2026 Çarşamba günü verdi.
 
 Yayın sorumlusu için adımlar:
 
-1. Kişi listesini parola yöneticisinden alın. Listeyi e-postayla ya da sohbetle taşımayın.
-2. Listeyi sitenin özel ayarına yazın.
-3. `bench migrate` komutunu çalıştırın.
-4. Komutun çıktısındaki “Cronbi Chat channel structure” satırını okuyun. Satır yalnız sayıları yazar.
-5. Sorun varsa `bench --site <site> execute cronbi_chat.setup.migrate.check` komutunu çalıştırın.
+1. `bench migrate` komutunu çalıştırın.
+2. Komutun çıktısındaki “Cronbi Chat channel structure” satırını okuyun. Satır yalnız sayıları yazar.
+3. Sorun varsa `bench --site <site> execute cronbi_chat.setup.migrate.check` komutunu çalıştırın.
+
+Bir site kendi kişi listesini kullanabilir. Bunun için üç site ayarı vardır:
+
+| Site ayarı | Değer |
+|---|---|
+| `cronbi_chat_people` | Sitenin kendi kişi listesi. Bu ayar varsa depodaki liste kullanılmaz. |
+| `cronbi_chat_people_file` | Sunucudaki bir JSON dosyasının yolu. Dosyada `people` listesi vardır. |
+| `cronbi_chat_use_committed_people` | 0 ise site depodaki listeyi kullanmaz. |
 
 Bilmeniz gerekenler:
 
-- Kişi listesi yoksa komut yalnız çalışma alanlarını ve kanalları kurar.
+- Kişi listesi kapalıysa komut yalnız çalışma alanlarını ve kanalları kurar.
 - Kişi listesi bozuksa komut hiçbir şeyi değiştirmez ve göç durmaz.
 - Komut kimseye e-posta göndermez ve kimseye parola vermez.
 - Yönetici grubundaki kişi her kanalın yöneticisi olur. Grup adı `yonetici` adıdır.
@@ -174,7 +175,7 @@ Bilmeniz gerekenler:
 
 - Kanal kurulumu kişilere e-posta göndermez. Kurulum, hesabı hoş geldiniz e-postası olmadan açar.
 - Canlıda davet e-postası göndermek ayrı bir karardır. Karar proje sahibindedir.
-- Kişi listesi özel bir dosyadan okunur. Bu dosya depoya girmez.
+- Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz.
 
 ## Kaynak kayıtları (sohbet yöneticisi)
 

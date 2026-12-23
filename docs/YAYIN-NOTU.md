@@ -140,6 +140,36 @@ Bilmeniz gereken üç iş:
 - `frappe.oauth.delete_oauth2_data` iptal edilmiş oturum belirteçlerini siler.
 - `raven.raven_cloud_notifications.sync_users_tokens_to_raven_cloud` Raven Cloud hesabı yoksa iş yapmaz. Bu davranışı denemedim.
 
+## Kanal yapısı ve kişiler canlıya nasıl gider?
+
+Kanal yapısı depodadır: `cronbi_chat/setup/data/structure.json`. Bu dosyada çalışma alanları, kanallar ve grup adları vardır. Dosyada kişi yoktur.
+
+Her `bench migrate` komutu bu yapıyı siteye uygular. Komut yalnız eksik kaydı ekler. Komut hiçbir kaydı silmez.
+
+Kişi listesi depoya girmez, çünkü depo herkese açıktır. Kişi listesi sitenin özel ayarından okunur. İki yol vardır:
+
+| Site ayarı | Değer |
+|---|---|
+| `cronbi_chat_people` | Kişi listesi. Her kişide `email`, `full_name` ve `groups` alanı vardır. |
+| `cronbi_chat_people_file` | Sunucudaki özel bir JSON dosyasının yolu. Dosyada `people` listesi vardır. |
+
+Yayın sorumlusu için adımlar:
+
+1. Kişi listesini parola yöneticisinden alın. Listeyi e-postayla ya da sohbetle taşımayın.
+2. Listeyi sitenin özel ayarına yazın.
+3. `bench migrate` komutunu çalıştırın.
+4. Komutun çıktısındaki “Cronbi Chat channel structure” satırını okuyun. Satır yalnız sayıları yazar.
+5. Sorun varsa `bench --site <site> execute cronbi_chat.setup.migrate.check` komutunu çalıştırın.
+
+Bilmeniz gerekenler:
+
+- Kişi listesi yoksa komut yalnız çalışma alanlarını ve kanalları kurar.
+- Kişi listesi bozuksa komut hiçbir şeyi değiştirmez ve göç durmaz.
+- Komut kimseye e-posta göndermez ve kimseye parola vermez.
+- Yönetici grubundaki kişi her kanalın yöneticisi olur. Grup adı `yonetici` adıdır.
+- `cronbi_chat_apply_structure` ayarı 0 ise komut bu işi yapmaz.
+- Bu akış sıfırdan açılan yerel bir sitede denendi. Frappe Press üzerinde denenmedi.
+
 ## Kişiler ve e-posta
 
 - Kanal kurulumu kişilere e-posta göndermez. Kurulum, hesabı hoş geldiniz e-postası olmadan açar.

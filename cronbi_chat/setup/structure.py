@@ -60,15 +60,21 @@ class Plan:
 	workspaces: list[WorkspacePlan]
 
 
-def validate_config(config: dict) -> list[str]:
-	"""Return a list of problems. An empty list means the config is usable."""
+def validate_config(config: dict, allow_empty: bool = False) -> list[str]:
+	"""Return a list of problems. An empty list means the config is usable.
+
+	Groups come from the people and from the optional `groups` part. With
+	`allow_empty`, a config without any person is fine: only the workspaces
+	and channels are created then.
+	"""
 	problems: list[str] = []
 	if not isinstance(config, dict):
 		return ["The config must be an object."]
 
 	people = config.get("people") or []
 	emails: list[str] = []
-	groups: set[str] = set()
+	declared = set(config.get("groups") or [])
+	groups: set[str] = set(declared)
 	for row in people:
 		email = (row.get("email") or "").strip().lower()
 		if not email or "@" not in email:
@@ -79,10 +85,13 @@ def validate_config(config: dict) -> list[str]:
 		emails.append(email)
 		if not (row.get("full_name") or "").strip():
 			problems.append(f"The person has no full name: {email}")
-		groups.update(row.get("groups") or [])
+		for group in row.get("groups") or []:
+			if declared and group not in declared:
+				problems.append(f"Unknown group for a person: {group}")
+			groups.add(group)
 
 	admins = [a.strip().lower() for a in config.get("admins") or []]
-	if not admins:
+	if not admins and not (allow_empty and not emails):
 		problems.append("At least one admin is required.")
 	for admin in admins:
 		if admin not in emails:
@@ -120,21 +129,21 @@ def validate_config(config: dict) -> list[str]:
 	return problems
 
 
-def build_plan(config: dict) -> Plan:
+def build_plan(config: dict, allow_empty: bool = False) -> Plan:
 	"""Resolve groups to people. Raises `ValueError` if the config is not valid."""
-	problems = validate_config(config)
+	problems = validate_config(config, allow_empty)
 	if problems:
 		raise ValueError("\n".join(problems))
 
 	people: dict[str, str] = {}
 	by_group: dict[str, list[str]] = {}
-	for row in config["people"]:
+	for row in config.get("people") or []:
 		email = row["email"].strip().lower()
 		people[email] = row["full_name"].strip()
 		for group in row.get("groups") or []:
 			by_group.setdefault(group, []).append(email)
 
-	admins = [a.strip().lower() for a in config["admins"]]
+	admins = [a.strip().lower() for a in config.get("admins") or []]
 	everyone = list(people)
 
 	def resolve(refs: list[str]) -> list[str]:
@@ -189,10 +198,10 @@ class _Report:
 		self.data[kind]["created" if created else "existing"] += 1
 
 
-def apply(config: dict, dry_run: bool = False) -> dict:
+def apply(config: dict, dry_run: bool = False, allow_empty: bool = False) -> dict:
 	"""Create what is missing. Returns counts of created and existing records."""
 	frappe.only_for("System Manager")
-	plan = build_plan(config)
+	plan = build_plan(config, allow_empty)
 	report = _Report()
 
 	for email, full_name in plan.people.items():

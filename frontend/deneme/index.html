@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sohbet modülü denemesi</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { font-family: Outfit, system-ui, sans-serif; font-size: 16px; }
+      #kap { height: 100dvh; }
+    </style>
+  </head>
+  <body>
+    <div id="kap"></div>
+    <script type="module" src="../sohbet-modulu/kayit.js"></script>
+    <script type="module">
+      // Panel de modülü böyle yükler: kayıt dosyası modülü `window.CronbiSohbet` adına yazar.
+      const ayar = new URLSearchParams(location.search);
+      window.baglanti = window.CronbiSohbet.sohbetModulunuBagla(document.getElementById('kap'), {
+        sohbetAdresi: ayar.get('sohbet') || 'http://chat.localhost:8520',
+        modulAdresi: '../sohbet-modulu/',
+        kodAl: async () => {
+          if (ayar.get('kod') === 'yok') return null;
+          const yanit = await fetch('/sohbet-yerel/kod', { method: 'POST' });
+          return yanit.ok ? (await yanit.json()).kod : null;
+        },
+        gizle: () => { document.body.dataset.sohbet = 'gizli'; },
+      });
+    </script>
+  </body>
+</html>

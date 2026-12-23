@@ -1,0 +1,23 @@
+/* Geniş ekran düzeni. Yalnız masaustu.js ile birlikte indirilir. */
+.cronbi-sohbet .cs-secim { display: none; }
+
+.cronbi-sohbet[data-duzen="genis"] {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.cronbi-sohbet[data-duzen="genis"] .cs-liste,
+.cronbi-sohbet[data-duzen="genis"][data-gorunum="konusma"] .cs-liste {
+  display: flex;
+  border-inline-end: 1px solid var(--cs-cizgi);
+}
+.cronbi-sohbet[data-duzen="genis"] .cs-geri { display: none; }
+.cronbi-sohbet[data-duzen="genis"] .cs-secim {
+  display: block;
+  align-self: center;
+  margin: 0;
+  padding: var(--cs-bosluk-genis);
+  color: var(--cs-metin-ikinci);
+  text-align: center;
+}
+.cronbi-sohbet[data-duzen="genis"][data-gorunum="konusma"] .cs-secim { display: none; }

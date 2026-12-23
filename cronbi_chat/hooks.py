@@ -17,7 +17,12 @@ before_request = [
 
 # The OAuth client of single sign-on is made here, never by a visitor's request.
 after_install = "cronbi_chat.sso.exchange.ensure_oauth_client"
-after_migrate = ["cronbi_chat.sso.exchange.ensure_oauth_client"]
+# The channel structure in this repository is applied on every migrate. People come
+# from the site's private setting, never from the repository.
+after_migrate = [
+	"cronbi_chat.sso.exchange.ensure_oauth_client",
+	"cronbi_chat.setup.migrate.apply_on_migrate",
+]
 
 doc_events = {
 	"User": {"on_update": "cronbi_chat.sso.exchange.revoke_tokens_of_disabled_user"},

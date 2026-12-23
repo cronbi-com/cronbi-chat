@@ -1,0 +1,60 @@
+# Gömülebilir sohbet modülü
+
+Bu klasör, bir panelin içine yerleşen sohbet ekranını taşır. Ekran Raven'in HTTP uçlarıyla konuşur.
+
+Raven'in kendi ekranı ana sohbet deneyimidir ve sohbet sitesinde çalışır. Bu modül o ekranın yerine geçmez. Modül, panelden çıkmadan sohbete bakmak ve yazmak içindir.
+
+Bu klasörde Raven'in frontend kodundan kopya yoktur.
+
+## Dosyalar
+
+| Dosya | İşi |
+|---|---|
+| `sohbet-modulu/kayit.js` | Panelin yüklediği giriş dosyası. Modülü `window.CronbiSohbet` adına yazar. |
+| `sohbet-modulu/sohbet-modulu.js` | Modülün kendisi. Bağımlılığı yoktur. |
+| `sohbet-modulu/sohbet-modulu.css` | Telefon ekranına göre temel stil. |
+| `sohbet-modulu/masaustu.js` ve `masaustu.css` | Geniş ekran katmanı. Yalnız geniş ekranda indirilir. |
+| `deneme/` | Yerel deneme sayfası ve CRM backend'inin yerini tutan yerel vekil. |
+| `testler/modul-denetimi.mjs` | Tarayıcı testi. |
+
+## Modül şu anda ne yapıyor?
+
+- Kişiyi panelden tek oturumla sohbete sokar.
+- Kişinin üyesi olduğu kanalları ve okunmamış mesaj sayısını gösterir.
+- Mesajları gösterir ve yeni mesajı 5 saniyede bir sorar.
+- Mesaj gönderir.
+- Bir mesajı alıntılayarak yanıtlar. Alıntılanan mesaj yanıtın üstünde görünür.
+- Konu dizisini açar.
+- Sohbet açılamazsa hata göstermez, panele gizlenmesini söyler.
+
+## Modülde henüz olmayanlar
+
+Raven'in ekranındaki şu faydalar modülde yoktur: tepkiler, dosya ve resim gönderme, bahsetme, mesaj düzenleme ve silme, arama, anket, canlı “yazıyor” bilgisi.
+
+Bu faydalar için kişi Raven'in kendi ekranını kullanır.
+
+## Panele yerleştirme
+
+```html
+<script type="module" src="/sohbet-modul/kayit.js"></script>
+```
+
+```js
+const baglanti = window.CronbiSohbet.sohbetModulunuBagla(oge, {
+  sohbetAdresi: 'https://sohbet.ornek.com',
+  modulAdresi: '/sohbet-modul/',
+  kodAl: async () => kod, // panelin backend'inden tek kullanımlık kod
+  gizle: () => {}, // sohbet açılamazsa panel sohbeti gizler
+});
+baglanti.kaldir();
+```
+
+Oturum belirteci yalnız bellekte durur. Belirteç adrese, çereze ve tarayıcı deposuna yazılmaz.
+
+## Testi çalıştırmak
+
+1. Yerel sohbet sitesini başlatın.
+2. Yerel vekili başlatın: `python3 frontend/deneme/panel_vekili.py`
+3. Testi çalıştırın: `node frontend/testler/modul-denetimi.mjs chromium`
+
+Test `@playwright/test` paketini ister. Paketin yerini `PLAYWRIGHT_KOK` ortam değişkeniyle verebilirsiniz.

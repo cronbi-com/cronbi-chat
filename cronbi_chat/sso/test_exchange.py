@@ -163,11 +163,13 @@ class TestExchange(IntegrationTestCase):
 		source.append("sso_users", {"user": USER_A})
 		source.save(ignore_permissions=True)
 		frappe.set_user("Guest")
-		for index in range(exchange.MAX_CODES_PER_PERSON):
-			self.issue(request_id=f"r-a-{index}")
+		# The limit is pinned here: a developer site may have set its own number.
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 3}):
+			for index in range(3):
+				self.issue(request_id=f"r-a-{index}")
 
-		self.assert_issue_refused(429, "too-many", request_id="r-a-son")
-		self.assertIn("code", self.issue(request_id="r-b-1", source="b-sirketi", key=KEY_B, origin=ORIGIN_B))
+			self.assert_issue_refused(429, "too-many", request_id="r-a-son")
+			self.assertIn("code", self.issue(request_id="r-b-1", source="b-sirketi", key=KEY_B, origin=ORIGIN_B))
 
 	def test_unknown_code_is_refused(self):
 		self.assert_redeem_refused("not-a-code")

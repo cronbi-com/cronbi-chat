@@ -182,8 +182,20 @@ def parca_anahtari(kaynak_ozeti: str, bas: int, son: int, gorev: str, kademe: st
     return _ozet(tur, kaynak_ozeti, bas, son, _ozet(gorev), kademe)
 
 
-def planla(kaynak: Kaynak, ayar: BelgeAyari | None = None) -> Plan:
-    """Sayfaları bir kez okur ve parçaları kurar. Sağlayıcıya istek gitmez."""
+class PlanDurduruldu(Exception):
+    """Plan hazırlanırken çağıran durdurdu. `okunan_sayfa` o ana kadar okunan sayfa sayısıdır."""
+
+    def __init__(self, okunan_sayfa: int):
+        super().__init__(f"Plan {okunan_sayfa}. sayfada durduruldu.")
+        self.okunan_sayfa = okunan_sayfa
+
+
+def planla(kaynak: Kaynak, ayar: BelgeAyari | None = None, ilerleme=None) -> Plan:
+    """Sayfaları bir kez okur ve parçaları kurar. Sağlayıcıya istek gitmez.
+
+    `ilerleme` verilirse her sayfadan sonra `(okunan sayfa, sayfa sayısı)` ile çağrılır.
+    İşlev `False` dönerse plan durur ve `PlanDurduruldu` verilir. Büyük dosyada çağıran ilerlemeyi böyle yazar.
+    """
     ayar = ayar or BelgeAyari()
     # Parça, sağlayıcıların fiyat basamağının altında kalır. Ayar daha büyük yazılsa da sınır uygulanır.
     parca_siniri = min(ayar.parca_belirtec, saglayicilar.parca_ust_siniri())
@@ -199,12 +211,17 @@ def planla(kaynak: Kaynak, ayar: BelgeAyari | None = None) -> Plan:
             parcalar.append(ParcaPlani(len(parcalar) + 1, bas, son, toplam, taranmis))
         bas, toplam, taranmis = None, 0, False
 
+    def bildir(no: int):
+        if ilerleme is not None and ilerleme(no, sayfa_sayisi) is False:
+            raise PlanDurduruldu(no)
+
     for no in range(1, sayfa_sayisi + 1):
         sayfa = kaynak.sayfa(no)
         metinli = bool(sayfa.metin and sayfa.metin.strip())
         if not metinli and sayfa.ek is None:
             bos.append(no)
             kapat(no - 1)
+            bildir(no)
             continue
         tahmin = _belirtec(len(sayfa.metin), ayar) if metinli else ayar.taranmis_sayfa_belirtec
         taranmis_sayisi += 0 if metinli else 1
@@ -214,6 +231,7 @@ def planla(kaynak: Kaynak, ayar: BelgeAyari | None = None) -> Plan:
         if bas is None:
             bas, taranmis = no, not metinli
         toplam += tahmin
+        bildir(no)
     kapat(sayfa_sayisi)
     girdi = sum(p.tahmini_belirtec for p in parcalar)
     # Birleştirme katları parça çıktılarını yeniden okur. Kaba tahmin: çıktıların iki katı.

@@ -344,6 +344,20 @@ class Bellek(BelgeTesti):
         # Belge 500 MB'tır. Tepe bellek bunun yüzde onunun altında kalmalıdır.
         self.assertLess(tepe, 50 * 1024 * 1024, f"tepe bellek {tepe // (1024 * 1024)} MB")
 
+class TestPlanIlerlemesi(unittest.TestCase):
+    def test_plan_her_sayfada_ilerlemeyi_bildirir(self):
+        kaynak = SahteKaynak(7)
+        gorulen: list = []
+        plan = belge.planla(kaynak, belge.BelgeAyari(parca_belirtec=1200), ilerleme=lambda okunan, toplam: gorulen.append((okunan, toplam)))
+        self.assertEqual(gorulen, [(no, 7) for no in range(1, 8)])
+        self.assertEqual(plan.sayfa_sayisi, 7)
+
+    def test_ilerleme_islevi_durdurursa_plan_yarida_kesilir(self):
+        kaynak = SahteKaynak(7)
+        with self.assertRaises(belge.PlanDurduruldu) as hata:
+            belge.planla(kaynak, belge.BelgeAyari(parca_belirtec=1200), ilerleme=lambda okunan, toplam: okunan < 3)
+        self.assertEqual(hata.exception.okunan_sayfa, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

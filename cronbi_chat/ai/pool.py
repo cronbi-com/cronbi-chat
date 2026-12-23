@@ -13,7 +13,7 @@ from __future__ import annotations
 import frappe
 
 from cronbi_chat.ai import interface
-from cronbi_chat.ai.cekirdek import hatalar, havuz
+from cronbi_chat.ai.cekirdek import hatalar, havuz, uretim
 from cronbi_chat.ai.cekirdek.havuz import HavuzAyari
 from cronbi_chat.ai.cekirdek.turler import CagriBaglami, Istek, Mesaj
 from cronbi_chat.ai.depo import FrappeDepo
@@ -21,6 +21,11 @@ from cronbi_chat.ai.depo import FrappeDepo
 ROLES = {"user": "kullanici", "assistant": "asistan"}
 # A web request must not wait long for a slow provider.
 WEB_SETTINGS = HavuzAyari(toplam_sure=45.0)
+
+
+def transport():
+	"""The transport a pool call uses. `None` means the core's real one. Tests replace this function."""
+	return None
 
 
 class PoolProvider:
@@ -42,11 +47,13 @@ class PoolProvider:
 				Istek(mesajlar=turns, sistem=system),
 				request.quality,
 				context,
-				tasiyici=self.transport,
+				tasiyici=self.transport or transport(),
 				ayar=WEB_SETTINGS,
 			)
-		except (hatalar.YapayZekaKullanilamaz, hatalar.IstekReddedildi):
-			return interface.SampleProvider().complete(request)
+		except hatalar.YapayZekaKullanilamaz as unavailable:
+			return interface.SampleProvider(fallback=uretim.neden_kodu(unavailable.kod)).complete(request)
+		except hatalar.IstekReddedildi as refused:
+			return interface.SampleProvider(fallback=uretim.neden_kodu(refused.sinif)).complete(request)
 		return interface.AIResponse(
 			text=answer.metin,
 			provider=answer.saglayici,
@@ -57,11 +64,15 @@ class PoolProvider:
 		)
 
 
-def provider_for_site() -> interface.Provider | None:
-	"""The pool, if this site has a provider with a usable key. Otherwise nothing."""
+def provider_for_site() -> tuple:
+	"""`(the pool, "")` if this site has a provider with a usable key. Otherwise `(None, why not)`."""
 	depo = FrappeDepo()
 	try:
-		return PoolProvider(depo) if depo.acik_mi() and depo.has_usable_key() else None
+		if not depo.acik_mi():
+			return None, uretim.NEDEN_KAPALI
+		if not depo.has_usable_key():
+			return None, uretim.NEDEN_ANAHTAR_YOK
+		return PoolProvider(depo), ""
 	except Exception:
 		frappe.log_error(title="Cronbi Chat: the AI key pool could not be read")
-		return None
+		return None, uretim.NEDEN_KULLANILAMIYOR

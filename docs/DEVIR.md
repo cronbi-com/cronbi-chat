@@ -38,10 +38,10 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 
 | Denetim | Sonuç |
 |---|---|
-| Birim testleri | 33 testin 33'ü geçti. |
-| Site testleri | 131 testin 131'i geçti. |
-| Ortak AI çekirdeğinin kendi testleri | 218 testin 218'i Frappe 16 ortamında geçti. Kopya denetimi geçti. |
-| AI bozma denemesi | 12 bozmanın 12'sini testler yakaladı. |
+| Birim testleri | 34 testin 34'ü geçti. |
+| Site testleri | 135 testin 135'i geçti. |
+| Ortak AI çekirdeğinin kendi testleri | 247 testin 247'si Frappe 16 ortamında geçti. Kopya denetimi geçti. |
+| AI bozma denemesi | 17 bozmanın 17'sini testler yakaladı. |
 | Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
 | Sohbet modülü, izole Chromium ve WebKit | 67 adımın 67'si geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |

@@ -1,12 +1,13 @@
 """The shared AI core on a real Frappe 16 site, with a fake transport. Nothing leaves the machine."""
 
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from cronbi_chat.ai import depo as depo_module
 from cronbi_chat.ai import interface, pool
 from cronbi_chat.ai.cekirdek import hatalar, havuz
+from cronbi_chat.ai.cekirdek import uretim
 from cronbi_chat.ai.cekirdek.sinama import SahteTasiyici, yanit
+from cronbi_chat.ai.testing import REAL_TRANSPORT_REFUSED, AITestCase
 from cronbi_chat.ai.cekirdek.turler import CagriBaglami, Istek, Mesaj
 
 KEY_FLOW = "test-anahtar-frappe-ekrani-0001"  # made-up values, used only here
@@ -26,14 +27,6 @@ LIMITED = {"type": "error", "error": {"type": "rate_limit_error", "message": "ya
 REQUEST = Istek(mesajlar=(Mesaj(rol="kullanici", metin="Özetle."),), sistem="Kısa yaz.")
 
 
-def clear_frappe_records() -> None:
-	frappe.db.set_single_value("Flow Settings", "small_model", None)
-	frappe.db.delete("Flow Model")
-	for name in frappe.get_all("Flow Provider", pluck="name"):
-		frappe.delete_doc("Flow Provider", name, force=True)
-	frappe.db.delete(depo_module.KEY)
-
-
 def add_model(title: str, api_key: str | None = None, **more):
 	"""A model record on Frappe's own screen. It may carry a key of its own."""
 	fields = {"provider": "anthropic", "model_id": "claude-test", **more}
@@ -48,14 +41,9 @@ def context(user="destek1@ornek.test") -> CagriBaglami:
 	return CagriBaglami(proje=None, kullanici=user, ozellik="test")
 
 
-class TestFrappeDepo(IntegrationTestCase):
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.db.rollback()
-
+class TestFrappeDepo(AITestCase):
 	def setUp(self):
-		frappe.set_user("Administrator")
-		clear_frappe_records()
+		super().setUp()
 		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
 		depo_module.add_key("anthropic", "yedek", KEY_EXTRA, sort_order=1)
 		self.depo = depo_module.FrappeDepo()
@@ -247,21 +235,20 @@ class TestFrappeDepo(IntegrationTestCase):
 			depo_module.add_key("anthropic", "baska", "test-anahtar-baska-0003")
 
 
-class TestPoolProvider(IntegrationTestCase):
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.db.rollback()
-
+class TestPoolProvider(AITestCase):
 	def setUp(self):
-		frappe.set_user("Administrator")
-		clear_frappe_records()
+		super().setUp()
 		self.request = interface.AIRequest(
 			quality="hizli", purpose="test", messages=[{"role": "system", "content": "Kısa yaz."}, {"role": "user", "content": "Özetle."}]
 		)
 
 	def test_site_without_a_key_answers_with_the_sample_only(self):
 		self.assertIsInstance(interface.get_provider(), interface.SampleProvider)
-		self.assertFalse(interface.get_provider().complete(self.request).live)
+		response = interface.get_provider().complete(self.request)
+		self.assertFalse(response.live)
+		self.assertEqual(response.fallback, uretim.NEDEN_ANAHTAR_YOK)
+		self.assertEqual(interface.production_label(response)["uretim"], "kural")
+		self.assertEqual(interface.production_label(response)["uretim_nedeni"]["kod"], "anahtar-yok")
 
 	def test_site_with_a_key_answers_through_the_pool(self):
 		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
@@ -272,6 +259,7 @@ class TestPoolProvider(IntegrationTestCase):
 		response = provider.complete(self.request)
 
 		self.assertTrue(response.live)
+		self.assertEqual(interface.production_label(response), {"uretim": "model", "uretim_nedeni": None})
 		self.assertEqual((response.text, response.provider), ("Kısa özet.", "anthropic"))
 		self.assertEqual(response.usage, {"input_tokens": 12, "output_tokens": 4})
 		self.assertTrue(response.key_label)
@@ -286,3 +274,38 @@ class TestPoolProvider(IntegrationTestCase):
 
 		self.assertFalse(response.live)
 		self.assertEqual(response.provider, interface.SAMPLE_PROVIDER)
+		self.assertEqual(response.fallback, uretim.NEDEN_KULLANILAMIYOR)
+
+	def test_a_switched_off_site_says_so_in_the_label(self):
+		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
+		frappe.db.set_single_value(depo_module.SETTINGS, "enabled", 0)
+		response = interface.get_provider().complete(self.request)
+		self.assertEqual((response.live, response.fallback), (False, uretim.NEDEN_KAPALI))
+
+	def test_a_full_daily_limit_says_so_in_the_label(self):
+		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
+		frappe.db.set_single_value(depo_module.SETTINGS, "daily_user_limit", 1)
+		first = interface.get_provider()
+		first.transport = SahteTasiyici(yanit(200, OK))
+		self.assertTrue(first.complete(self.request).live)
+
+		response = interface.get_provider().complete(self.request)
+		self.assertEqual((response.live, response.fallback), (False, uretim.NEDEN_SINIR))
+
+	def test_a_request_the_provider_refuses_says_so_in_the_label(self):
+		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
+		provider = interface.get_provider()
+		refused = {"type": "error", "error": {"type": "invalid_request_error", "message": "prompt is too long"}}
+		provider.transport = SahteTasiyici(yanit(400, refused))
+		response = provider.complete(self.request)
+		self.assertEqual((response.live, response.fallback), (False, uretim.NEDEN_REDDEDILDI))
+
+	def test_a_test_that_forgets_the_fake_provider_never_reaches_a_real_address(self):
+		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
+		self.assertIsInstance(pool.transport(), SahteTasiyici)
+
+		with self.assertRaises(AssertionError):
+			interface.get_provider().complete(self.request)
+		with self.assertRaises(AssertionError) as caught:
+			havuz.calistir(depo_module.FrappeDepo(), REQUEST, "hizli", context())
+		self.assertEqual(str(caught.exception), REAL_TRANSPORT_REFUSED)

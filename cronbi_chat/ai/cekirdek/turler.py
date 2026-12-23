@@ -59,6 +59,20 @@ class AracSonucu:
     hata: bool = False
 
 
+EK_PDF = "pdf"
+EK_GORSEL = "gorsel"
+
+
+@dataclass(frozen=True)
+class Ek:
+    """Mesaja eklenen dosya: taranmış sayfaların PDF'i ya da bir görsel. Metin çıkarılamayan sayfalar böyle gider."""
+
+    tur: str
+    mime: str
+    veri: bytes
+    ad: str = "belge.pdf"
+
+
 @dataclass(frozen=True)
 class Mesaj:
     """Konuşmanın bir turu.
@@ -73,6 +87,8 @@ class Mesaj:
     arac_cagrilari: tuple = ()
     arac_sonuclari: tuple = ()
     ham: dict | None = None
+    # Yalnız kullanıcı turunda kullanılır.
+    ekler: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -92,6 +108,8 @@ class Istek:
     kullanici_izi: str | None = None
     # Araç yan etki ürettiyse bu istek başka anahtarla yeniden denenmez.
     tekrar_yok: bool = False
+    # Sağlayıcının istem önbelleği kullanılsın mı? Sabit ön ek (araçlar, sistem metni) ikinci istekte ucuz okunur.
+    onbellek: bool = True
 
 
 @dataclass(frozen=True)
@@ -173,6 +191,8 @@ class AnahtarBilgisi:
     # Anahtar değeri değişince artar. Eski değerle gelen hata yeni değeri geçersiz saymaz.
     sir_surumu: int = 0
     son_dort: str = ""
+    # Doluysa anahtarı yalnız bu proje kullanır. Boşsa anahtar sitenin bütün projelerine açıktır.
+    proje: str | None = None
 
 
 @dataclass(frozen=True)
@@ -219,6 +239,9 @@ class KullanimKaydi:
     sonuc: str
     sure_ms: int
     deneme: int
+    # Girdi belirteçlerinin önbellekten okunan ve önbelleğe yazılan kısmı.
+    onbellek_okuma: int = 0
+    onbellek_yazma: int = 0
 
 
 @dataclass(frozen=True)

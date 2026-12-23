@@ -22,12 +22,19 @@ BICIMLER = {
     API_UYUMLU: api_uyumlu,
 }
 ISTEK_KIMLIGI_BASLIKLARI = ("request-id", "x-request-id")
+# Belge ve görsel eki kabul eden konuşma biçimleri. Uyumlu biçimde ek gönderilmez.
+EK_DESTEKLEYENLER = (API_ANTHROPIC, API_OPENAI, API_GEMINI)
+
+
+def ek_destekler(api: str) -> bool:
+    return api in EK_DESTEKLEYENLER
 
 
 def cagir(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str, tasiyici: Tasiyici, simdi: float) -> Yanit:
     """İsteği gönderir. Başarısızlıkta `SaglayiciHatasi` verir. Hata yalnız sınıfı taşır."""
     bicim = BICIMLER.get(ayar.api)
-    if bicim is None or saglayicilar.adres_hatasi(ayar.taban_adres):
+    ekli = any(m.ekler for m in istek.mesajlar)
+    if bicim is None or saglayicilar.adres_hatasi(ayar.taban_adres) or (ekli and not ek_destekler(ayar.api)):
         # Yanlış ayarla sağlayıcıya istek gitmez: anahtar şifresiz ya da yanlış adrese çıkmaz.
         raise SaglayiciHatasi(Siniflama(hatalar.ISTEK_HATALI))
     adres, secret_basliklar, govde = bicim.istek_kur(ayar, model, istek, key_degeri)

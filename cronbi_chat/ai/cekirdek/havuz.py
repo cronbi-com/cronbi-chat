@@ -85,8 +85,14 @@ class DenemeSonucu:
     durum: AnahtarDurumu
 
 
-def _ayarli_anahtarlar(depo: Depo, kademe: str, haric_saglayici: frozenset | set = frozenset()):
-    """Bu kademede kullanılabilecek bütün anahtarları sırayla verir. Durumlarına bakmaz."""
+VARSAYILAN = object()
+
+
+def _ayarli_anahtarlar(depo: Depo, kademe: str, haric_saglayici: frozenset | set = frozenset(), proje=VARSAYILAN):
+    """Bu kademede kullanılabilecek bütün anahtarları sırayla verir. Durumlarına bakmaz.
+
+    `proje` verildiyse başka projeye ayrılmış anahtar listeye girmez.
+    """
     for ayar in depo.saglayicilar():
         if not ayar.etkin or ayar.kod in haric_saglayici:
             continue
@@ -95,23 +101,24 @@ def _ayarli_anahtarlar(depo: Depo, kademe: str, haric_saglayici: frozenset | set
             continue
         for anahtar in depo.anahtarlar(ayar.kod):
             if anahtar.etkin and (not anahtar.izinli_modeller or model in anahtar.izinli_modeller):
-                yield Aday(ayar=ayar, model=model, anahtar=anahtar)
+                if proje is VARSAYILAN or not anahtar.proje or anahtar.proje == proje:
+                    yield Aday(ayar=ayar, model=model, anahtar=anahtar)
 
 
-def _siradaki(depo: Depo, kademe: str, haric_anahtar: set, haric_saglayici: set) -> Aday | None:
+def _siradaki(depo: Depo, kademe: str, haric_anahtar: set, haric_saglayici: set, proje=VARSAYILAN) -> Aday | None:
     """Sıradaki hazır adayı döner. Durum her çağrıda depodan yeniden okunur."""
     simdi = depo.simdi()
-    for aday in _ayarli_anahtarlar(depo, kademe, haric_saglayici):
+    for aday in _ayarli_anahtarlar(depo, kademe, haric_saglayici, proje):
         if aday.anahtar.kimlik not in haric_anahtar and durum.kullanilabilir(aday.anahtar.durum, simdi):
             return aday
     return None
 
 
-def _ozet(depo: Depo, kademe: str) -> tuple:
+def _ozet(depo: Depo, kademe: str, proje=VARSAYILAN) -> tuple:
     """`(ayarlı anahtar var mı, en erken açılış anı)` döner."""
     simdi = depo.simdi()
     ayarli, en_erken = False, None
-    for aday in _ayarli_anahtarlar(depo, kademe):
+    for aday in _ayarli_anahtarlar(depo, kademe, proje=proje):
         ayarli = True
         acilis = durum.en_erken_acilis(aday.anahtar.durum, simdi)
         if acilis is not None and (en_erken is None or acilis < en_erken):
@@ -145,6 +152,8 @@ def _kullanim(baglam: CagriBaglami, aday: Aday, simdi: float, baslangic: float, 
         sonuc=sonuc,
         sure_ms=max(0, int((simdi - baslangic) * 1000)),
         deneme=deneme,
+        onbellek_okuma=yanit.kullanim.onbellek_okuma if yanit else 0,
+        onbellek_yazma=yanit.kullanim.onbellek_yazma if yanit else 0,
     )
 
 
@@ -181,10 +190,10 @@ def calistir(
     deneme = 0
     beklendi = False
     baslama = depo.simdi()
-    aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici)
+    aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici, baglam.proje)
     while True:
         if aday is None:
-            ayarli, en_erken = _ozet(depo, kademe)
+            ayarli, en_erken = _ozet(depo, kademe, baglam.proje)
             if not ayarli:
                 raise _kullanilamaz(hatalar.KOD_AYAR_YOK)
             kalan = (en_erken - depo.simdi()) if en_erken is not None else None
@@ -194,7 +203,7 @@ def calistir(
                 beklendi = True
                 haric_anahtar.clear()
                 haric_saglayici.clear()
-                aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici)
+                aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici, baglam.proje)
                 if aday is not None:
                     continue
             raise _kullanilamaz(hatalar.KOD_HEPSI_KULLANILAMAZ, en_erken)
@@ -204,7 +213,7 @@ def calistir(
         if ayar.toplam_sure:
             kalan_sure = ayar.toplam_sure - (baslangic - baslama)
             if kalan_sure <= 0:
-                raise _kullanilamaz(hatalar.KOD_HEPSI_KULLANILAMAZ, _ozet(depo, kademe)[1])
+                raise _kullanilamaz(hatalar.KOD_HEPSI_KULLANILAMAZ, _ozet(depo, kademe, baglam.proje)[1])
             denenen = replace(istek, sure_siniri=min(istek.sure_siniri, kalan_sure))
         okunamadi = False
         key_degeri = ""
@@ -215,7 +224,7 @@ def calistir(
             okunamadi = True
         if okunamadi:
             haric_anahtar.add(aday.anahtar.kimlik)
-            aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici)
+            aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici, baglam.proje)
             continue
         deneme += 1
         hata = None
@@ -248,7 +257,7 @@ def calistir(
         onceki = aday
         aday = None
         if not istek.tekrar_yok and deneme < ayar.en_cok_deneme:
-            aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici)
+            aday = _siradaki(depo, kademe, haric_anahtar, haric_saglayici, baglam.proje)
         depo.gecis_yaz(
             GecisKaydi(
                 zaman=simdi,

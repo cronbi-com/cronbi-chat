@@ -24,6 +24,7 @@ from .turler import (
     Arac,
     AracCagrisi,
     AracSonucu,
+    Ek,
     Istek,
     Mesaj,
 )
@@ -82,8 +83,12 @@ class Anthropic(unittest.TestCase):
                 "max_tokens": 300,
                 "system": "Kısa yazın.",
                 "messages": [{"role": "user", "content": [{"type": "text", "text": "Merhaba"}]}],
+                # Otomatik önbellek: sabit ön ek (araçlar, sistem metni, önceki turlar) ikinci istekte ucuz okunur.
+                "cache_control": {"type": "ephemeral"},
             },
         )
+        kapali = Istek(mesajlar=SORU.mesajlar, onbellek=False)
+        self.assertNotIn("cache_control", api_anthropic.istek_kur(ayar("anthropic"), "claude-sonnet-5-6", kapali, KEY)[2])
         # 2026-10-21 sürümünde örnekleme alanları 400 döndürür. Düşünme alanı da gönderilmez.
         for alan in (*YASAK_ALANLAR, "thinking", "tool_choice"):
             self.assertNotIn(alan, govde)
@@ -178,8 +183,8 @@ class OpenAI(unittest.TestCase):
             govde,
             {
                 "model": "gpt-6.2-sol",
-                "instructions": "Kısa yazın.",
-                "input": [{"role": "user", "content": "Merhaba"}],
+                # GPT-6.2 ve sonrası `instructions` alanını önbelleğe almaz. Sistem metni ilk `developer` mesajıdır.
+                "input": [{"role": "developer", "content": "Kısa yazın."}, {"role": "user", "content": "Merhaba"}],
                 "max_output_tokens": 300,
                 # Sağlayıcı konuşmayı saklamaz.
                 "store": False,
@@ -213,6 +218,8 @@ class OpenAI(unittest.TestCase):
         )
         self.assertEqual((cevap.metin, cevap.bitis), ("Merhaba!", BITIS_TAMAM))
         self.assertEqual((cevap.kullanim.girdi, cevap.kullanim.cikti, cevap.kullanim.onbellek_okuma), (12, 6, 4))
+        yazan = api_openai.yanit_coz({"status": "completed", "output": [], "usage": {"input_tokens": 9, "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 7}}}, SORU)
+        self.assertEqual(yazan.kullanim.onbellek_yazma, 7)
 
     def test_arac_cagrisi_ve_cikti_ogelerinin_degismeden_geri_gitmesi(self):
         cikti = [
@@ -414,6 +421,65 @@ class Gemini(unittest.TestCase):
         istek = Istek(mesajlar=SORU.mesajlar, yapi=YAPI)
         govde = {"status": "completed", "steps": [{"type": "model_output", "content": [{"type": "text", "text": '{"ozet": "kısa"}'}]}], "usage": {}}
         self.assertEqual(api_gemini.yanit_coz(govde, istek).yapi, {"ozet": "kısa"})
+
+
+class Ekler(unittest.TestCase):
+    """Taranmış sayfalar modele belge ya da görsel olarak gider. Biçimler sağlayıcıların belgelerinden alındı."""
+
+    PDF = Ek(tur="pdf", mime="application/pdf", veri=b"%PDF-1.4 ornek", ad="sayfalar-1-3.pdf")
+    GORSEL = Ek(tur="gorsel", mime="image/jpeg", veri=b"\xff\xd8ornek")
+    B64_PDF = "JVBERi0xLjQgb3JuZWs="
+    B64_GORSEL = "/9hvcm5law=="
+
+    def istek(self):
+        return Istek(mesajlar=(Mesaj(ROL_KULLANICI, "Bu sayfaları okuyun.", ekler=(self.PDF, self.GORSEL)),))
+
+    def test_anthropic_belge_ve_gorsel_bloklari_metinden_once_gelir(self):
+        _, _, govde = api_anthropic.istek_kur(ayar("anthropic"), "m", self.istek(), KEY)
+        self.assertEqual(
+            govde["messages"][0]["content"],
+            [
+                {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": self.B64_PDF}},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": self.B64_GORSEL}},
+                {"type": "text", "text": "Bu sayfaları okuyun."},
+            ],
+        )
+
+    def test_openai_girdi_dosyasi_ve_girdi_gorseli(self):
+        _, _, govde = api_openai.istek_kur(ayar("openai"), "m", self.istek(), KEY)
+        self.assertEqual(
+            govde["input"][0],
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_file", "filename": "sayfalar-1-3.pdf", "file_data": f"data:application/pdf;base64,{self.B64_PDF}"},
+                    {"type": "input_image", "image_url": f"data:image/jpeg;base64,{self.B64_GORSEL}"},
+                    {"type": "input_text", "text": "Bu sayfaları okuyun."},
+                ],
+            },
+        )
+
+    def test_gemini_belge_ve_gorsel_ogeleri(self):
+        _, _, govde = api_gemini.istek_kur(ayar("gemini"), "m", self.istek(), KEY)
+        self.assertEqual(
+            govde["input"][0],
+            {
+                "type": "user_input",
+                "content": [
+                    {"type": "document", "data": self.B64_PDF, "mime_type": "application/pdf"},
+                    {"type": "image", "data": self.B64_GORSEL, "mime_type": "image/jpeg"},
+                    {"type": "text", "text": "Bu sayfaları okuyun."},
+                ],
+            },
+        )
+
+    def test_uyumlu_bicim_eki_desteklemez_ve_istek_gitmez(self):
+        self.assertTrue(all(uyarlayici.ek_destekler(api) for api in ("anthropic_messages", "responses", "gemini")))
+        self.assertFalse(uyarlayici.ek_destekler("chat_completions"))
+        tasiyici = SahteTasiyici()
+        with self.assertRaises(hatalar.SaglayiciHatasi) as hata:
+            uyarlayici.cagir(ayar("groq"), "m", self.istek(), KEY, tasiyici, 0.0)
+        self.assertEqual((hata.exception.sinif, tasiyici.cagrilar), (hatalar.ISTEK_HATALI, []))
 
 
 class Cagir(unittest.TestCase):

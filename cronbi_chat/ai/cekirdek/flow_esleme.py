@@ -27,7 +27,12 @@ from .turler import AnahtarBilgisi, SaglayiciAyari
 FLOW_ANAHTAR_ETIKETI = "Frappe ekranındaki anahtar"
 FLOW_KIMLIK_ONEKI = "flow:"
 # Frappe ekranındaki anahtar sağlayıcının ilk anahtarıdır. Kendi eklediğimiz anahtarlar ondan sonra gelir.
-FLOW_ANAHTAR_SIRASI = -1
+FLOW_ANAHTAR_SIRASI = -1000
+# `Flow Model` kaydı kendi anahtarını taşıyabilir. Frappe 16'da bir sağlayıcının ek anahtarlarının yeri orasıdır.
+FLOW_MODEL_KIMLIK_ONEKI = "flowmodel:"
+FLOW_MODEL_ETIKET_ONEKI = "Frappe modeli: "
+# Model anahtarları sağlayıcı kaydındaki anahtardan sonra, kendi eklediğimiz anahtarlardan önce gelir.
+FLOW_MODEL_ILK_SIRA = -900
 
 
 @dataclass(frozen=True)
@@ -99,6 +104,41 @@ def birlestir(kendi: list, flow: list) -> list:
     for ek, f in enumerate(s for s in flow if s.kod in flow_sozlugu):
         birlesik.append(replace(f, sira=sonraki_sira + ek))
     return birlesik
+
+
+def model_saglayicisi(satir: dict) -> str | None:
+    """`Flow Model` satırının sağlayıcısı: bağlı `provider`, yoksa `model_id` değerinin ilk parçası."""
+    if satir.get("provider"):
+        return str(satir["provider"])
+    kod, model = _model_ayir(satir.get("model_id"))
+    return kod if kod and model else None
+
+
+def flow_model_anahtari(ad: str, saglayici: str, sira: int = 0) -> AnahtarBilgisi:
+    """`Flow Model` kaydındaki anahtarın bu katmandaki kaydı. `sira` modelin Frappe'deki sırasıdır."""
+    return AnahtarBilgisi(
+        kimlik=f"{FLOW_MODEL_KIMLIK_ONEKI}{ad}",
+        saglayici=saglayici,
+        etiket=f"{FLOW_MODEL_ETIKET_ONEKI}{ad}",
+        sira=FLOW_MODEL_ILK_SIRA + sira,
+    )
+
+
+def tekrarsizlar(sirali: list) -> list:
+    """Aynı anahtar değeri iki yerde yazılıysa bir kez sayılır. Girdi `(kimlik, parmak izi)` listesidir, sıralıdır.
+
+    İlk gelen kalır. Böylece aynı hesabın sınırı iki ayrı anahtar gibi sayılmaz ve boşuna denenmez.
+    Parmak izi `None` olan kayıt her zaman kalır.
+    """
+    gorulen: set = set()
+    kalan = []
+    for kimlik, parmak in sirali:
+        if parmak is not None and parmak in gorulen:
+            continue
+        if parmak is not None:
+            gorulen.add(parmak)
+        kalan.append(kimlik)
+    return kalan
 
 
 def flow_anahtari(kod: str) -> AnahtarBilgisi:

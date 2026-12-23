@@ -8,12 +8,14 @@ Yapılı çıktı `output_config.format` alanıyla istenir.
 
 from __future__ import annotations
 
+import base64
 import json
 
 from . import hatalar
 from .hatalar import SaglayiciHatasi, Siniflama
 from .turler import (
     API_ANTHROPIC,
+    EK_PDF,
     BITIS_ARAC,
     BITIS_KESILDI,
     BITIS_REDDEDILDI,
@@ -59,6 +61,10 @@ def _mesaj(m) -> dict:
             if s.hata:
                 blok["is_error"] = True
             icerik.append(blok)
+    # Belge ve görsel metinden önce gelir.
+    for ek in m.ekler:
+        tur = "document" if ek.tur == EK_PDF else "image"
+        icerik.append({"type": tur, "source": {"type": "base64", "media_type": ek.mime, "data": base64.b64encode(ek.veri).decode()}})
     if m.metin:
         icerik.append({"type": "text", "text": m.metin})
     return {"role": "user", "content": icerik}
@@ -76,6 +82,9 @@ def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -
         govde["output_config"] = {"format": {"type": "json_schema", "schema": istek.yapi}}
     if istek.kullanici_izi:
         govde["metadata"] = {"user_id": istek.kullanici_izi}
+    if istek.onbellek:
+        # Otomatik önbellek. Ön ekin sırası araçlar, sistem metni ve mesajlardır. Kısa istemde alan etkisizdir, hata vermez.
+        govde["cache_control"] = {"type": "ephemeral"}
     return ayar.taban_adres.rstrip("/") + YOL, secret_basliklar, govde
 
 

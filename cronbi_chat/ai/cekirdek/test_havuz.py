@@ -261,6 +261,21 @@ class OtomatikGecis(HavuzTesti):
         self.assertEqual(self.durum(self.a1).durum, DURUM_HAZIR)
 
 
+class ProjeyeOzelAnahtar(HavuzTesti):
+    def test_projeye_ayrilan_anahtari_yalniz_o_proje_kullanir(self):
+        self.depo.anahtar_ekle("anthropic", "Ana anahtar", KEY_A1, sira=1, proje="segika")
+        tasiyici = SahteTasiyici(yanit(200, ANTHROPIC_TAMAM), yanit(200, ANTHROPIC_TAMAM))
+        self.assertEqual(self.calistir(tasiyici).anahtar_etiketi, "Yedek anahtar")
+        segika = CagriBaglami(proje="segika", kullanici="sahip.segika@ornek.test", ozellik="asistan")
+        self.assertEqual(havuz.calistir(self.depo, SORU, "dengeli", segika, tasiyici=tasiyici).anahtar_etiketi, "Ana anahtar")
+
+    def test_kullanim_kaydi_onbellek_belirteclerini_tasir(self):
+        onbellekli = {**ANTHROPIC_TAMAM, "usage": {"input_tokens": 10, "output_tokens": 4, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 50}}
+        self.calistir(SahteTasiyici(yanit(200, onbellekli)))
+        (kayit,) = self.depo.kullanimlar
+        self.assertEqual((kayit.girdi_belirtec, kayit.onbellek_okuma, kayit.onbellek_yazma), (960, 900, 50))
+
+
 class IstekHatalari(HavuzTesti):
     def test_istegin_kendisi_reddedilirse_gecis_olmaz(self):
         durumlar = {

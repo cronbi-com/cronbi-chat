@@ -46,7 +46,7 @@
    "fieldname": "source",
    "fieldtype": "Select",
    "label": "Source",
-   "options": "own\nflow",
+   "options": "own\nflow\nflow-model",
    "read_only": 1
   },
   {

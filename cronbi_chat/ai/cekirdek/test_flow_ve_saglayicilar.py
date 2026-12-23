@@ -93,6 +93,27 @@ class FlowEsleme(unittest.TestCase):
         self.assertLess(bilgi.sira, 0)
 
 
+class FlowModelAnahtarlari(unittest.TestCase):
+    """Frappe 16'da `Flow Model` kaydı kendi anahtarını taşıyabilir. Bir sağlayıcının ek anahtarlarının Frappe'deki yeri orasıdır."""
+
+    def test_flow_modelinin_anahtari_saglayicinin_ek_anahtari_olur(self):
+        bilgi = flow_esleme.flow_model_anahtari("Claude yedek", "anthropic", sira=2)
+        self.assertEqual((bilgi.kimlik, bilgi.saglayici, bilgi.etiket), ("flowmodel:Claude yedek", "anthropic", "Frappe modeli: Claude yedek"))
+        # Sağlayıcı kaydındaki anahtardan sonra, kendi eklediğimiz anahtarlardan önce gelir.
+        self.assertLess(flow_esleme.flow_anahtari("anthropic").sira, bilgi.sira)
+        self.assertLess(bilgi.sira, 0)
+
+    def test_model_kimliginden_saglayici_bulunur(self):
+        self.assertEqual(flow_esleme.model_saglayicisi({"provider": "anthropic", "model_id": "x/y"}), "anthropic")
+        self.assertEqual(flow_esleme.model_saglayicisi({"provider": None, "model_id": "openai/gpt-6-luna"}), "openai")
+        self.assertIsNone(flow_esleme.model_saglayicisi({"provider": None, "model_id": "adsiz"}))
+
+    def test_ayni_deger_iki_yerde_yaziliysa_bir_kez_sayilir(self):
+        # (kimlik, anahtarın parmak izi). İlk gelen kalır: önce sağlayıcı kaydı, sonra modeller, sonra kendi anahtarlarımız.
+        sirali = [("flow:anthropic", 11), ("flowmodel:A", 22), ("flowmodel:B", 11), ("yz-1", 22), ("yz-2", 33), ("yz-3", None)]
+        self.assertEqual(flow_esleme.tekrarsizlar(sirali), ["flow:anthropic", "flowmodel:A", "yz-2", "yz-3"])
+
+
 class Saglayicilar(unittest.TestCase):
     def test_uc_ana_saglayicinin_her_kademede_modeli_vardir(self):
         for kod in ("anthropic", "openai", "gemini"):

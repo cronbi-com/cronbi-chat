@@ -83,6 +83,7 @@ class BellekDeposu:
         sira: int = 0,
         etkin: bool = True,
         izinli_modeller: tuple = (),
+        proje: str | None = None,
     ) -> str:
         kimlik = f"{saglayici}:{etiket}"
         with self._kilit:
@@ -94,6 +95,7 @@ class BellekDeposu:
                 etkin=etkin,
                 izinli_modeller=tuple(izinli_modeller),
                 son_dort=son_dort(key_degeri),
+                proje=proje,
             )
             self._key_degerleri[kimlik] = key_degeri
         return kimlik

@@ -72,18 +72,27 @@ Karar 23 Aralık 2026 Çarşamba günü verildi:
 
 ## Ortak AI çekirdeği bu depoda
 
-- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `1ce7368`.
+- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `e63aa51`.
 - Kopyadaki dosyalar düzenlenmez. `python -m cronbi_chat.ai.cekirdek.kopya denetle` komutu kopyanın değişmediğini denetler.
-- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 186 testi Frappe 16 ortamında geçti.
+- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 218 testi Frappe 16 ortamında geçti.
 - Saklama katmanı `cronbi_chat/ai/depo.py` dosyasındadır.
 - Sağlayıcılar Frappe'nin kendi `Flow Provider` kayıtlarıdır. O ekranda girilen anahtar sağlayıcının ilk anahtarıdır.
+- Frappe'nin `Flow Model` kaydı kendi anahtarını taşıyabilir. Bu anahtarlar ikinci sırada gelir.
+- Frappe ekranındaki anahtar kopyalanmaz. Değeri çağrı anında o ekrandaki kayıttan okunur.
+- Aynı anahtar iki yere yazıldıysa havuz o anahtarı bir kez sayar.
+- Bir anahtar yenilenince eski anahtarın durumu geçersiz olur. Yeni anahtar temiz başlar.
+- Modelin adresi sağlayıcının adresinden farklıysa o modelin anahtarı havuza girmez.
+- Frappe ayarında seçilen küçük model `hizli` kalite düzeyinin modelidir.
 - Ek anahtarlar “Cronbi Chat AI Key” kaydına girilir. Böylece bir sağlayıcının birden çok anahtarı olur.
 - Bir anahtarın sınırı dolunca havuz sıradaki anahtara kendiliğinden geçer. Geçiş “Cronbi Chat AI Transition” kaydına yazılır.
 - Her çağrı “Cronbi Chat AI Usage” kaydına yazılır. Kayıtta istek ve yanıt metni yoktur, anahtar da yoktur.
+- Kullanım kaydı önbellekten okunan ve önbelleğe yazılan girdi sayısını da tutar.
 - Site ve kişi başına günlük sınır “Cronbi Chat AI Settings” kaydından verilir.
 - Hiçbir anahtar yanıt veremezse özellik “Örnek çıktı” etiketli kural tabanlı çıktıyı gösterir.
 
 Bu parça yalnız sahte sağlayıcıyla denendi. Gerçek bir API anahtarıyla denenmedi.
+
+Çekirdek büyük belgeyi bölüp anahtarlara dağıtabilir. Sohbet tarafı bu yeteneği henüz kullanmıyor. Bunun için gereken saklama arayüzü yazılmadı.
 
 ## Yazılan parçalar
 

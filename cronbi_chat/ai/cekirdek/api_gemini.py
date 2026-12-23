@@ -11,6 +11,7 @@ Anahtar `x-goog-api-key` başlığıyla gider, adrese yazılmaz.
 
 from __future__ import annotations
 
+import base64
 import json
 
 from . import hatalar
@@ -18,6 +19,7 @@ from .hatalar import SaglayiciHatasi, Siniflama
 from .siniflandir import gemini_kod_sinifi
 from .turler import (
     API_GEMINI,
+    EK_PDF,
     BITIS_ARAC,
     BITIS_KESILDI,
     BITIS_TAMAM,
@@ -47,7 +49,15 @@ def _adimlar(m) -> list:
             if s.hata:
                 adim["is_error"] = True
             adimlar.append(adim)
-    if m.metin:
+    if m.ekler:
+        icerik = [
+            {"type": "document" if ek.tur == EK_PDF else "image", "data": base64.b64encode(ek.veri).decode(), "mime_type": ek.mime}
+            for ek in m.ekler
+        ]
+        if m.metin:
+            icerik.append({"type": "text", "text": m.metin})
+        adimlar.append({"type": "user_input", "content": icerik})
+    elif m.metin:
         adimlar.append({"type": "user_input", "content": m.metin})
     return adimlar
 

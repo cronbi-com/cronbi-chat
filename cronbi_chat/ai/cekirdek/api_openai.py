@@ -8,12 +8,14 @@ Araç döngüsünde bütün çıktı öğeleri sırası bozulmadan geri gönderi
 
 from __future__ import annotations
 
+import base64
 import json
 
 from . import hatalar
 from .hatalar import SaglayiciHatasi, Siniflama
 from .turler import (
     API_OPENAI,
+    EK_PDF,
     BITIS_ARAC,
     BITIS_KESILDI,
     BITIS_REDDEDILDI,
@@ -51,7 +53,15 @@ def _ogeler(m) -> list:
     ogeler = []
     if m.rol == ROL_ARAC:
         ogeler += [{"type": "function_call_output", "call_id": s.cagri_kimligi, "output": s.icerik} for s in m.arac_sonuclari]
-    if m.metin:
+    if m.ekler:
+        icerik = []
+        for ek in m.ekler:
+            veri = f"data:{ek.mime};base64,{base64.b64encode(ek.veri).decode()}"
+            icerik.append({"type": "input_file", "filename": ek.ad, "file_data": veri} if ek.tur == EK_PDF else {"type": "input_image", "image_url": veri})
+        if m.metin:
+            icerik.append({"type": "input_text", "text": m.metin})
+        ogeler.append({"role": "user", "content": icerik})
+    elif m.metin:
         ogeler.append({"role": "user", "content": m.metin})
     return ogeler
 
@@ -59,9 +69,10 @@ def _ogeler(m) -> list:
 def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -> tuple:
     secret_basliklar = {"Authorization": f"Bearer {key_degeri}", "content-type": "application/json"}
     govde: dict = {"model": model}
-    if istek.sistem:
-        govde["instructions"] = istek.sistem
-    govde["input"] = [oge for m in istek.mesajlar for oge in _ogeler(m)]
+    # GPT-6.2 ve sonrası `instructions` alanını girdinin sonuna ekler ve önbelleğe almaz.
+    # Sistem metni bu yüzden ilk `developer` mesajı olarak gider: önbelleğin sabit ön eki olur.
+    sistem = [{"role": "developer", "content": istek.sistem}] if istek.sistem else []
+    govde["input"] = sistem + [oge for m in istek.mesajlar for oge in _ogeler(m)]
     govde["max_output_tokens"] = max(EN_AZ_CIKTI, istek.en_cok_belirtec)
     govde["store"] = False
     if istek.araclar:
@@ -115,6 +126,7 @@ def yanit_coz(govde: dict, istek: Istek) -> Yanit:
             girdi=int(k.get("input_tokens") or 0),
             cikti=int(k.get("output_tokens") or 0),
             onbellek_okuma=int((k.get("input_tokens_details") or {}).get("cached_tokens") or 0),
+            onbellek_yazma=int((k.get("input_tokens_details") or {}).get("cache_write_tokens") or 0),
         ),
         ham={"api": API_OPENAI, "icerik": cikti},
     )

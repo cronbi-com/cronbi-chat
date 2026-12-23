@@ -64,6 +64,21 @@ BILINEN = {
 }
 
 
+# Sağlayıcıların belge ve istek sınırları. Kaynak: resmî belgeler, 23 Aralık 2026. Bağlantılar ARASTIRMA.md belgesindedir.
+# `None`: belgede sayı yok. `fiyat_basamagi`: girdi bu belirteç sayısını aşınca birim fiyat artar.
+SINIRLAR = {
+    API_ANTHROPIC: {"istek_mb": 128, "pdf_sayfa": 600, "pdf_mb": None, "gorsel_adet": 600, "onbellek_en_az": 512, "harf_basi_belirtec": 2.5, "fiyat_basamagi": 100_000},
+    API_OPENAI: {"istek_mb": 512, "pdf_sayfa": None, "pdf_mb": 50, "gorsel_adet": 1500, "onbellek_en_az": 1024, "harf_basi_belirtec": 4.0, "fiyat_basamagi": 272_000},
+    API_GEMINI: {"istek_mb": 100, "pdf_sayfa": 1000, "pdf_mb": 50, "gorsel_adet": 3600, "onbellek_en_az": 4096, "harf_basi_belirtec": 4.0, "fiyat_basamagi": None},
+    API_UYUMLU: {"istek_mb": None, "pdf_sayfa": 0, "pdf_mb": 0, "gorsel_adet": 0, "onbellek_en_az": None, "harf_basi_belirtec": 4.0, "fiyat_basamagi": None},
+}
+
+
+def parca_ust_siniri() -> int:
+    """Bir belge parçasının en çok girdi belirteci. En düşük fiyat basamağının yarısıdır: parça hiçbir sağlayıcıda pahalı basamağa girmez."""
+    return min(s["fiyat_basamagi"] for s in SINIRLAR.values() if s["fiyat_basamagi"]) // 2
+
+
 def varsayilan_ayar(kod: str, sira: int = 0) -> SaglayiciAyari | None:
     """Bilinen sağlayıcının varsayılan ayarı. Kod bilinmiyorsa `None` döner."""
     bilinen = BILINEN.get(kod)

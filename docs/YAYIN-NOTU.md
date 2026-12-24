@@ -76,6 +76,8 @@ Kayıt açıldıktan sonra alan adı sorumlusu DevOps mühendisine haber verir.
 bench --site chat.cronbi.com execute cronbi_chat.setup.structure.complete_site_setup --kwargs '{"site": {}}'
 ```
 
+Komut telefon bildirimini de düzenler. Raven Cloud hesabı yoksa bildirim servisi kapanır. Komut bunu yapmazsa her mesaj bir hata kaydı yazar. Hesap açılırsa “Raven Settings” ekranında servisi yeniden “Raven” yapın.
+
 Sihirbazlar bitmezse sohbet yöneticisi sohbet yerine “izniniz yok” ekranını görür. Bu durum 24 Aralık 2026 Perşembe günü yerelde görüldü. Komut sorunu giderdi.
 
 Bu komutu kişiler sohbete girmeden önce çalıştırın. Komut sitenin saat dilimini değiştirir. Saat dilimi sonradan değişirse kişiler birkaç saat giriş kodu alamayabilir.

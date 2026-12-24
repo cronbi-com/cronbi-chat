@@ -198,3 +198,31 @@ class TestApply(IntegrationTestCase):
 		frappe.set_user("destek1@ornek.test")
 		with self.assertRaises(frappe.PermissionError):
 			structure.apply(example_config())
+
+
+class TestQuietPush(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.set_single_value(
+			"Raven Settings", {"push_notification_service": "Raven", "push_notification_api_key": ""}
+		)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		frappe.clear_document_cache("Raven Settings", "Raven Settings")
+
+	def service(self):
+		return frappe.db.get_single_value("Raven Settings", "push_notification_service")
+
+	def test_push_without_an_account_is_turned_off(self):
+		self.assertEqual(structure.complete_site_setup({})["push"], "off")
+		self.assertEqual(self.service(), "Frappe Cloud")
+
+	def test_an_account_is_left_alone(self):
+		frappe.db.set_single_value("Raven Settings", "push_notification_api_key", "anahtar")
+		self.assertEqual(structure.complete_site_setup({})["push"], "unchanged")
+		self.assertEqual(self.service(), "Raven")
+
+	def test_the_relay_of_frappe_cloud_is_left_alone(self):
+		with patch.dict(frappe.local.conf, {"raven_push_notification_server_url": "https://bildirim.example"}):
+			self.assertEqual(structure.complete_site_setup({})["push"], "unchanged")
+		self.assertEqual(self.service(), "Raven")

@@ -277,7 +277,26 @@ def complete_site_setup(site: dict) -> dict:
 		frappe.db.set_single_value("Raven Settings", "setup_completed", 1)
 		frappe.cache.delete_key("bootinfo")
 		result["raven"] = "completed"
+	result["push"] = _quiet_push()
 	return result
+
+
+def _quiet_push() -> str:
+	"""Raven asks Raven Cloud to push every message. Without an account each message logs an error.
+
+	The other service stays silent until it is turned on. An account that is entered, or that
+	Frappe Cloud brings with the server, is left alone.
+	"""
+	settings = frappe.get_single("Raven Settings")
+	if (
+		settings.push_notification_service != "Raven"
+		or settings.push_notification_api_key
+		or frappe.conf.get("raven_push_notification_server_url")
+	):
+		return "unchanged"
+	settings.db_set("push_notification_service", "Frappe Cloud")
+	frappe.clear_document_cache("Raven Settings", "Raven Settings")
+	return "off"
 
 
 def apply_file(path: str, dry_run: bool = False) -> dict:

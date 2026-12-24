@@ -1,9 +1,11 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from cronbi_chat.bridge.test_receiver import channel_id
 from cronbi_chat.live.test_service import ORIGIN, SITE, live_site
-from cronbi_chat.setup import live_sites, structure
+from cronbi_chat.setup import live_sites, migrate, structure
 from cronbi_chat.setup.test_structure import example_config
 
 
@@ -24,6 +26,23 @@ class TestLiveSites(IntegrationTestCase):
 			self.assertEqual((site.enabled, site.channel), (0, None))
 			self.assertIn(f"https://{name}.com", site.origins())
 			self.assertTrue(site.privacy_url and site.welcome_text and site.bot)
+
+	def test_the_crm_channel_is_chosen_when_it_is_there(self):
+		private, public = channel_id("a-sirketi-crm"), channel_id("b-sirketi-crm")
+		frappe.db.set_value("Raven Channel", public, "type", "Public")
+		with patch.dict(live_sites.CHANNELS, {"segika": private, "istoc": public, "thoptan": "olmayan-kanal"}):
+			live_sites.apply()
+		channels = dict(frappe.get_all(SITE, fields=["name", "channel"], as_list=True))
+		self.assertEqual(channels, {"segika": private, "istoc": None, "thoptan": None})
+		self.assertFalse(frappe.db.exists(SITE, {"enabled": 1}))
+
+	def test_the_crm_channels_are_part_of_the_channel_structure(self):
+		ids = {
+			structure.channel_slug(f"{workspace['name']} {channel['name']}")
+			for workspace in migrate.committed_structure()["workspaces"]
+			for channel in workspace["channels"]
+		}
+		self.assertLessEqual(set(live_sites.CHANNELS.values()), ids)
 
 	def test_a_second_run_changes_nothing(self):
 		live_sites.apply()

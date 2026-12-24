@@ -12,16 +12,25 @@ Terimler şunlardır:
 
 Bu adımları sohbet sitesinin yöneticisi yapar. Yöneticinin “Sistem Yöneticisi” rolü olmalıdır. Rolün İngilizce adı “System Manager” sözüdür.
 
-1. Sohbet sitesinde `bench --site <site> migrate` komutunu çalıştırın. Komut `segika`, `istoc` ve `thoptan` kayıtlarını kapalı olarak ekler.
+1. Sohbet sitesinde `bench --site <site> migrate` komutunu çalıştırın. Komut `segika`, `istoc` ve `thoptan` kayıtlarını kapalı olarak ekler. Komut CRM kanalını da seçer.
 2. Aşağıdaki “Kurulum denetimi” bölümünü uygulayın.
-3. Raven'de özel bir kanal açın. Örneğin kanala `canli-destek` adını verin.
-4. Yanıt verecek kişileri bu kanala ekleyin.
-5. “Canlı destek sitesi” listesini açın. İngilizce adı “Cronbi Chat Live Site” kaydıdır.
-6. Açacağınız sitenin kaydına girin.
-7. “Raven kanalı” alanında kanalı seçin.
-8. “İzinli adresler” alanını denetleyin. Her satırda bir adres olur. Örneğin `https://istoc.com` yazın.
-9. “Gizlilik metni adresi” alanını denetleyin.
-10. “Etkin” kutusunu işaretleyin ve kaydı saklayın.
+3. “Canlı destek sitesi” listesini açın. İngilizce adı “Cronbi Chat Live Site” kaydıdır.
+4. Açacağınız sitenin kaydına girin.
+5. “Raven kanalı” alanını denetleyin. Alan boşsa özel bir kanal seçin.
+6. Yanıt verecek kişilerin bu kanalda olduğunu denetleyin.
+7. “İzinli adresler” alanını denetleyin. Her satırda bir adres olur. Örneğin `https://istoc.com` yazın.
+8. “Gizlilik metni adresi” alanını denetleyin.
+9. “Etkin” kutusunu işaretleyin ve kaydı saklayın.
+
+Komutun seçtiği kanallar şunlardır:
+
+| Site | Raven kanalı |
+|---|---|
+| segika.com | `helpdesk-segika-crm` |
+| istoc.com | `helpdesk-thoptan-istoc-crm` |
+| thoptan.com | `helpdesk-thoptan-istoc-crm` |
+
+Komut var olan kaydı değiştirmez. Kanalı değiştirirseniz sonraki kurulum seçiminizi korur.
 
 Kaydın alanları şunlardır:
 

@@ -1,7 +1,7 @@
 """Creates the live support records of the public websites. They start turned off.
 
-An administrator chooses the Raven channel and turns the site on. A record that
-exists is never changed, so the command is safe to repeat.
+The CRM channel of the website is chosen when it is there. An administrator checks
+the channel and turns the site on. A record that exists is never changed, so the command is safe to repeat.
 
 Usage: bench --site <site> execute cronbi_chat.setup.live_sites.apply
 """
@@ -14,6 +14,12 @@ from cronbi_chat.setup.sources import _ensure_bot
 
 BOT = "Canlı Destek"
 WEBSITES = {"segika": "Segika", "istoc": "iSTOÇ", "thoptan": "Thoptan"}
+# The people of a website already work in its CRM channel, so visitors land there.
+CHANNELS = {
+	"segika": "helpdesk-segika-crm",
+	"istoc": "helpdesk-thoptan-istoc-crm",
+	"thoptan": "helpdesk-thoptan-istoc-crm",
+}
 
 
 def apply() -> dict:
@@ -28,6 +34,7 @@ def apply() -> dict:
 				"site_key": site_key,
 				"title": title,
 				"enabled": 0,
+				"channel": _crm_channel(site_key),
 				"bot": BOT,
 				"allowed_origins": f"https://{site_key}.com\nhttps://www.{site_key}.com",
 				"welcome_text": "Merhaba. Sorunuzu yazın, ekibimiz size buradan yanıt verir.",
@@ -39,6 +46,13 @@ def apply() -> dict:
 		).insert(ignore_permissions=True)
 		created.append(site_key)
 	return {"created": created}
+
+
+def _crm_channel(site_key: str) -> str | None:
+	"""Only a private channel in use may receive visitors, so any other one is left out."""
+	return frappe.db.exists(
+		"Raven Channel", {"name": CHANNELS[site_key], "type": "Private", "is_archived": 0}
+	)
 
 
 def apply_on_migrate() -> None:

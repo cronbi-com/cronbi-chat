@@ -20,14 +20,14 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 12. Ortak AI çekirdeği kopyalandı ve Frappe 16 saklama katmanı yazıldı. Birden çok anahtar ve kendiliğinden geçiş sahte sağlayıcıyla çalışıyor.
 13. Kişi ve yetki tek yerden yönetiliyor. Panele kimin gireceğini Raven'deki kanal üyeliği belirliyor.
 14. CRM sitesindeki kod isteme ucu ve paneldeki sohbet ekranı yazıldı.
-15. CRM göndericisi yazıldı: kancalar, gönderim kutusu, arka plan gönderimi ve elle yeniden gönderme.
+15. CRM göndericisi yazıldı: kancalar, gönderim kutusu, arka plan gönderimi ve elle yeniden gönderme. Kod CRM'in ana dalındadır.
 16. İzni kalkan kişinin ekranı yaklaşık 5 saniyede kapanıyor.
 
 13. Web siteleri için canlı destek yazıldı. Backend, kulakçık, kurulum denetimi ve sınırlar `docs/CANLI-DESTEK.md` dosyasındadır. İş `feat/canli-destek` dalındadır.
 
 ## Kalan adımlar
 
-1. CRM deposundaki `feat/sohbet-gonderici` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
+1. CRM deposundaki `feat/sohbet-tamamlama` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
 2. `chat.cronbi.com` sitesinin kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasındadır.
 3. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
 4. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
@@ -37,7 +37,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 
 - Depo <https://github.com/cronbi-com/cronbi-chat> adresindedir. Ana dal `main` dalıdır.
 - Son commit'i `git log -1` komutu gösterir. Süren iş `feat/tek-kisi-listesi` dalındadır. Bu dal `feat/kurulum-ve-yayin-notu` dalının üstüne kuruludur.
-- CRM tarafının kodu ayrı depodadır. Göndericinin dalı `feat/sohbet-gonderici` dalıdır.
+- CRM tarafının kodu ayrı depodadır. Kalan düzeltmeler `feat/sohbet-tamamlama` dalındadır.
 
 ## Test sonucu
 
@@ -45,7 +45,6 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 |---|---|
 | Birim testleri | 36 testin 36'sı geçti. |
 | Site testleri | 161 testin 161'i geçti. |
-| CRM göndericisinin testleri | 45 testin 45'i geçti. |
 | Yetki değişikliği, izole Chromium ve WebKit | Her tarayıcıda 14 adımın 14'ü geçti. |
 | Üç grup, iki panel ve sohbet sitesi, baştan sona | 22 adımın 22'si geçti. |
 | Talep olayları, gerçek kuyruk ve HTTP | Olaylar doğru kanala gitti. Sohbet sitesi kapalıyken talepler kaydedildi. |
@@ -113,4 +112,4 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 
 ## Sıradaki tek adım
 
-CRM deposundaki `feat/sohbet-gonderici` dalını birleştirin ve yerel sitede `bench migrate` çalıştırın.
+CRM deposundaki `feat/sohbet-tamamlama` dalını birleştirin ve yerel sitede `bench migrate` çalıştırın.

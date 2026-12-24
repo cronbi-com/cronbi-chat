@@ -131,20 +131,18 @@ Gönderici zamanlanmış iş kullanmaz. Tasarım şöyledir:
 
 Aynı olay kimliği iki kez gelirse sohbet sitesi bunu bir kez yazar. Bu yüzden yeniden denemek güvenlidir.
 
-CRM tarafındaki gönderici yazıldı. Kod CRM deposunda `sales_partner_core/sohbet/gonderim.py` dosyasındadır.
+CRM tarafındaki gönderici yazıldı. Kod CRM deposunda `sales_partner_core/sohbet/gonderici.py` dosyasındadır.
 
 Göndericinin davranışı şöyledir:
 
-- Kutunun adı “SP Sohbet Gonderimi” kaydıdır. Kaydı yalnız sistem yöneticisi görür.
-- Yönetici “Yeniden gönder” ya da “Bekleyenleri gönder” düğmesine basar. Bekleyen ve bırakılan olaylar yeniden gider.
-- Sohbet sitesi kapalıysa gönderim durur. Sonraki olay ya da düğme bekleyenleri sırayla gönderir.
+- Kutunun adı “SP Sohbet Olayi” kaydıdır. Kaydı yalnız sistem yöneticisi görür.
+- Duran olayı yönetici yeniden gönderir. Yönetici nedeni düzeltir, durumu “Bekliyor” yapar ve kaydı kaydeder.
+- Sohbet sitesi kapalıysa gönderim durur ve olaylar bekler.
+- Sonraki olay, panelden bir giriş ya da ayar kaydı bekleyenleri sırayla gönderir.
 - Hata yalnız bir olaydaysa o talebin sonraki olayları bekler. Öteki taleplerin olayları gider.
-- Yalnız kendisi hata veren olay 10 denemeden sonra bırakılır. Yönetici onu elle yeniden gönderir.
 - Talebin projesi belli değilse olay gönderilmez. Böylece bildirim yanlış şirketin kanalına düşmez.
 - Müşterinin e-posta adresi gönderilmez. Metindeki ve konudaki adresin yerine “[e-posta adresi]” yazılır.
-- Giden olayın metni kutudan silinir. Giden kayıt 30 gün sonra silinir. Silme işini sonraki gönderim yapar.
-
-Yeni olay gelmezse bekleyen olay da bekler. Sohbet sitesi uzun süre kapalı kaldıysa yönetici düğmeye basar.
+- Giden olay kutudan silinir. Duran olay 30 gün sonra silinir. Silme işini sonraki gönderim yapar.
 
 ## Yerelde denemek
 

@@ -101,7 +101,7 @@ Hesabın kendiliğinden açılıp açılmayacağı ayrı bir karardır. Karar pr
 | Süresi biten eski anahtar geri gelmez. | Sohbet sitesi süresi biten anahtarı siler. |
 | Saat kayması payı vardır. | İsteğin zamanı en çok 300 saniye farklı olabilir. |
 | Hız sınırı vardır. | Bir IP adresi dakikada en çok 120 kod isteği ve 60 kod kullanma isteği gönderir. |
-| Kişi başına sınır vardır. | Bir kişi bir siteden 10 dakikada en çok 20 kod alır. Site bu sayıyı `cronbi_chat_sso_codes_per_person` ayarıyla değiştirebilir. |
+| Kişi başına sınır vardır. | Bir kişi bir siteden 10 dakikada en çok 60 kod alır. Site bu sayıyı `cronbi_chat_sso_codes_per_person` ayarıyla değiştirebilir. |
 | Kod adres çubuğunda kalmaz. | Kod yalnız istek ve yanıt gövdesinde taşınır. Adreste gelen kod reddedilir. |
 | Kod ve belirteç kayıtlarda düz yazı olarak durmaz. | Denetim kaydı kodun ve belirtecin yalnız özetini saklar. |
 | Panel sohbet sitesini kişinin çereziyle çağıramaz. | Sohbet sitesi çerez taşıyan başka adres isteğine izin vermez. |

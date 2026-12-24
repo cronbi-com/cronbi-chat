@@ -61,7 +61,7 @@ Kapatmak için “Etkin” kutusunun işaretini kaldırın. O andan sonra yeni m
 
 - Ziyaretçi konuya yazdığınız her yazıyı görür.
 - Yalnız ekibin göreceği mesajın başına `not:` yazın. Örneğin `not: bu müşteriye dün kargo gönderdik` yazın.
-- Bir notu alıntılayan yanıt da not sayılır. Ziyaretçi o yanıtı görmez.
+- Bir nota verilen yanıt da not sayılır. Ziyaretçi o yanıtı görmez. Raven'in yanıtla düğmesi için de böyledir.
 - Ziyaretçi yalnız ilk adınızı görür.
 - Dosyalar ve iletilen mesajlar ziyaretçiye ulaşmaz.
 - Bir mesajı düzeltirseniz ziyaretçideki mesaj da değişir.
@@ -170,7 +170,7 @@ Sınırlar kötüye kullanımı durdurur.
 | Bir görüşmede ziyaretçinin bütün mesajları | 300 |
 | Bir mesajın uzunluğu | 2000 karakter |
 
-IPv6 adresinde bir ev hattının bütün adresleri tek adres sayılır.
+IPv6 kullanan bir cihazın bütün adresleri tek adres sayılır. Aynı geniş IPv6 ağından bir saatte en çok 200 yeni görüşme açılır.
 
 Ziyaretçi 24 saat bir şey yapmazsa görüşme biter. Sonraki mesaj yeni bir görüşme açar.
 
@@ -213,7 +213,8 @@ MariaDB 11.6 ve sonrasında `innodb_snapshot_isolation` ayarı açık gelir. Bu 
 - Ziyaretçinin mesajları yalnız Raven'de durur.
 - Canlı destek kayıtları mesaj metnini, adı ve IP adresini içermez.
 - Ziyaretçinin anahtarı veritabanında yalnız özet olarak durur. Özetten anahtar geri bulunamaz.
-- Tarayıcı deposunda yalnız anahtar ve iki tarih durur. Mesajlar orada durmaz.
+- Tarayıcı deposunda görüşmenin anahtarı ve iki tarih durur. Mesajlar orada durmaz.
+- Sekme açıkken sitenin destek ayarı da tarayıcıda durur. Bu ayarda kişisel bilgi yoktur.
 - Sayfa adresi Raven'e sorgu bölümü olmadan yazılır.
 - Kulakçık çerez kullanmaz.
 

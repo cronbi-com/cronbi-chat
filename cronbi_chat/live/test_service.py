@@ -293,6 +293,35 @@ class TestConversation(LiveTestCase):
 		# Not even the fact that something was written.
 		self.assertEqual(self.poll(cursor=before["cursor"]), {"cursor": before["cursor"], "messages": None})
 
+	def test_a_reply_to_a_note_never_reaches_the_visitor(self):
+		note = self.agent_writes("<p>not: indirim yapmayın</p>")
+		reply = self.agent_writes("<p>Tamam, en fazla yüzde 5</p>", is_reply=1, linked_message=note)
+		self.agent_writes("<p>Anlaştık</p>", is_reply=1, linked_message=reply)
+		self.assertEqual(texts(self.poll()), [("visitor", "Merhaba")])
+		# The note is gone, but the reply still carries its text.
+		frappe.db.delete("Raven Message", {"name": note})
+		self.assertEqual(texts(self.poll()), [("visitor", "Merhaba")])
+
+	def test_a_reply_to_a_note_in_a_file_caption_never_reaches_the_visitor(self):
+		note = self.agent_writes("<p>not: sözleşme taslağı</p>", message_type="File", file="/files/gizli.pdf")
+		self.agent_writes("<p>Bunu göndermeyin</p>", is_reply=1, linked_message=note)
+		self.assertEqual(texts(self.poll()), [("visitor", "Merhaba")])
+
+	def test_a_reply_to_a_visible_message_reaches_the_visitor(self):
+		question = frappe.get_all("Cronbi Chat Live Message", pluck="message")[-1]
+		answer = self.agent_writes("<p>Kargonuz yolda</p>", is_reply=1, linked_message=question)
+		self.agent_writes("<p>Yarın gelir</p>", is_reply=1, linked_message=answer)
+		self.assertEqual(texts(self.poll())[1:], [("agent", "Kargonuz yolda"), ("agent", "Yarın gelir")])
+
+	def test_a_message_that_becomes_a_note_takes_its_replies_with_it(self):
+		name = self.agent_writes("<p>Yüzde 5 yapalım</p>")
+		self.agent_writes("<p>Olur</p>", is_reply=1, linked_message=name)
+		frappe.set_user(AGENT)
+		doc = frappe.get_doc("Raven Message", name)
+		doc.text = "<p>not: yüzde 5 yapalım</p>"
+		doc.save()
+		self.assertEqual(texts(self.poll()), [("visitor", "Merhaba")])
+
 	def test_bot_system_file_and_forwarded_messages_never_reach_the_visitor(self):
 		bot = frappe.get_doc("Raven Bot", BOT)
 		thread = self.conversation().thread
@@ -401,6 +430,16 @@ class TestLimits(LiveTestCase):
 		self.assertEqual(limits.address_of("2001:db8:1:2::1"), limits.address_of("2001:db8:1:2:ffff::9"))
 		self.assertNotEqual(limits.address_of("2001:db8:1:2::1"), limits.address_of("2001:db8:1:3::1"))
 		self.assertEqual(limits.address_of("::ffff:203.0.113.7"), "203.0.113.7")
+
+	def test_one_ipv6_line_cannot_close_a_site(self):
+		# A line can hold thousands of small networks. All of them share one wider limit.
+		self.assertLessEqual(limits.STARTS_PER_NETWORK.count * 10, limits.STARTS_PER_SITE.count)
+		for _count in range(limits.STARTS_PER_NETWORK.count):
+			limits.seconds_to_wait(limits.STARTS_PER_NETWORK, limits.network_of("2001:db8:1:2::/64"))
+		self.assert_refused(429, "too-many", "start", ip="2001:db8:1:ffff::1", text="x", client_id=self.key())
+		self.start(ip="2001:db8:2::1")
+		self.assertEqual(limits.network_of("203.0.113.7"), "")
+		self.assertEqual(limits.network_of(""), "")
 
 	def test_an_address_of_the_own_network_is_not_one_visitor(self):
 		for ip in ("", "unknown", "127.0.0.1", "::1", "10.0.0.5", "172.18.0.2", "192.168.1.4", "100.64.0.9", "fd00::1"):

@@ -97,6 +97,8 @@ def _start(site, data: dict, address: str) -> dict:
 	start_key = _hash(f"{site.name}:{_client_id(data)}")
 	_count_address(limits.STARTS_PER_IP, address)
 	_count_address(limits.STARTS_PER_IP_AND_DAY, address)
+	if network := limits.network_of(address):
+		_count(limits.STARTS_PER_NETWORK, network)
 	_count(limits.STARTS_PER_SITE, site.name)
 
 	token = secrets.token_urlsafe(32)
@@ -450,7 +452,7 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 	rows = frappe.get_all(
 		"Raven Message",
 		{"name": ["in", names]},
-		["name", "text", "owner", "is_bot_message", "bot", "creation"],
+		["name", "text", "owner", "is_bot_message", "bot", "creation", "linked_message", "replied_message_details"],
 		order_by="creation asc, name asc",
 	)
 	people = {
@@ -461,11 +463,15 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 	}
 	zone = ZoneInfo(get_system_timezone())
 	shown = []
+	inside = set()  # What the team keeps for itself: notes, replies to them and replies to those.
 	for row in rows:
+		if row.name not in own and _stays_inside(row, own, inside):
+			inside.add(row.name)
+			continue
 		message = {"id": row.name, "at": int(row.creation.replace(tzinfo=zone).timestamp() * 1000)}
 		if row.name in own:
 			message |= {"from": "visitor", "parts": messages.to_parts(messages.without_author(row.text))}
-		elif row.is_bot_message or row.bot or row.owner not in people or messages.is_note(row.text):
+		elif row.is_bot_message or row.bot or row.owner not in people:
 			continue
 		else:
 			message |= {
@@ -476,3 +482,15 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 		if message["parts"]:
 			shown.append(message)
 	return shown
+
+
+def _stays_inside(row, own: set[str], inside: set[str]) -> bool:
+	"""Raven's reply button writes no quote in the text. It links the message and keeps a copy of its words.
+
+	The copy also covers a note that was deleted, stands under a file or is too old for this list.
+	"""
+	if messages.is_note(row.text) or row.linked_message in inside:
+		return True
+	if not row.replied_message_details or row.linked_message in own:
+		return False
+	return messages.is_note((frappe.parse_json(row.replied_message_details) or {}).get("content"))

@@ -50,6 +50,8 @@ REQUESTS_PER_IP = Limit("ip", 600, 60)
 STARTS_PER_IP = Limit("start-ip", 10, 600)
 STARTS_PER_IP_AND_DAY = Limit("start-ip-day", 60, 24 * 3600)
 MESSAGES_PER_IP = Limit("message-ip", 60, 600)
+# One IPv6 line can hold many networks: 256 at home, 65536 from a tunnel service.
+STARTS_PER_NETWORK = Limit("start-network", 200, 3600)
 # An emergency brake against a flood from many addresses, far above real traffic.
 STARTS_PER_SITE = Limit("start-site", 2000, 3600)
 MESSAGES_PER_CONVERSATION = Limit("message", 20, 60)
@@ -80,7 +82,7 @@ def seconds_to_wait_for_address(limit: Limit, address: str) -> int:
 def address_of(ip: str) -> str:
 	"""The address that stands for one visitor, or "" if this one stands for many.
 
-	One IPv6 line has a whole /64 network, so the network is the address.
+	One IPv6 device can use every address of its /64 network, so the network is the address.
 	"""
 	try:
 		address = ipaddress.ip_address(ip)
@@ -92,6 +94,11 @@ def address_of(ip: str) -> str:
 	if address.version == 6:
 		return str(ipaddress.ip_network((address, 64), strict=False))
 	return str(address)
+
+
+def network_of(address: str) -> str:
+	"""The wide network around an IPv6 address from `address_of`, or "" if there is none."""
+	return str(ipaddress.ip_network(address).supernet(new_prefix=48)) if ":" in address else ""
 
 
 def warn_about_shared_address() -> None:

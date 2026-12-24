@@ -22,13 +22,17 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 14. CRM sitesindeki kod isteme ucu ve paneldeki sohbet ekranı yazıldı.
 15. CRM göndericisi yazıldı: kancalar, gönderim kutusu, arka plan gönderimi ve elle yeniden gönderme. Kod CRM'in ana dalındadır.
 16. İzni kalkan kişinin ekranı yaklaşık 5 saniyede kapanıyor.
+17. Sitenin kök adresi ve giriş ekranı Raven'e gidiyor.
+18. Sohbet yöneticisi “System Manager” rolü olmadan kaynakları düzenliyor ve yeni kişi ekliyor. İmza anahtarını göremiyor.
+19. Panelden açılan oturum yalnız sohbet işlevlerini çağırıyor. `cmd` ve `method` alanlarıyla başka işlev çağırma yolu kapandı.
+20. Bilinen panellerin kaynaklarını tek komut kuruyor. Komut anahtarı rastgele üretiyor ve özel bir dosyaya yazıyor.
 
 13. Web siteleri için canlı destek yazıldı. Backend, kulakçık, kurulum denetimi ve sınırlar `docs/CANLI-DESTEK.md` dosyasındadır. İş `feat/canli-destek` dalındadır.
 
 ## Kalan adımlar
 
 1. CRM deposundaki `feat/sohbet-tamamlama` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
-2. `chat.cronbi.com` sitesinin kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasındadır.
+2. `chat.cronbi.com` sitesinin Press'te kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasının “Kurulum sabahı” bölümündedir.
 3. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
 4. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
 5. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
@@ -36,15 +40,15 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 ## Dal ve commit
 
 - Depo <https://github.com/cronbi-com/cronbi-chat> adresindedir. Ana dal `main` dalıdır.
-- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/tek-kisi-listesi` dalındadır. Bu dal `feat/kurulum-ve-yayin-notu` dalının üstüne kuruludur.
+- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/sohbet-yonetimi` dalındadır. Bu dal `feat/birlesik` dalının üstüne kuruludur.
 - CRM tarafının kodu ayrı depodadır. Kalan düzeltmeler `feat/sohbet-tamamlama` dalındadır.
 
 ## Test sonucu
 
 | Denetim | Sonuç |
 |---|---|
-| Birim testleri | 36 testin 36'sı geçti. |
-| Site testleri | 161 testin 161'i geçti. |
+| Birim testleri | 47 testin 47'si geçti. |
+| Site testleri | 280 testin 279'u geçti. Kalan 1 test canlı destek kurulumunun testidir. Testin düzeltmesi `d290e9b` commit'indedir. |
 | Yetki değişikliği, izole Chromium ve WebKit | Her tarayıcıda 14 adımın 14'ü geçti. |
 | Üç grup, iki panel ve sohbet sitesi, baştan sona | 22 adımın 22'si geçti. |
 | Talep olayları, gerçek kuyruk ve HTTP | Olaylar doğru kanala gitti. Sohbet sitesi kapalıyken talepler kaydedildi. |
@@ -59,6 +63,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Aynı kod, 20 eşzamanlı istek | Yalnız 1 istek kabul edildi. |
 | Kanal ekranı, izole Chromium | 27 adımın 27'si geçti. Genişlikler 320, 390 ve 1280 pikseldir. |
 | Kanal ekranı, izole WebKit | 27 adımın 24'ü geçti. Kalan 3 adım Raven'in kendi konsol hatasıdır. |
+| Sohbet sitesinin kendi ekranı, izole Chromium ve WebKit | Her tarayıcıda 25 adımın 25'i geçti. Kök adres, giriş, kanal açma ve mesaj yazma denendi. Genişlikler 320, 390, 844, 768 ve 1280 pikseldir. 360 ve 375 pikselde ayrıca 10 adımın 10'u geçti. |
+| Sohbet yöneticisinin işleri, izole Chromium ve WebKit | Her tarayıcıda 9 adımın 9'u geçti. |
 | Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
 | Canlı destek dahil bütün uygulama, 24 Aralık 2026 Perşembe günü | 517 testin 517'si geçti. |
 | Canlı destek, gerçek HTTP | 28 denetimin 28'i geçti. Aynı anda gelen istekler de denendi. |
@@ -69,13 +75,13 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 ## Denenmeyenler
 
 - Gerçek Chrome, Safari ve gerçek telefon ile denenmedi. WebKit sonucu Safari sonucu değildir.
-- 360 ve 375 piksel genişlikte denenmedi.
+- Sohbet modülü 360 ve 375 piksel genişlikte denenmedi. Sohbet sitesinin kendi ekranı bu genişliklerde denendi.
 - Canlı CRM sitesinden gönderim denenmedi. Yerel CRM sitesinden gönderim denendi.
 - TradeHub'ın kendi frontend'iyle süre ölçülmedi. Ölçümde iStoc kaynağına bağlı CRM paneli kullanıldı.
 - Frappe Press üzerinde kurulum denenmedi.
 - Raven'in kendi testleri çalıştırılmadı.
-- Biçim denetimi (ruff) çalıştırılmadı.
-- 24 Aralık 2026 Perşembe günkü inceleme düzeltmeleri yeniden incelenmedi.
+- Biçim denetimi (ruff) yalnız değişen klasörlerde çalıştırıldı. Sorun kalmadı.
+- Son inceleme 24 Aralık 2026 Perşembe günü yapıldı. O incelemenin düzeltmeleri yeniden incelenmedi.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları

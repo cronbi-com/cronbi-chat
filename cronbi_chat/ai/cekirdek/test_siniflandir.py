@@ -13,8 +13,11 @@ import unittest
 from datetime import datetime, timezone
 
 from . import hatalar as h
+from .sinama import ag_kilidini_kur
 from .siniflandir import bekleme_oku, siniflandir
 from .turler import API_ANTHROPIC, API_GEMINI, API_OPENAI, API_UYUMLU
+
+ag_kilidini_kur()
 
 # 15 Ocak 2027 Cuma günü saat 12.00 (UTC).
 SIMDI = datetime(2027, 1, 15, 12, 0, tzinfo=timezone.utc).timestamp()

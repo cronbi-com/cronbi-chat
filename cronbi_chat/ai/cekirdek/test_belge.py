@@ -20,8 +20,10 @@ import unittest
 from . import belge, saglayicilar
 from . import hatalar as h
 from .depo import BellekDeposu
-from .sinama import SahteSaat, yanit
+from .sinama import SahteSaat, ag_kilidini_kur, yanit
 from .turler import CagriBaglami, Ek
+
+ag_kilidini_kur()
 
 KEY_A1, KEY_A2, KEY_O1, KEY_U1 = "sk-ant-BELGE-0001-aaaa", "sk-ant-BELGE-0002-bbbb", "sk-oai-BELGE-0003-cccc", "sk-grq-BELGE-0004-dddd"
 BAGLAM = CagriBaglami(proje="istoc", kullanici="murat@ornek.test", ozellik="belge-cozumleme")

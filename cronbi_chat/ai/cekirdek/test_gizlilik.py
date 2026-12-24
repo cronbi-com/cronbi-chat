@@ -11,15 +11,16 @@ Gerçek hata kaydı testi Frappe tarafındadır: `yapay_zeka/test_frappe_tarafi.
 from __future__ import annotations
 
 import json
-import sys
 import types
 import unittest
 from unittest.mock import patch
 
 from . import api_anthropic, guvenlik, hatalar, havuz, saglayicilar, tasima
 from .depo import BellekDeposu
-from .sinama import SahteTasiyici, yanit
+from .sinama import SahteTasiyici, ag_kilidini_kur, asil_tasiyici, yanit
 from .turler import ROL_KULLANICI, CagriBaglami, Istek, Mesaj
+
+ag_kilidini_kur()
 
 KEY = "sk-ant-COK-GIZLI-ANAHTAR-0123456789"
 GIZLENEN_ADLAR = ("password", "passwd", "secret", "token", "key", "pwd")
@@ -153,7 +154,10 @@ class CevapBellekteyken(unittest.TestCase):
 
 
 class GercekTasiyici(unittest.TestCase):
-    """`requests` kitaplığının yerine sahte modül konur. Ağa çıkılmaz."""
+    """`requests` kitaplığının yerine sahte modül konur. Ağa çıkılmaz.
+
+    Testlerde gerçek taşıyıcı kilitlidir. Asıl işlev yalnız `asil_tasiyici` bloğunda ve sahte modülle çalışır.
+    """
 
     def sahte_requests(self, post):
         modul = types.ModuleType("requests")
@@ -174,7 +178,7 @@ class GercekTasiyici(unittest.TestCase):
                 raise getattr(modul, sinif_adi)(f"baglanti koptu, basliklar: {headers}")
 
             modul.post = post
-            with patch.dict(sys.modules, {"requests": modul}):
+            with asil_tasiyici(modul):
                 try:
                     tasima.IstekTasiyici().gonder("https://ornek.test/v1", secret_basliklar, {"a": 1}, 5)
                     self.fail("Hata bekleniyordu.")
@@ -192,7 +196,7 @@ class GercekTasiyici(unittest.TestCase):
             gorulen.update(secenekler, adres=adres)
             return types.SimpleNamespace(status_code=429, headers={"Retry-After": "7"}, text='{"a": 1}', content=b'{"a": 1}')
 
-        with patch.dict(sys.modules, {"requests": self.sahte_requests(post)}):
+        with asil_tasiyici(self.sahte_requests(post)):
             ham = tasima.IstekTasiyici().gonder("https://ornek.test/v1", {"x-api-key": KEY}, {"soru": "ğ"}, 12.5)
         self.assertEqual((ham.durum, ham.basliklar, ham.metin), (429, {"retry-after": "7"}, '{"a": 1}'))
         self.assertIs(gorulen["allow_redirects"], False)

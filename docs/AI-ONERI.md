@@ -72,9 +72,9 @@ Karar 23 Aralık 2026 Çarşamba günü verildi:
 
 ## Ortak AI çekirdeği bu depoda
 
-- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `075d586`.
+- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `af097a6`.
 - Kopyadaki dosyalar düzenlenmez. `python -m cronbi_chat.ai.cekirdek.kopya denetle` komutu kopyanın değişmediğini denetler.
-- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 247 testi Frappe 16 ortamında geçti.
+- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 264 testi Frappe 16 ortamında geçti.
 - Saklama katmanı `cronbi_chat/ai/depo.py` dosyasındadır.
 - Sağlayıcılar Frappe'nin kendi `Flow Provider` kayıtlarıdır. O ekranda girilen anahtar sağlayıcının ilk anahtarıdır.
 - Frappe'nin `Flow Model` kaydı kendi anahtarını taşıyabilir. Bu anahtarlar ikinci sırada gelir.
@@ -92,6 +92,8 @@ Karar 23 Aralık 2026 Çarşamba günü verildi:
 - Her cevap `uretim` alanını taşır. Değeri `kural` ya da `model` olur. CRM de aynı iki değeri kullanır.
 - Model yazamadıysa cevap `uretim_nedeni` alanında nedeni söyler. Örneğin neden `anahtar-yok` ya da `sinir-doldu` olur.
 - AI testleri `cronbi_chat/ai/testing.py` dosyasındaki temel sınıfı kullanır. Bu sınıf testte gerçek sağlayıcıya giden her isteği reddeder.
+- Temel sınıf çekirdeğin ağ kilidini kurar. Kilit kuruluyken hiçbir test gerçek sağlayıcıya bağlantı açamaz.
+- Her AI test dosyası kilidi yüklenirken kendisi de kurar. Bu kuralı `cronbi_chat/ai/test_network_lock.py` denetler.
 
 Bu parça yalnız sahte sağlayıcıyla denendi. Gerçek bir API anahtarıyla denenmedi.
 

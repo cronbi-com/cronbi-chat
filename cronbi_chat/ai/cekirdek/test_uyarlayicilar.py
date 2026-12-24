@@ -12,7 +12,7 @@ import json
 import unittest
 
 from . import api_anthropic, api_gemini, api_openai, api_uyumlu, hatalar, saglayicilar, uyarlayici
-from .sinama import SahteTasiyici, yanit
+from .sinama import SahteTasiyici, ag_kilidini_kur, yanit
 from .tasima import TasimaHatasi
 from .turler import (
     BITIS_ARAC,
@@ -28,6 +28,8 @@ from .turler import (
     Istek,
     Mesaj,
 )
+
+ag_kilidini_kur()
 
 KEY = "sk-test-GIZLI-0123456789abcdef"
 HAVA = Arac(

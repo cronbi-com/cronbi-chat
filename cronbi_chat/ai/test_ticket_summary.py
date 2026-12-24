@@ -1,10 +1,13 @@
 import frappe
 from cronbi_chat.ai import ticket_summary
+from cronbi_chat.ai.cekirdek.sinama import ag_kilidini_kur
 from cronbi_chat.ai.testing import AITestCase
 from cronbi_chat.bridge import receiver
 from cronbi_chat.bridge.test_receiver import KEY_A, channel_id, ensure_source, event, signed
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
+
+ag_kilidini_kur()
 
 
 class TestTicketSummary(AITestCase):

@@ -4,10 +4,15 @@ Safety net: a test that forgets to put in a fake provider must never reach a
 real address. Two nets are set for every test:
 
 1. The pool adapter gets an empty fake transport. It refuses every request.
-2. Building the core's real transport fails outright.
+2. The shared core's network lock. It replaces the real transport's send
+   function, so no path can open a connection. Its error is not an `Exception`,
+   so no `except Exception` can swallow it. The lock cannot be taken off again.
 
 A site may hold a real key on Frappe's own screen. Without these nets a
 forgetful test would send a request with that key.
+
+Every AI test file also sets the lock itself, while it is loaded. The check for
+that rule is in `test_network_lock.py`.
 """
 
 from unittest.mock import patch
@@ -17,14 +22,9 @@ from frappe.tests import IntegrationTestCase
 
 from cronbi_chat.ai import depo as depo_module
 from cronbi_chat.ai import pool
-from cronbi_chat.ai.cekirdek import belge, havuz
-from cronbi_chat.ai.cekirdek.sinama import SahteTasiyici
+from cronbi_chat.ai.cekirdek.sinama import SahteTasiyici, ag_kilidini_kur
 
-REAL_TRANSPORT_REFUSED = "A test tried to reach a real AI provider. Give the call a fake transport."
-
-
-def refuse_real_transport(*args, **kwargs):
-	raise AssertionError(REAL_TRANSPORT_REFUSED)
+ag_kilidini_kur()
 
 
 def clear_ai_records() -> None:
@@ -42,11 +42,10 @@ class AITestCase(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.set_user("Administrator")
-		nets = [patch.object(pool, "transport", lambda: SahteTasiyici())]
-		nets += [patch.object(module, "IstekTasiyici", refuse_real_transport) for module in (havuz, belge)]
-		for net in nets:
-			net.start()
-			self.addCleanup(net.stop)
+		ag_kilidini_kur()
+		net = patch.object(pool, "transport", lambda: SahteTasiyici())
+		net.start()
+		self.addCleanup(net.stop)
 		clear_ai_records()
 
 	def tearDown(self):

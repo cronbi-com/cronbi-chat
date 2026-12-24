@@ -5,6 +5,9 @@ from __future__ import annotations
 import unittest
 
 from . import alan, dogrulama, hatalar, uretim
+from .sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 METIN = {"type": "string", "title": "İhtiyacı", "maxLength": 20}
 SECIM = {"type": "string", "title": "Kaynağı", "enum": ["web", "fuar"], "x-etiketler": {"web": "Web sitesi", "fuar": "Fuar"}}

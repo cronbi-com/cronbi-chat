@@ -1,14 +1,17 @@
 """The shared AI core on a real Frappe 16 site, with a fake transport. Nothing leaves the machine."""
 
+from unittest.mock import patch
+
 import frappe
 
 from cronbi_chat.ai import depo as depo_module
 from cronbi_chat.ai import interface, pool
-from cronbi_chat.ai.cekirdek import hatalar, havuz
-from cronbi_chat.ai.cekirdek import uretim
-from cronbi_chat.ai.cekirdek.sinama import SahteTasiyici, yanit
-from cronbi_chat.ai.testing import REAL_TRANSPORT_REFUSED, AITestCase
+from cronbi_chat.ai.cekirdek import hatalar, havuz, uretim
+from cronbi_chat.ai.cekirdek.sinama import GercekSaglayiciYasak, SahteTasiyici, ag_kilidi_kurulu, ag_kilidini_kur, yanit
 from cronbi_chat.ai.cekirdek.turler import CagriBaglami, Istek, Mesaj
+from cronbi_chat.ai.testing import AITestCase
+
+ag_kilidini_kur()
 
 KEY_FLOW = "test-anahtar-frappe-ekrani-0001"  # made-up values, used only here
 KEY_EXTRA = "test-anahtar-yedek-0002"
@@ -302,10 +305,15 @@ class TestPoolProvider(AITestCase):
 
 	def test_a_test_that_forgets_the_fake_provider_never_reaches_a_real_address(self):
 		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "api_key": KEY_FLOW}).insert()
+		# The first net: the pool adapter's transport is an empty fake. It has no answer to give.
 		self.assertIsInstance(pool.transport(), SahteTasiyici)
-
 		with self.assertRaises(AssertionError):
 			interface.get_provider().complete(self.request)
-		with self.assertRaises(AssertionError) as caught:
+
+		# The second net: with no fake at all, the core's lock stops the request before a connection opens.
+		# The lock is checked first. If it were missing, the test would stop here and send nothing.
+		self.assertTrue(ag_kilidi_kurulu())
+		with self.assertRaises(GercekSaglayiciYasak):
 			havuz.calistir(depo_module.FrappeDepo(), REQUEST, "hizli", context())
-		self.assertEqual(str(caught.exception), REAL_TRANSPORT_REFUSED)
+		with patch.object(pool, "transport", lambda: None), self.assertRaises(GercekSaglayiciYasak):
+			interface.get_provider().complete(self.request)

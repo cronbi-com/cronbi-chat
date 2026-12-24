@@ -18,7 +18,7 @@ from dataclasses import replace
 from . import hatalar as h
 from . import havuz, saglayicilar
 from .depo import BellekDeposu
-from .sinama import SahteSaat, SahteTasiyici, yanit
+from .sinama import SahteSaat, SahteTasiyici, ag_kilidini_kur, yanit
 from .tasima import TasimaHatasi
 from .turler import (
     DURUM_BEKLIYOR,
@@ -31,6 +31,8 @@ from .turler import (
     Istek,
     Mesaj,
 )
+
+ag_kilidini_kur()
 
 KEY_A1 = "sk-ant-GIZLI-birinci-0001"
 KEY_A2 = "sk-ant-GIZLI-ikinci-0002"

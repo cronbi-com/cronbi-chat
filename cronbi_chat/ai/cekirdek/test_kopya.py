@@ -11,6 +11,9 @@ from __future__ import annotations
 import unittest
 
 from . import kopya
+from .sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 
 class OzetListesi(unittest.TestCase):

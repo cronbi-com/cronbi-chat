@@ -12,7 +12,10 @@ from __future__ import annotations
 import unittest
 
 from . import flow_esleme, saglayicilar
+from .sinama import ag_kilidini_kur
 from .turler import API_ANTHROPIC, API_GEMINI, API_OPENAI, API_UYUMLU, KADEMELER, SaglayiciAyari
+
+ag_kilidini_kur()
 
 
 def satir(provider, enabled=1, api="", base_url=None):

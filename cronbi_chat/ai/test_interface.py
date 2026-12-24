@@ -1,6 +1,9 @@
 from frappe.tests import UnitTestCase
 
 from cronbi_chat.ai import interface
+from cronbi_chat.ai.cekirdek.sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 
 class TestInterface(UnitTestCase):

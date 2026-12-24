@@ -398,6 +398,9 @@ def _harita(kaynak, plan, gorev, depo, is_deposu, baglam, tasiyici, ayar, kontro
                     depo.kullanim_yaz(havuz._kullanim(baglam, aday, simdi, c.baslangic, deneme, havuz.SONUC_TAMAM, yanit))
                     continue
                 if not isinstance(hata, SaglayiciHatasi):
+                    if not isinstance(hata, Exception):
+                        # Olağan hata değil: süreci durdurma isteği ya da testlerin ağ kilidi. Parça hatası gibi yutulmaz.
+                        raise hata
                     if hata_bildir:
                         hata_bildir(parca, hata)
                     gecici_hata(parca, HATA_BEKLENMEYEN)

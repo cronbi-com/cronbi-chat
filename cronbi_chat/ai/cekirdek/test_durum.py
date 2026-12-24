@@ -17,7 +17,10 @@ import unittest
 from . import durum as d
 from . import hatalar as h
 from .hatalar import Siniflama
+from .sinama import ag_kilidini_kur
 from .turler import DURUM_BEKLIYOR, DURUM_GECERSIZ, DURUM_HAZIR, DURUM_TUKENDI, AnahtarDurumu
+
+ag_kilidini_kur()
 
 T = 1_800_000_000.0
 

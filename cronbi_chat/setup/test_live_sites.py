@@ -20,7 +20,9 @@ class TestLiveSites(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def test_three_sites_are_created_turned_off(self):
-		self.assertEqual(sorted(live_sites.apply()["created"]), ["istoc", "segika", "thoptan"])
+		# The channel choice has its own test. Here the site may or may not have the real channels.
+		with patch.dict(live_sites.CHANNELS, clear=True):
+			self.assertEqual(sorted(live_sites.apply()["created"]), ["istoc", "segika", "thoptan"])
 		for name in ("istoc", "segika", "thoptan"):
 			site = frappe.get_doc(SITE, name)
 			self.assertEqual((site.enabled, site.channel), (0, None))

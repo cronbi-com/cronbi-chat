@@ -16,6 +16,8 @@ SOURCE_KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 PROJECT = re.compile(r"[A-Za-z0-9._-]{1,40}")
 ORIGINS_CACHE_KEY = "cronbi_chat:sso_origins"
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+# How a container on a developer's machine reaches the machine itself.
+CONTAINER_HOST = "host.docker.internal"
 
 
 def normalise_origin(value: str | None) -> str:
@@ -27,7 +29,11 @@ def normalise_origin(value: str | None) -> str:
 	text = (value or "").strip()
 	if not text.isascii():
 		return ""
-	parsed = urlparse(text)
+	try:
+		parsed = urlparse(text)
+	except ValueError:
+		# For example an unfinished IPv6 host.
+		return ""
 	if parsed.scheme not in ("http", "https") or not parsed.netloc or "@" in parsed.netloc:
 		return ""
 	if parsed.path not in ("", "/") or parsed.params or parsed.query or parsed.fragment:
@@ -121,17 +127,19 @@ class CronbiChatSource(Document):
 				)
 
 	def _validate_origins(self):
-		origins = []
-		for line in (self.allowed_origins or "").splitlines():
-			if not line.strip():
-				continue
-			origin = normalise_origin(line)
-			# Plain http is for a developer's own machine only.
-			if not origin or (origin.startswith("http://") and not is_loopback(origin)):
-				frappe.throw(_("Allowed Origins must hold addresses like https://panel.example.com, one per line"))
-			if origin not in origins:
-				origins.append(origin)
-		self.allowed_origins = "\n".join(origins)
+		self.allowed_origins = _origin_lines(
+			self.allowed_origins,
+			_("Allowed Origins must hold addresses like https://panel.example.com, one per line"),
+		)
+		self.product_link_origins = _origin_lines(
+			self.product_link_origins,
+			_("Product Link Origins must hold addresses like https://shop.example.com, one per line"),
+		)
+		if (self.product_site_url or "").strip():
+			origin = normalise_origin(self.product_site_url)
+			if not _is_safe_origin(origin) and urlparse(origin).hostname != CONTAINER_HOST:
+				frappe.throw(_("Product Site URL must be an address like https://shop.example.com"))
+			self.product_site_url = origin
 
 	def _validate_sign_on_channels(self):
 		listed = set()
@@ -168,11 +176,38 @@ class CronbiChatSource(Document):
 	def origins(self) -> list[str]:
 		return [line for line in (self.allowed_origins or "").splitlines() if line]
 
+	def product_site(self) -> str:
+		"""The site that is asked for products."""
+		return self.product_site_url or _origin_of(self.base_url)
+
+	def product_origins(self) -> set[str]:
+		"""Addresses a product link or picture may point to."""
+		listed = (self.product_link_origins or "").splitlines()
+		return {_origin_of(self.base_url), self.product_site(), *self.origins(), *listed} - {""}
+
 	def channel_for(self, project: str) -> str | None:
 		for row in self.routes:
 			if row.project == project:
 				return row.channel
 		return None
+
+
+def _is_safe_origin(origin: str) -> bool:
+	# Plain http is for a developer's own machine only.
+	return origin.startswith("https://") or (bool(origin) and is_loopback(origin))
+
+
+def _origin_lines(text: str | None, message: str) -> str:
+	"""One normalised address per line, without repeats."""
+	origins = [normalise_origin(line) for line in (text or "").splitlines() if line.strip()]
+	if not all(_is_safe_origin(origin) for origin in origins):
+		frappe.throw(message)
+	return "\n".join(dict.fromkeys(origins))
+
+
+def _origin_of(url: str | None) -> str:
+	parsed = urlparse(url or "")
+	return normalise_origin(f"{parsed.scheme}://{parsed.netloc}")
 
 
 def _stored_key(source: str, fieldname: str) -> str | None:

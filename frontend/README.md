@@ -14,8 +14,11 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 | `sohbet-modulu/sohbet-modulu.js` | Modülün kendisi. Bağımlılığı yoktur. |
 | `sohbet-modulu/sohbet-modulu.css` | Telefon ekranına göre temel stil. |
 | `sohbet-modulu/masaustu.js` ve `masaustu.css` | Geniş ekran katmanı. Yalnız geniş ekranda indirilir. |
+| `sohbet-modulu/urun-secimi.js` ve `urun-secimi.css` | “/” ile açılan ürün listesi. Raven sayfası da aynı kodu kullanır. |
 | `deneme/` | Yerel deneme sayfası ve CRM backend'inin yerini tutan yerel vekil. |
 | `testler/modul-denetimi.mjs` | Tarayıcı testi. |
+| `testler/urun-komutu.test.mjs` | “/” komutunun kuralları. Tarayıcı istemez. |
+| `testler/urun-secimi-denetimi.mjs` | Ürün listesinin modüldeki ve Raven sayfasındaki tarayıcı testi. |
 
 ## Modül şu anda ne yapıyor?
 
@@ -25,6 +28,7 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Mesaj gönderir.
 - Bir mesajı alıntılayarak yanıtlar. Alıntılanan mesaj yanıtın üstünde görünür.
 - Konu dizisini açar.
+- “/” ile ürün arar ve ürünü mesaja bağlantı olarak ekler. Ayrıntılar `docs/URUN-SECIMI.md` belgesindedir.
 - Sohbet açılamazsa hata göstermez, panele gizlenmesini söyler.
 - Açık ve koyu temayı destekler. Panel temayı `tema` seçeneğiyle ya da `temaAyarla` işleviyle seçer.
 - Panel renkleri ve yazı tipini kendi kimliğine bağlayabilir. Bunun için modülün yerleştiği öğeye `--cronbi-sohbet-` ile başlayan değişkenleri yazar.

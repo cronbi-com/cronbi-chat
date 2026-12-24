@@ -29,6 +29,7 @@ class TestGuard(IntegrationTestCase):
 			RAVEN,
 			"/api/v2/method/raven.api.raven_message.send_message",
 			"/api/method/cronbi_chat.ai.ticket_summary.summarize_ticket",
+			"/api/method/cronbi_chat.products.search.search",
 			"/api/method/frappe.realtime.get_user_info",
 			"/api/method/upload_file",
 			"/files/resim.png",

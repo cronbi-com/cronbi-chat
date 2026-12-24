@@ -20,6 +20,8 @@
  * Sohbet açılamazsa modül hata ekranı göstermez, `gizle` işlevini çağırır.
  */
 
+import { baglantiliParagraf, urunEtiketi, urunKaynagiKur, urunSecimiKur } from './urun-secimi.js';
+
 const GENIS_EKRAN = 720;
 const MESAJ_YENILEME_MS = 5000;
 const LISTE_YENILEME_MS = 15000;
@@ -91,9 +93,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
   const kok = oge('section', {
     class: 'cronbi-sohbet', 'aria-label': 'Sohbet', 'data-duzen': 'dar', 'data-tema': temaSec(secenekler.tema),
   });
-  const stil = oge('link', { rel: 'stylesheet', href: new URL('sohbet-modulu.css', new URL(modulAdresi, location.href)).href });
-  document.head.append(stil);
-  temizlikler.push(() => stil.remove());
+  for (const dosya of ['sohbet-modulu.css', 'urun-secimi.css']) {
+    const stil = oge('link', { rel: 'stylesheet', href: new URL(dosya, new URL(modulAdresi, location.href)).href });
+    document.head.append(stil);
+    temizlikler.push(() => stil.remove());
+  }
 
   const listeBolmesi = oge('div', { class: 'cs-bolme cs-liste' });
   const mesajBolmesi = oge('div', { class: 'cs-bolme cs-konusma', hidden: true });
@@ -134,16 +138,17 @@ export function sohbetModulunuBagla(kap, secenekler) {
     }
   }
 
-  function sureliIstek(adres, ayar) {
+  function sureliIstek(adres, { isaret, ...ayar }) {
     const denetleyici = new AbortController();
+    isaret?.addEventListener('abort', () => denetleyici.abort(), { once: true });
     const sayac = setTimeout(() => denetleyici.abort(), ISTEK_SURESI_MS);
     return fetch(adres, { ...ayar, signal: denetleyici.signal, credentials: 'omit', cache: 'no-store' })
       .finally(() => clearTimeout(sayac));
   }
 
   /** Sohbet ucunu çağırır. Oturum bittiyse bir kez yeniden açar. */
-  async function cagir(yontem, govde, yeniden = true) {
-    const ayar = { headers: { Authorization: `Bearer ${durum.belirtec}` } };
+  async function cagir(yontem, govde, yeniden = true, isaret = undefined) {
+    const ayar = { isaret, headers: { Authorization: `Bearer ${durum.belirtec}` } };
     let adres = `${taban}/api/method/${yontem}`;
     if (govde && govde.__get) {
       adres += '?' + new URLSearchParams(govde.__get);
@@ -154,7 +159,7 @@ export function sohbetModulunuBagla(kap, secenekler) {
     }
     const yanit = await sureliIstek(adres, ayar);
     if ((yanit.status === 401 || yanit.status === 403) && yeniden && (await oturumAc())) {
-      return cagir(yontem, govde, false);
+      return cagir(yontem, govde, false, isaret);
     }
     if (!yanit.ok) throw new Error(`istek ${yanit.status}`);
     return (await yanit.json()).message;
@@ -165,6 +170,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
     return duz.length > 140 ? `${duz.slice(0, 140)}…` : duz;
   };
   const kisiAdi = (m) => (m.is_bot_message ? m.bot : durum.kisiler.get(m.owner) || m.owner) || '';
+
+  // Mesaj yazarken “/” ile ürün arama. Kanalın bağlı olduğu sitede ürün yoksa liste açılmaz.
+  const urunKaynagi = urunKaynagiKur((govde, isaret) => cagir('cronbi_chat.products.search.search', govde, true, isaret));
+  let urunSecimi = null;
+  temizlikler.push(() => urunSecimi?.kaldir());
 
   // --- Kanal listesi ---------------------------------------------------------
   function listeyiCiz() {
@@ -263,6 +273,8 @@ export function sohbetModulunuBagla(kap, secenekler) {
     const gonderDugmesi = oge('button', { type: 'submit', class: 'cs-gonder' }, 'Gönder');
     const uyari = oge('p', { class: 'cs-uyari', role: 'status' });
     const seritYeri = oge('div', { class: 'cs-yanit-yeri' });
+    // Mesaja eklenen ürünler: metindeki ad ve bağlantı. Ad metinden silinirse bağlantı gönderilmez.
+    const urunBaglantilari = new Map();
     let yanitlanan = null;
     const yanitiKapat = () => {
       yanitlanan = null;
@@ -287,12 +299,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
         gonderDugmesi.disabled = true;
         uyari.textContent = '';
         try {
-          const paragraf = document.createElement('p');
-          paragraf.textContent = metin;
-          const govde = { channel_id: hedef.kimlik, text: paragraf.outerHTML };
+          const govde = { channel_id: hedef.kimlik, text: baglantiliParagraf(metin, urunBaglantilari).outerHTML };
           if (yanitlanan) Object.assign(govde, { is_reply: true, linked_message: yanitlanan.kimlik });
           await cagir('raven.api.raven_message.send_message', govde);
           kutu.value = '';
+          urunBaglantilari.clear();
           yanitiKapat();
           await mesajlariYenile(true);
         } catch {
@@ -309,6 +320,22 @@ export function sohbetModulunuBagla(kap, secenekler) {
         form.requestSubmit();
       }
     });
+    const metniDegistir = (bas, metin) => kutu.setRangeText(metin, bas, kutu.selectionStart, 'end');
+    urunSecimi?.kaldir();
+    urunSecimi = urunSecimiKur({
+      alan: kutu,
+      yer: form,
+      kanal: () => hedef.kimlik,
+      kaynak: urunKaynagi,
+      oku: () => (kutu.selectionStart === kutu.selectionEnd ? kutu.value.slice(0, kutu.selectionStart) : ''),
+      yaz: (bas, urun) => {
+        const etiket = urunEtiketi(urun);
+        urunBaglantilari.set(etiket, urun.link);
+        metniDegistir(bas, `${etiket} `);
+      },
+      komutYaz: metniDegistir,
+    });
+    kutu.addEventListener('input', urunSecimi.guncelle);
     const geri = oge('button', {
       type: 'button', class: 'cs-geri', 'aria-label': 'Kanallara dön',
       onclick: () => {
@@ -339,6 +366,8 @@ export function sohbetModulunuBagla(kap, secenekler) {
     durum.yigin = [];
     mesajListesi = null;
     yanitiBaslat = null;
+    urunSecimi?.kaldir();
+    urunSecimi = null;
     mesajBolmesi.hidden = true;
     mesajBolmesi.replaceChildren();
     delete kok.dataset.gorunum;

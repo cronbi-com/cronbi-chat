@@ -15,6 +15,10 @@ import re
 import time
 import unicodedata
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from itertools import chain, zip_longest
+from urllib.parse import urlparse
 
 import frappe
 import requests
@@ -28,6 +32,8 @@ from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source impor
 PURPOSE = "products.search"
 SEARCH_PATH = "/api/method/sales_partner_core.rest.yonlendir?yol=sohbet/urunler"
 MAX_PRODUCTS = 8
+# Two brands of one team share a channel, so a channel can have more than one site.
+MAX_SITES = 3
 MAX_TEXT_CHARS = 100
 MAX_TITLE_CHARS = 140
 MAX_SHORT_CHARS = 60
@@ -39,6 +45,18 @@ CONNECT_SECONDS, READ_SECONDS, TOTAL_SECONDS = 2, 4, 6
 DOWN_SECONDS = 10
 SEARCHES_PER_MINUTE = 90
 KINDS = ("listing", "item")
+
+
+@dataclass(frozen=True)
+class Question:
+	"""All that is needed to ask one site. It is sent from its own thread, where Frappe has no session."""
+
+	source: str
+	site: str
+	keys: list[str]
+	origins: set[str]
+	project: str | None
+	text: str
 
 
 class SearchFailed(Exception):
@@ -65,18 +83,16 @@ def search(channel: str | None = None, text: str | None = None) -> dict:
 	channel = _channel_of_member(channel)
 	if not channel and text is not None:
 		raise frappe.PermissionError
-	source, project = _source_of(channel) if channel else (None, None)
-	if not source:
+	sources = _sources_of(channel) if channel else []
+	if not sources:
 		return {"available": False}
 	if text is None:
 		return {"available": True}
 	if len(text) > MAX_TEXT_CHARS:
 		frappe.throw(_("The search text is too long"))
-	try:
-		return {"available": True, "products": _ask(source, project, text.strip())}
-	except SearchFailed as failure:
-		frappe.logger("cronbi_chat").warning(f"Product search failed for {source.name}: {failure}")
-		return {"available": True, "products": [], "error": "unavailable"}
+	found, failed = _ask([_question(source, project, text.strip()) for source, project in sources])
+	# With one site silent, "nothing found" would be a guess.
+	return {"available": True, "products": found, **({"error": "unavailable"} if failed and not found else {})}
 
 
 def down_key(source_key: str) -> str:
@@ -91,8 +107,8 @@ def _channel_of_member(channel: str | None) -> str | None:
 	return channel if channel and is_channel_member(channel) else None
 
 
-def _source_of(channel: str):
-	"""`(source, project)` of the channel. A route names a project, a sign-on channel does not."""
+def _sources_of(channel: str) -> list[tuple]:
+	"""`(source, project)` of every site of the channel. A route names a project, a sign-on channel does not."""
 	routes = frappe.get_all(
 		"Cronbi Chat Route",
 		filters={"channel": channel, "parenttype": "Cronbi Chat Source"},
@@ -104,55 +120,88 @@ def _source_of(channel: str):
 		filters={"channel": channel, "parenttype": "Cronbi Chat Source"},
 		pluck="parent",
 	)
+	projects = {}
 	for source_key, project in [
 		*((row.parent, row.project) for row in routes),
 		*((key, None) for key in sign_on),
 	]:
+		projects.setdefault(source_key, project)
+	found = []
+	for source_key, project in projects.items():
 		source = auth.load_source(source_key)
 		if source and source.product_search_enabled and source.product_site():
-			return source, project
-	return None, None
+			found.append((source, project))
+	return found[:MAX_SITES]
 
 
-def _ask(source, project: str | None, text: str) -> list[dict]:
-	if frappe.cache.get_value(down_key(source.name)):
-		raise SearchFailed("asked again too soon after a failure")
+def _question(source, project: str | None, text: str) -> Question:
+	return Question(
+		source=source.name,
+		site=source.product_site(),
+		keys=auth.signing_keys(source),
+		origins=source.product_origins(),
+		project=project,
+		text=text,
+	)
+
+
+def _ask(questions: list[Question]) -> tuple[list[dict], bool]:
+	"""The products of all sites in turn, and whether a site gave no answer."""
+	open_sites = [question for question in questions if not frappe.cache.get_value(down_key(question.source))]
+	if len(open_sites) > 1:
+		with ThreadPoolExecutor(len(open_sites)) as pool:
+			answers = list(pool.map(_answer_of, open_sites))
+	else:
+		answers = [_answer_of(question) for question in open_sites]
+
+	lists = []
+	for question, answer in zip(open_sites, answers, strict=True):
+		if isinstance(answer, SearchFailed):
+			frappe.logger("cronbi_chat").warning(f"Product search failed for {question.source}: {answer}")
+			if isinstance(answer, SiteDown):
+				frappe.cache.set_value(down_key(question.source), 1, expires_in_sec=DOWN_SECONDS)
+			continue
+		if len(questions) > 1:
+			answer = [{**product, "site": urlparse(question.site).netloc} for product in answer]
+		lists.append(answer)
+	in_turn = [product for product in chain.from_iterable(zip_longest(*lists)) if product]
+	return in_turn[:MAX_PRODUCTS], len(lists) < len(questions)
+
+
+def _answer_of(question: Question) -> list[dict] | SearchFailed:
 	try:
-		answer = _signed_answer(source, project, text)
-	except SiteDown:
-		frappe.cache.set_value(down_key(source.name), 1, expires_in_sec=DOWN_SECONDS)
-		raise
-	origins = source.product_origins()
-	cleaned = (_clean(product, origins) for product in answer)
+		answer = _signed_answer(question)
+	except SearchFailed as failure:
+		return failure
+	cleaned = (_clean(product, question.origins) for product in answer)
 	return [product for product in cleaned if product][:MAX_PRODUCTS]
 
 
-def _signed_answer(source, project: str | None, text: str) -> list:
+def _signed_answer(question: Question) -> list:
 	"""Asks with the current key. While keys change, the site may still know only the previous one."""
-	keys = auth.signing_keys(source)
-	for key in keys[:-1]:
+	for key in question.keys[:-1]:
 		try:
-			return _ask_with(key, source, project, text)
+			return _ask_with(key, question)
 		except KeyRefused:
 			continue
-	return _ask_with(keys[-1], source, project, text)
+	return _ask_with(question.keys[-1], question)
 
 
-def _ask_with(key: str, source, project: str | None, text: str) -> list:
+def _ask_with(key: str, question: Question) -> list:
 	request_id = str(uuid.uuid4())
-	question = {"purpose": PURPOSE, "request_id": request_id, "query": text, "limit": MAX_PRODUCTS}
-	if project:
-		question["project"] = project
-	body = json.dumps(question, ensure_ascii=False).encode()
+	content = {"purpose": PURPOSE, "request_id": request_id, "query": question.text, "limit": MAX_PRODUCTS}
+	if question.project:
+		content["project"] = question.project
+	body = json.dumps(content, ensure_ascii=False).encode()
 	timestamp = str(int(time.time()))
 	headers = {
 		"Content-Type": "application/json",
-		signature.HEADER_SOURCE: source.name,
+		signature.HEADER_SOURCE: question.source,
 		signature.HEADER_TIMESTAMP: timestamp,
 		signature.HEADER_EVENT_ID: request_id,
-		signature.HEADER_SIGNATURE: signature.sign(key, source.name, timestamp, request_id, body),
+		signature.HEADER_SIGNATURE: signature.sign(key, question.source, timestamp, request_id, body),
 	}
-	return _post(source.product_site() + SEARCH_PATH, body, headers)
+	return _post(question.site + SEARCH_PATH, body, headers)
 
 
 def _post(url: str, body: bytes, headers: dict) -> list:

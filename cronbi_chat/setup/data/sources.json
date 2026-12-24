@@ -27,22 +27,24 @@
     ["Departmanlar", "thoptan marketing saha"],
     ["Girişimler", "istoç thoptan"]
    ],
-   "shared": true
+   "shared": true,
+   "product_search": true
   },
   "thoptan": {
    "title": "Thoptan CRM",
    "base_url": "https://thoptan.com",
    "origins": ["https://thoptan.com"],
    "routes": {
-    "istoc": ["Helpdesk", "thoptan istoc crm"],
-    "thoptan": ["Helpdesk", "thoptan istoc crm"]
+    "thoptan": ["Helpdesk", "thoptan istoc crm"],
+    "istoc": ["Helpdesk", "thoptan istoc crm"]
    },
    "channels": [
     ["Helpdesk", "thoptan istoc crm"],
     ["Departmanlar", "thoptan marketing saha"],
     ["Girişimler", "istoç thoptan"]
    ],
-   "shared": true
+   "shared": true,
+   "product_search": true
   },
   "istoc-test": {
    "title": "iStoc test sitesi",
@@ -55,20 +57,22 @@
    "channels": [
     ["Helpdesk", "panel deneme"]
    ],
-   "shared": true
+   "shared": true,
+   "product_search": true
   },
   "thoptan-test": {
    "title": "Thoptan test sitesi",
    "base_url": "https://alpha.thoptan.com",
    "origins": ["https://alpha.thoptan.com"],
    "routes": {
-    "istoc": ["Helpdesk", "panel deneme"],
-    "thoptan": ["Helpdesk", "panel deneme"]
+    "thoptan": ["Helpdesk", "panel deneme"],
+    "istoc": ["Helpdesk", "panel deneme"]
    },
    "channels": [
     ["Helpdesk", "panel deneme"]
    ],
-   "shared": true
+   "shared": true,
+   "product_search": true
   }
  }
 }

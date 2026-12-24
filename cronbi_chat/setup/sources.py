@@ -85,6 +85,7 @@ def _known_row(name: str, entry: dict, bot: str) -> dict:
 		"title": entry["title"],
 		"base_url": entry["base_url"],
 		"bot": bot,
+		"product_search": entry.get("product_search"),
 		"routes": [
 			{"project": project, "workspace": workspace, "channel": channel}
 			for project, (workspace, channel) in entry["routes"].items()
@@ -168,6 +169,7 @@ def apply(config: dict) -> dict:
 				"signing_key": row.get("signing_key") or secrets.token_urlsafe(48),
 				"bot": row["bot"],
 				"routes": routes,
+				"product_search_enabled": int(bool(row.get("product_search"))),
 				**sso,
 			}
 		).insert(ignore_permissions=True)

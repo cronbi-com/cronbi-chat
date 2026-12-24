@@ -34,7 +34,9 @@ Liste şu iki yerde aynı biçimde çalışır:
 
 ## Aramayı açmak
 
-Aramayı sohbet yöneticisi açar. Arama ilk kurulumda kapalıdır.
+Kaynakları kuran komut aramayı iStoc ve Thoptan için açar. Segika için arama kapalıdır.
+
+Aramayı elle açmak için şu adımları uygulayın:
 
 1. Sohbet sitesinde ilgili `Cronbi Chat Source` kaydını açın.
 2. “Ürün araması açık” kutusunu işaretleyin.
@@ -45,6 +47,8 @@ Aramayı sohbet yöneticisi açar. Arama ilk kurulumda kapalıdır.
 |---|---|---|
 | “Ürün sitesinin adresi” | Ürünlerin durduğu site, kaydın taban adresinde değilse | `https://erp.ornek.com` |
 | “Ürün bağlantısı adresleri” | Ürün sayfaları ya da resimleri başka adresteyse | `https://www.ornek.com` |
+
+Bir kanal birden çok siteye bağlı olabilir. iStoc ve Thoptan aynı Helpdesk kanalını kullanır. Sistem o zaman bütün siteleri aynı anda arar. Listede her ürünün yanında sitesinin adı yazar. Bir site yanıt vermezse öteki sitenin ürünleri yine görünür.
 
 Kanalın kaynağını sistem kendisi bulur. Önce kanala yönlenen projeye bakar. Yönlendirme yoksa giriş kanallarına bakar.
 
@@ -98,6 +102,8 @@ Yanıtlar şunlardır:
 {"available": true, "products": [], "error": "unavailable"}
 ```
 
+- Kanala birden çok site bağlıysa ürünün `site` alanı da gelir. Örnek: `"site": "istoc.com"`
+- `error` yalnız hiç ürün bulunmadığında ve bir site yanıt vermediğinde gelir.
 - `text` yoksa uç yalnız kanalda ürün olup olmadığını söyler. Uç o zaman ürün sitesine gitmez.
 - `error` geldiğinde ekran “Ürünler şu anda aranamıyor.” yazar.
 - Kanalın üyesi olmayan kişi arama yaparsa 403 alır. `text` yoksa yanıt `{"available": false}` olur.
@@ -182,7 +188,9 @@ Son iki komut gerçek bir ürün sitesi ve sohbet sitesi ister. Ayarlar dosyanı
 ## Bilinen sınırlar
 
 - Raven'in telefon uygulamaları kendi sayfasını taşır. Betik o sayfaya ulaşmaz. Telefonda tarayıcıyı kullanın.
-- Bir kanala birden çok proje yönleniyorsa arama ilk projenin vitrin adresini kullanır.
+- Bir siteden kanala birden çok proje yönleniyorsa arama ilk projenin vitrin adresini kullanır.
+- Bir kanalda en çok 3 site aranır.
+- Segika kanalında TradeHub ürünü çıkmaz. Her kaynak yalnız kendi sitesini arar.
 - Stok ürününün herkese açık sayfası yoksa bağlantı ürün kaydına gider. Bu sayfa ürün sitesinde giriş ister.
 - Modülde ürün adının içini değiştirirseniz bağlantı silinir. Ad düz yazı olarak kalır.
 - Mesajdaki ad sonradan değişmez. Güncel bilgi bağlantının açtığı sayfadadır.

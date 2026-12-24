@@ -150,7 +150,7 @@ async function dene(yer, ac, genislik, yukseklik, { tema = 'light', dokunma = fa
     const { text } = JSON.parse(yol.request().postData() || '{}');
     if (text === undefined) return yol.continue();
     if (text === 'yavas') await new Promise((r) => setTimeout(r, 1200));
-    const urun = { kind: 'item', code: '', title: `Sonuç ${text}`, price: '', stock: '', image: '', link: 'https://ornek.test/x' };
+    const urun = { kind: 'item', code: '', title: `Sonuç ${text}`, price: '', stock: '', image: '', link: 'https://ornek.test/x', site: 'thoptan.com' };
     const message = text === 'hata' ? { available: true, products: [], error: 'unavailable' } : { available: true, products: text === 'yok' ? [] : [urun] };
     return yol.fulfill({ json: { message }, headers: { 'Access-Control-Allow-Origin': PANEL } });
   });
@@ -171,6 +171,7 @@ async function dene(yer, ac, genislik, yukseklik, { tema = 'light', dokunma = fa
   await kutu.pressSequentially('/ürün yeni');
   await kok.getByRole('option', { name: /Sonuç yeni/ }).waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1200);
+  adim(`${ad}: ürünün sitesi satırda yazıyor`, (await satirlar.allInnerTexts()).join().includes('thoptan.com'));
   adim(`${ad}: geciken eski yanıt listeye yazılmadı`, (await satirlar.allInnerTexts()).join().includes('Sonuç yeni') && !(await satirlar.allInnerTexts()).join().includes('yavas'));
   await temizle();
   adim(`${ad}: “/” silinince liste kapandı`, (await kok.count()) === 0);

@@ -64,6 +64,14 @@ class TestPrepareSources(IntegrationTestCase):
 		self.assertEqual(shared, {row.channel for row in thoptan.sso_channels})
 		self.assertFalse(shared & {row.channel for row in segika.sso_channels})
 
+	def test_product_search_is_open_where_the_products_are(self):
+		sources.prepare(self.folder)
+		found = {name: frappe.get_doc("Cronbi Chat Source", name) for name in LIVE}
+		self.assertEqual([found[name].product_search_enabled for name in LIVE], [0, 1, 1])
+		self.assertEqual(found["thoptan"].product_site(), "https://thoptan.com")
+		# The first route names the project whose stock and storefront are used.
+		self.assertEqual([found[name].routes[0].project for name in LIVE], LIVE)
+
 	def test_second_run_changes_nothing(self):
 		sources.prepare(self.folder)
 		keys = [self.key(name) for name in LIVE]

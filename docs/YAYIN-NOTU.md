@@ -83,6 +83,18 @@ rm -r /home/frappe/anahtar
 | Kişi bir kanala mesaj yazar. | Mesaj kanalda görünür. |
 | Kişi panelde sohbeti açar. | Aynı kanal ve aynı mesaj görünür. |
 | CRM'de bir deneme talebi açılır. | Bildirim ilgili Helpdesk kanalına düşer. |
+| Kişi “thoptan istoc crm” kanalında `/ürün` ve bir ürün adı yazar. | Ürün listesi açılır. |
+
+Ürün listesi boşsa ürün sitesinde birden çok proje olabilir. `docs/URUN-SECIMI.md` belgesinin “Birden çok projesi olan ürün sitesi” bölümünü uygulayın.
+
+**12. Canlı desteği açın.** Kayıtlar kapalı olarak hazırdır. Kanalları da seçilidir. Önce `docs/CANLI-DESTEK.md` belgesinin “Kurulum denetimi” bölümünü uygulayın. Sonra “Canlı destek sitesi” listesinde her sitenin “Etkin” kutusunu işaretleyin.
+
+| Site | Kulakçığın görünmesi için başka ne gerekir? |
+|---|---|
+| istoc.com ve thoptan.com | Mağazanın yeni sürümü canlıya çıkar. |
+| segika.com | Sitenin deposunda `SEGIKA_CANLI_DESTEK_URL` değişkenine `https://chat.cronbi.com` yazılır. Site yeniden yayınlanır. |
+
+Kulakçık yalnız kutu işaretliyken görünür. Sohbet sitesi kapalıysa site eskisi gibi çalışır.
 
 ## Bu sitede ne var?
 

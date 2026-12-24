@@ -259,6 +259,85 @@ class TestSearch(IntegrationTestCase):
 			self.assertEqual(result["error"], "unavailable")
 			post.assert_not_called()
 
+	def two_sites(self):
+		"""Two shops share the channel, like two brands of one team."""
+		frappe.set_user("Administrator")
+		self.addCleanup(frappe.cache.delete_value, search.down_key("b-sirketi"))
+		sso_source(
+			"b-sirketi",
+			KEY_B,
+			ORIGIN_B,
+			channel_id("b-sirketi-crm"),
+			product_search_enabled=1,
+			routes=[{"project": "b-projesi", "channel": self.channel}],
+		)
+		frappe.set_user(USER_A)
+
+	def ask_two(self, first, second):
+		def answer(url, **_request):
+			return first if url.startswith(ORIGIN_A) else second
+
+		with patch.object(search.requests, "post", side_effect=answer) as post:
+			return search.search(self.channel, "kalem"), post
+
+	def test_every_site_of_the_channel_is_asked_with_its_own_key(self):
+		self.two_sites()
+		cap = {**PEN, "code": "KPK-1", "title": "Kapak", "image": "", "link": f"{ORIGIN_B}/urun/kapak"}
+		result, post = self.ask_two(
+			FakeResponse(body={"products": [PEN] * 8}), FakeResponse(body={"products": [cap, cap]})
+		)
+		self.assertEqual(
+			[product["code"] for product in result["products"]],
+			["LST-1", "KPK-1", "LST-1", "KPK-1", "LST-1", "LST-1", "LST-1", "LST-1"],
+		)
+		# The person sees which shop a product belongs to.
+		hosts = [url.split("//")[1] for url in (ORIGIN_A, ORIGIN_B)]
+		self.assertEqual([product["site"] for product in result["products"][:2]], hosts)
+		self.assertNotIn("error", result)
+		for call in post.call_args_list:
+			first = call.args[0].startswith(ORIGIN_A)
+			headers, body = call.kwargs["headers"], call.kwargs["data"]
+			self.assertEqual(json.loads(body)["project"], "a-projesi" if first else "b-projesi")
+			self.assertTrue(
+				signature.verify(
+					KEY_A if first else KEY_B,
+					"a-sirketi" if first else "b-sirketi",
+					headers[signature.HEADER_TIMESTAMP],
+					headers[signature.HEADER_EVENT_ID],
+					body,
+					headers[signature.HEADER_SIGNATURE],
+				)
+			)
+
+	def test_a_site_may_not_link_to_the_other_site(self):
+		self.two_sites()
+		result, _post = self.ask_two(FakeResponse(body={"products": []}), FakeResponse())
+		self.assertEqual(result["products"], [])
+
+	def test_one_closed_site_does_not_hide_the_other_one(self):
+		self.two_sites()
+		result, _post = self.ask_two(FakeResponse(), FakeResponse(status=500))
+		self.assertEqual([product["code"] for product in result["products"]], ["LST-1"])
+		self.assertNotIn("error", result)
+		# The closed site is left alone, the open one is still asked.
+		result, post = self.ask_two(FakeResponse(), FakeResponse())
+		self.assertEqual((len(result["products"]), post.call_count), (1, 1))
+		# Nothing found and one site silent: "not found" would be a guess.
+		result, _post = self.ask_two(FakeResponse(body={"products": []}), FakeResponse())
+		self.assertEqual(result, {"available": True, "products": [], "error": "unavailable"})
+
+	def test_two_slow_sites_are_asked_at_the_same_time(self):
+		self.two_sites()
+
+		def slow(_url, **_request):
+			time.sleep(0.4)
+			return FakeResponse(body={"products": []})
+
+		with patch.object(search.requests, "post", side_effect=slow):
+			started = time.monotonic()
+			search.search(self.channel, "kalem")
+		self.assertLess(time.monotonic() - started, 0.75)
+
 	def test_one_refused_search_does_not_stop_the_next_one(self):
 		for answer in (
 			FakeResponse(status=503),

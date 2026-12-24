@@ -130,7 +130,7 @@ function urunSatiri(urun) {
     resim = oge('img', { class: 'us-resim', src: urun.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
     resim.addEventListener('error', () => resim.remove());
   }
-  const bilgiler = [urun.code, urun.price, urun.stock, TUR_ADLARI[urun.kind]].filter(Boolean);
+  const bilgiler = [urun.code, urun.price, urun.stock, TUR_ADLARI[urun.kind], urun.site].filter(Boolean);
   return [
     oge('span', { class: 'us-resim-yeri', 'aria-hidden': 'true' }, resim),
     oge('span', { class: 'us-metin' },

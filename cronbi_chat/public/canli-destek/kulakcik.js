@@ -2,7 +2,7 @@
  * Canlı destek kulakçığı. Bağımlılığı yoktur.
  *
  * Betik etiketi:
- *   <script async src="/canli-destek/kulakcik.js" data-site="istoc" data-sohbet="https://chat.cronbi.com"></script>
+ *   <script async src="/canli-destek/kulakcik.js" data-site="istoc" data-sohbet="https://sohbet.ornek.com"></script>
  *   İsteğe bağlı: data-tema="acik|koyu|sistem", data-dil="tr|en|ar|ru", data-kulakcik="yok"
  * Betikle: window.CronbiDestek.baslat({ site, sohbet, tema, dil, kulakcik, klasor })
  *

@@ -237,6 +237,66 @@ for (const tema of ['light', 'dark']) {
   adim('temizlik: test kendi mesajlarını sildi', kalanlar === 0, `${silinecek.length} mesaj silindi`);
 }
 
+// --- Yerleşim ve ev sahibi sayfa: kanal seçilmeden önceki ekran ------------------
+{
+  // Telefon: kanal seçilmeden önce boş konuşma bölmesi yer tutmaz. Liste bütün alanı kullanır.
+  const { context, page } = await ac(320, 480);
+  await page.getByRole('button', { name: /segika-crm/ }).waitFor({ state: 'visible', timeout: 20000 });
+  const dar = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet');
+    const yuk = (o) => Math.round(o.getBoundingClientRect().height);
+    return { kok: yuk(kok), liste: yuk(kok.querySelector('.cs-liste')), konusma: getComputedStyle(kok.querySelector('.cs-konusma')).display };
+  });
+  adim('320: kanal seçilmeden önce boş konuşma bölmesi gizli', dar.konusma === 'none', dar.konusma);
+  adim('320: kanal listesi modülün bütün yüksekliğini kullanıyor', Math.abs(dar.kok - dar.liste) <= 1, `modül ${dar.kok}px, liste ${dar.liste}px`);
+  await context.close();
+}
+{
+  // Geniş ekran: "Bir kanal seçin." yazısı sağ sütunda, listenin yanında durur.
+  const { context, page } = await ac(1280, 800);
+  await page.getByRole('button', { name: /segika-crm/ }).waitFor({ state: 'visible', timeout: 20000 });
+  await page.getByText('Bir kanal seçin.').waitFor({ state: 'visible', timeout: 10000 });
+  const genis = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet');
+    const kutu = (o) => { const r = o.getBoundingClientRect(); return { sol: Math.round(r.left), ust: Math.round(r.top), sag: Math.round(r.right), alt: Math.round(r.bottom) }; };
+    return { kok: kutu(kok), liste: kutu(kok.querySelector('.cs-liste')), ipucu: kutu(kok.querySelector('.cs-secim')) };
+  });
+  adim('1280: "Bir kanal seçin." yazısı sağ sütunda', genis.ipucu.sol >= genis.liste.sag - 1, JSON.stringify(genis));
+  adim('1280: yazı listenin altına düşmüyor', genis.ipucu.ust < genis.liste.alt && genis.ipucu.alt <= genis.kok.alt + 1, JSON.stringify(genis.ipucu));
+  adim('1280: kanal listesi modülün bütün yüksekliğini kullanıyor', Math.abs((genis.liste.alt - genis.liste.ust) - (genis.kok.alt - genis.kok.ust)) <= 1, JSON.stringify(genis.liste));
+  await context.close();
+}
+for (const [tema, sema] of [['koyu', 'light'], ['acik', 'dark']]) {
+  // Ev sahibi sayfa başlıklara kendi rengini verir. Modülün başlığı yine modülün metin rengini kullanır.
+  const { context, page } = await ac(320, 480, `?tema=${tema}`, { colorScheme: sema });
+  await page.addStyleTag({ content: 'h1, h2, h3, p { color: rgb(11, 13, 17); } @media (prefers-color-scheme: dark) { h1, h2, h3, p { color: rgb(255, 255, 255); } }' });
+  await page.getByRole('button', { name: /segika-crm/ }).waitFor({ state: 'visible', timeout: 20000 });
+  const renk = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet');
+    const ton = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.299 * r + 0.587 * g + 0.114 * b; };
+    const baslik = getComputedStyle(kok.querySelector('.cs-liste .cs-baslik')).color;
+    return { baslik, metin: getComputedStyle(kok).color, fark: Math.abs(ton(baslik) - ton(getComputedStyle(kok).backgroundColor)) };
+  });
+  adim(`${tema} tema, cihaz ${sema}: liste başlığı modülün metin rengini kullanıyor`, renk.baslik === renk.metin, JSON.stringify(renk));
+  adim(`${tema} tema, cihaz ${sema}: liste başlığı zeminden ayırt ediliyor`, renk.fark >= 125, `ton farkı ${Math.round(renk.fark)}`);
+  await context.close();
+}
+{
+  // Ev sahibi sayfa renkleri kendi değişkenleriyle verebilir. Böylece modül ev sahibinin kimliğini taşır.
+  const { context, page } = await ac(320, 480);
+  await page.addStyleTag({ content: '#kap { --cronbi-sohbet-zemin: rgb(1, 2, 3); --cronbi-sohbet-metin: rgb(250, 251, 252); --cronbi-sohbet-cizgi: rgb(90, 91, 92); --cronbi-sohbet-yazi: "Ev Sahibi Yazisi", sans-serif; }' });
+  await page.getByRole('button', { name: /segika-crm/ }).waitFor({ state: 'visible', timeout: 20000 });
+  const ev = await page.evaluate(() => {
+    const kok = document.querySelector('.cronbi-sohbet');
+    return { zemin: getComputedStyle(kok).backgroundColor, metin: getComputedStyle(kok).color, cizgi: getComputedStyle(kok.querySelector('.cs-ust')).borderBottomColor, yazi: getComputedStyle(kok).fontFamily };
+  });
+  adim('ev sahibi değişkeni: zemin rengi ev sahibinden geliyor', ev.zemin === 'rgb(1, 2, 3)', ev.zemin);
+  adim('ev sahibi değişkeni: metin rengi ev sahibinden geliyor', ev.metin === 'rgb(250, 251, 252)', ev.metin);
+  adim('ev sahibi değişkeni: çizgi rengi ev sahibinden geliyor', ev.cizgi === 'rgb(90, 91, 92)', ev.cizgi);
+  adim('ev sahibi değişkeni: yazı tipi ev sahibinden geliyor', /^"?Ev Sahibi Yazisi/.test(ev.yazi), ev.yazi.slice(0, 40));
+  await context.close();
+}
+
 await browser.close();
 console.log(`TOPLAM ${gecen + kalan} adım, ${gecen} geçti, ${kalan} kaldı`);
 process.exit(kalan ? 1 : 0);

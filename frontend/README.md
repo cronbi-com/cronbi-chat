@@ -27,6 +27,9 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Konu dizisini açar.
 - Sohbet açılamazsa hata göstermez, panele gizlenmesini söyler.
 - Açık ve koyu temayı destekler. Panel temayı `tema` seçeneğiyle ya da `temaAyarla` işleviyle seçer.
+- Panel renkleri ve yazı tipini kendi kimliğine bağlayabilir. Bunun için modülün yerleştiği öğeye `--cronbi-sohbet-` ile başlayan değişkenleri yazar.
+- Değişken adları şunlardır: `zemin`, `zemin-ikinci`, `zemin-secili`, `metin`, `metin-ikinci`, `vurgu`, `vurgu-ustu`, `cizgi`, `hata` ve `yazi`.
+- Örneğin panel `--cronbi-sohbet-zemin` değişkenine kendi yüzey rengini verir. Panel bir değişkeni yazmazsa modül kendi rengini kullanır.
 
 ## Modülde henüz olmayanlar
 

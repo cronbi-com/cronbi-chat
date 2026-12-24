@@ -2,18 +2,23 @@
  * Sohbet modülünün temel stili. Telefon ekranı esas alınır.
  * Bütün değerler bu dosyanın başındaki değişkenlerden gelir.
  * Geniş ekran düzeni masaustu.css dosyasındadır ve yalnız geniş ekranda indirilir.
+ *
+ * Ev sahibi sayfa renkleri kendi kimliğine bağlayabilir. Bunun için modülün
+ * yerleştiği öğeye "--cronbi-sohbet-" ile başlayan değişkenleri yazar.
+ * Örnek: --cronbi-sohbet-zemin, --cronbi-sohbet-metin, --cronbi-sohbet-vurgu.
+ * Ev sahibi bir değişkeni yazmazsa modül kendi rengini kullanır.
  */
 .cronbi-sohbet {
-  --cs-yazi: Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --cs-zemin: #ffffff;
-  --cs-zemin-ikinci: #f3f5f7;
-  --cs-zemin-secili: #e3efec;
-  --cs-metin: #1b1f24;
-  --cs-metin-ikinci: #4d5762;
-  --cs-vurgu: #0f6b5c;
-  --cs-vurgu-ustu: #ffffff;
-  --cs-cizgi: #d5dbe1;
-  --cs-hata: #a12a2a;
+  --cs-yazi: var(--cronbi-sohbet-yazi, Outfit, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --cs-zemin: var(--cronbi-sohbet-zemin, #ffffff);
+  --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #f3f5f7);
+  --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #e3efec);
+  --cs-metin: var(--cronbi-sohbet-metin, #1b1f24);
+  --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #4d5762);
+  --cs-vurgu: var(--cronbi-sohbet-vurgu, #0f6b5c);
+  --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #ffffff);
+  --cs-cizgi: var(--cronbi-sohbet-cizgi, #d5dbe1);
+  --cs-hata: var(--cronbi-sohbet-hata, #a12a2a);
   --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #000);
   --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #000);
   --cs-boyut: 1rem;
@@ -46,30 +51,30 @@
  * Renkler iki yerde aynıdır: CSS, bir kuralı iki koşula birden bağlayamaz.
  */
 .cronbi-sohbet[data-tema="koyu"] {
-  --cs-zemin: #14171a;
-  --cs-zemin-ikinci: #20252b;
-  --cs-zemin-secili: #1f3a34;
-  --cs-metin: #eef1f4;
-  --cs-metin-ikinci: #aab3bd;
-  --cs-vurgu: #5fd0bb;
-  --cs-vurgu-ustu: #0b1f1b;
-  --cs-cizgi: #3a424b;
-  --cs-hata: #ff9a9a;
+  --cs-zemin: var(--cronbi-sohbet-zemin, #14171a);
+  --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #20252b);
+  --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #1f3a34);
+  --cs-metin: var(--cronbi-sohbet-metin, #eef1f4);
+  --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #aab3bd);
+  --cs-vurgu: var(--cronbi-sohbet-vurgu, #5fd0bb);
+  --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #0b1f1b);
+  --cs-cizgi: var(--cronbi-sohbet-cizgi, #3a424b);
+  --cs-hata: var(--cronbi-sohbet-hata, #ff9a9a);
   --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
   --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   .cronbi-sohbet[data-tema="sistem"] {
-    --cs-zemin: #14171a;
-    --cs-zemin-ikinci: #20252b;
-    --cs-zemin-secili: #1f3a34;
-    --cs-metin: #eef1f4;
-    --cs-metin-ikinci: #aab3bd;
-    --cs-vurgu: #5fd0bb;
-    --cs-vurgu-ustu: #0b1f1b;
-    --cs-cizgi: #3a424b;
-    --cs-hata: #ff9a9a;
+    --cs-zemin: var(--cronbi-sohbet-zemin, #14171a);
+    --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #20252b);
+    --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #1f3a34);
+    --cs-metin: var(--cronbi-sohbet-metin, #eef1f4);
+    --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #aab3bd);
+    --cs-vurgu: var(--cronbi-sohbet-vurgu, #5fd0bb);
+    --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #0b1f1b);
+    --cs-cizgi: var(--cronbi-sohbet-cizgi, #3a424b);
+    --cs-hata: var(--cronbi-sohbet-hata, #ff9a9a);
     --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
     --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
     color-scheme: dark;
@@ -79,7 +84,11 @@
 .cronbi-sohbet *,
 .cronbi-sohbet *::before,
 .cronbi-sohbet *::after { box-sizing: border-box; }
-.cronbi-sohbet [hidden] { display: none; }
+/* Gizli öğe her zaman gizlidir. Aşağıdaki "display" kuralları bu kuralı ezemez. */
+.cronbi-sohbet[hidden],
+.cronbi-sohbet [hidden] { display: none !important; }
+/* Ev sahibi sayfa başlık ve paragraf rengini kendisi vermiş olabilir. Modülün yazısı modülün rengini kullanır. */
+.cronbi-sohbet :where(h1, h2, h3, h4, p, li, span, time) { color: inherit; }
 
 .cronbi-sohbet .cs-bolme { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .cronbi-sohbet[data-gorunum="konusma"] .cs-liste { display: none; }
@@ -97,6 +106,7 @@
 .cronbi-sohbet .cs-ust-metin { min-width: 0; }
 .cronbi-sohbet .cs-baslik {
   margin: 0;
+  color: var(--cs-metin);
   font-size: max(var(--cs-boyut-baslik), 14px);
   font-weight: 600;
   overflow-wrap: break-word;

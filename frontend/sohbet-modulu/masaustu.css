@@ -11,6 +11,10 @@
   display: flex;
   border-inline-end: 1px solid var(--cs-cizgi);
 }
+/* Sol sütun kanal listesidir. Sağ sütunda konuşma ya da "Bir kanal seçin." yazısı durur. */
+.cronbi-sohbet[data-duzen="genis"] .cs-liste { grid-column: 1; grid-row: 1; }
+.cronbi-sohbet[data-duzen="genis"] .cs-konusma,
+.cronbi-sohbet[data-duzen="genis"] .cs-secim { grid-column: 2; grid-row: 1; }
 .cronbi-sohbet[data-duzen="genis"] .cs-geri { display: none; }
 .cronbi-sohbet[data-duzen="genis"] .cs-secim {
   display: block;

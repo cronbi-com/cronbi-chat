@@ -132,7 +132,7 @@ class TestSources(IntegrationTestCase):
 	def test_a_source_that_opens_for_nobody_is_named_after_a_migration(self):
 		sources.apply(source_config())
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		source.update({"sso_enabled": 1, "sso_origins": "https://a-sirketi.example"})
+		source.update({"sso_enabled": 1, "allowed_origins": "https://a-sirketi.example"})
 		source.save()
 		self.assertIn("a-sirketi", migrate.closed_panels())
 		source.append("sso_channels", {"channel": "test-helpdesk-a-sirketi-crm"})

@@ -12,13 +12,127 @@ under `differs` and an admin decides in the form.
 from __future__ import annotations
 
 import json
+import os
 import secrets
+import stat
 
 import frappe
 from frappe import _
 
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
 from cronbi_chat.setup.structure import channel_slug
+
+KNOWN_SOURCES = os.path.join(os.path.dirname(__file__), "data", "sources.json")
+
+
+def _known() -> dict:
+	with open(KNOWN_SOURCES, encoding="utf-8") as handle:
+		return json.load(handle)
+
+
+def known_names() -> list[str]:
+	return list(_known()["sources"])
+
+
+def prepare(folder: str, names: list[str] | None = None) -> dict:
+	"""Create the sources of the known panels, each with a new random key.
+
+	Usage: bench --site <site> execute cronbi_chat.setup.sources.prepare --kwargs '{"folder": "/home/frappe/anahtar"}'
+
+	Without `names` the three live panels are prepared. Run it as often as you
+	like: a source that is already there keeps its key and its settings.
+
+	The key of a new source is written to `<folder>/<source>.txt`, together with
+	the other values the CRM site asks for. Only the owner of the file can read
+	it. The key is not printed, not logged and not returned.
+	"""
+	frappe.only_for("System Manager")
+	known = _known()
+	names = list(dict.fromkeys(names or known["live"]))
+	unknown = [name for name in names if name not in known["sources"]]
+	if unknown:
+		frappe.throw(_("Unknown source: {0}").format(", ".join(unknown)))
+
+	folder = _private_folder(folder)
+	new = [name for name in names if not frappe.db.exists("Cronbi Chat Source", name)]
+	taken = [name for name in new if os.path.lexists(_key_file(folder, name))]
+	if taken:
+		frappe.throw(_("A key file is already there, but its source is not. Delete the file first: {0}").format(", ".join(taken)))
+
+	rows = [_known_row(name, known["sources"][name], known["bot"]) for name in names]
+	for row in rows:
+		if row["source_key"] in new:
+			row["signing_key"] = secrets.token_urlsafe(48)
+	written: list[str] = []
+	frappe.db.savepoint("cronbi_chat_sources")
+	try:
+		for row in rows:
+			if "signing_key" in row:
+				_write_key_file(_key_file(folder, row["source_key"]), row, written)
+		report = apply({"sources": rows})
+	except BaseException:
+		# A source without its key file would count as "already there" on the next run.
+		frappe.db.rollback(save_point="cronbi_chat_sources")
+		for path in written:
+			os.unlink(path)
+		raise
+	return {**report, "key_files": written}
+
+
+def _known_row(name: str, entry: dict, bot: str) -> dict:
+	return {
+		"source_key": name,
+		"title": entry["title"],
+		"base_url": entry["base_url"],
+		"bot": bot,
+		"routes": [
+			{"project": project, "workspace": workspace, "channel": channel}
+			for project, (workspace, channel) in entry["routes"].items()
+		],
+		"sso": {
+			"enabled": 1,
+			"allowed_origins": entry["origins"],
+			"shared": entry.get("shared"),
+			"channels": [{"workspace": workspace, "channel": channel} for workspace, channel in entry["channels"]],
+		},
+	}
+
+
+def _private_folder(folder: str) -> str:
+	"""A folder outside the bench that only its owner can open. It is made if it is missing."""
+	if not os.path.isabs(folder or ""):
+		frappe.throw(_("Give the full path of the folder for the key files"))
+	path = os.path.realpath(folder)
+	bench = os.path.realpath(frappe.utils.get_bench_path())
+	# Files under `sites` can be served to a browser and end up in a backup.
+	if os.path.commonpath([path, bench]) == bench or os.path.commonpath(
+		[path, os.path.realpath(frappe.get_site_path())]
+	) == os.path.realpath(frappe.get_site_path()):
+		frappe.throw(_("The folder for the key files must be outside the bench"))
+	os.makedirs(path, mode=0o700, exist_ok=True)
+	info = os.stat(path)
+	if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+		frappe.throw(_("Other people can open the folder for the key files. Run: chmod 700 {0}").format(path))
+	return path
+
+
+def _key_file(folder: str, name: str) -> str:
+	return os.path.join(folder, f"{name}.txt")
+
+
+def _write_key_file(path: str, row: dict, written: list[str]) -> None:
+	# The labels are the ones of the record "SP Sohbet Ayarlari" on the CRM site.
+	lines = [
+		f"Sohbet sitesinin adresi: {frappe.utils.get_url()}",
+		f"Bu sitenin sohbetteki kaynak adı: {row['source_key']}",
+		"Panelin adresleri:",
+		*row["sso"]["allowed_origins"],
+		f"İmza anahtarı: {row['signing_key']}",
+	]
+	handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+	written.append(path)
+	with os.fdopen(handle, "w", encoding="utf-8") as file:
+		file.write("\n".join(lines) + "\n")
 
 
 def apply(config: dict) -> dict:
@@ -72,7 +186,7 @@ def _resolve_sso(block: dict | None) -> dict:
 	return {
 		"sso_enabled": 1 if block.get("enabled") else 0,
 		"allowed_origins": "\n".join(block.get("allowed_origins") or []),
-		"sso_channels": [{"channel": channel} for channel in channels],
+		"sso_channels": [{"channel": channel, "shared": int(bool(block.get("shared")))} for channel in channels],
 	}
 
 

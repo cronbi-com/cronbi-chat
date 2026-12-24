@@ -154,6 +154,11 @@
             "istoc-destek",
             "patron"
           ]
+        },
+        {
+          "name": "panel deneme",
+          "type": "Private",
+          "members": []
         }
       ]
     }

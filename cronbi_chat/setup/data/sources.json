@@ -1,0 +1,74 @@
+{
+ "_not": "Bilinen panellerin adresleri. Bu dosyaya imza anahtarı yazılmaz. Anahtarı kurulum komutu üretir.",
+ "bot": "Destek Bildirimi",
+ "live": ["segika", "istoc", "thoptan"],
+ "sources": {
+  "segika": {
+   "title": "Segika CRM",
+   "base_url": "https://crm.segika.com",
+   "origins": ["https://crm.segika.com"],
+   "routes": {
+    "segika": ["Helpdesk", "segika crm"]
+   },
+   "channels": [
+    ["Helpdesk", "segika crm"]
+   ]
+  },
+  "istoc": {
+   "title": "iStoc CRM",
+   "base_url": "https://istoc.com",
+   "origins": ["https://istoc.com"],
+   "routes": {
+    "istoc": ["Helpdesk", "thoptan istoc crm"],
+    "thoptan": ["Helpdesk", "thoptan istoc crm"]
+   },
+   "channels": [
+    ["Helpdesk", "thoptan istoc crm"],
+    ["Departmanlar", "thoptan marketing saha"],
+    ["Girişimler", "istoç thoptan"]
+   ],
+   "shared": true
+  },
+  "thoptan": {
+   "title": "Thoptan CRM",
+   "base_url": "https://thoptan.com",
+   "origins": ["https://thoptan.com"],
+   "routes": {
+    "istoc": ["Helpdesk", "thoptan istoc crm"],
+    "thoptan": ["Helpdesk", "thoptan istoc crm"]
+   },
+   "channels": [
+    ["Helpdesk", "thoptan istoc crm"],
+    ["Departmanlar", "thoptan marketing saha"],
+    ["Girişimler", "istoç thoptan"]
+   ],
+   "shared": true
+  },
+  "istoc-test": {
+   "title": "iStoc test sitesi",
+   "base_url": "https://alpha.istoc.com",
+   "origins": ["https://alpha.istoc.com"],
+   "routes": {
+    "istoc": ["Helpdesk", "panel deneme"],
+    "thoptan": ["Helpdesk", "panel deneme"]
+   },
+   "channels": [
+    ["Helpdesk", "panel deneme"]
+   ],
+   "shared": true
+  },
+  "thoptan-test": {
+   "title": "Thoptan test sitesi",
+   "base_url": "https://alpha.thoptan.com",
+   "origins": ["https://alpha.thoptan.com"],
+   "routes": {
+    "istoc": ["Helpdesk", "panel deneme"],
+    "thoptan": ["Helpdesk", "panel deneme"]
+   },
+   "channels": [
+    ["Helpdesk", "panel deneme"]
+   ],
+   "shared": true
+  }
+ }
+}

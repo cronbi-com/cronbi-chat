@@ -15,7 +15,8 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 | `sohbet-modulu/sohbet-modulu.css` | Telefon ekranına göre temel stil. |
 | `sohbet-modulu/masaustu.js` ve `masaustu.css` | Geniş ekran katmanı. Yalnız geniş ekranda indirilir. |
 | `deneme/` | Yerel deneme sayfası ve CRM backend'inin yerini tutan yerel vekil. |
-| `testler/modul-denetimi.mjs` | Tarayıcı testi. |
+| `testler/modul-denetimi.mjs` | Tarayıcı testi. Çalışan bir sohbet sitesi ister. |
+| `testler/yetki-denetimi.mjs` | Yetki değişince ekranın ne yaptığını dener. Sohbet sitesi istemez. |
 
 ## Modül şu anda ne yapıyor?
 
@@ -26,6 +27,8 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Bir mesajı alıntılayarak yanıtlar. Alıntılanan mesaj yanıtın üstünde görünür.
 - Konu dizisini açar.
 - Sohbet açılamazsa hata göstermez, panele gizlenmesini söyler.
+- Kişi açık kanaldan çıkarılırsa kanalın mesajlarını yaklaşık 5 saniyede ekrandan kaldırır.
+- Kişinin izni tümüyle kalkarsa bütün mesajları ekrandan kaldırır ve panele haber verir.
 - Açık ve koyu temayı destekler. Panel temayı `tema` seçeneğiyle ya da `temaAyarla` işleviyle seçer.
 - Panel renkleri ve yazı tipini kendi kimliğine bağlayabilir. Bunun için modülün yerleştiği öğeye `--cronbi-sohbet-` ile başlayan değişkenleri yazar.
 - Değişken adları şunlardır: `zemin`, `zemin-ikinci`, `zemin-secili`, `metin`, `metin-ikinci`, `vurgu`, `vurgu-ustu`, `cizgi`, `hata` ve `yazi`.
@@ -78,4 +81,4 @@ VITE_SOHBET_KOD_UCU=http://127.0.0.1:8530/sohbet-yerel/kod
 3. CRM frontend'inin adresini sohbet sitesindeki kaynağın izinli adreslerine ekleyin. Örneğin adres `http://127.0.0.1:5621` olur.
 4. CRM frontend'ini başlatın ve “Sohbet” sayfasını açın.
 
-Değişken yazılmazsa ekran “Sohbet şu anda kullanılamıyor.” yazar. Canlıda ikinci değişken yazılmaz, çünkü kodu CRM'in kendi backend'i verir. O backend ucu henüz yazılmadı.
+Değişken yazılmazsa ekran “Sohbet şu anda kullanılamıyor.” yazar. Canlıda ikinci değişken yazılmaz, çünkü kodu CRM'in kendi backend'i verir. O uç CRM deposunda `sohbet/kod_ucu.py` dosyasındadır.

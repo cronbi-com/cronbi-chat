@@ -1,6 +1,6 @@
 ### Devir notu
 
-Bu not 23 Aralık 2026 Çarşamba günü yazıldı. İşi devralan kişi önce bu notu okur.
+Bu not 24 Aralık 2026 Perşembe günü yenilendi. İşi devralan kişi önce bu notu okur.
 
 Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
 
@@ -18,28 +18,35 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 10. Modüle açık ve koyu tema eklendi. Modül 320 × 480 piksel ekranda ölçümle denetleniyor.
 11. Sohbet tarafının 48 saatlik planı `docs/PLAN-48-SAAT.md` dosyasına yazıldı.
 12. Ortak AI çekirdeği kopyalandı ve Frappe 16 saklama katmanı yazıldı. Birden çok anahtar ve kendiliğinden geçiş sahte sağlayıcıyla çalışıyor.
+13. Kişi ve yetki tek yerden yönetiliyor. Panele kimin gireceğini Raven'deki kanal üyeliği belirliyor.
+14. CRM sitesindeki kod isteme ucu ve paneldeki sohbet ekranı yazıldı.
+15. CRM göndericisi yazıldı: kancalar, gönderim kutusu, arka plan gönderimi ve elle yeniden gönderme.
+16. İzni kalkan kişinin ekranı yaklaşık 5 saniyede kapanıyor.
 
 ## Kalan adımlar
 
-1. CRM sitesindeki gönderici: kanca, ayar kaydı ve gönderim kutusu.
-2. CRM sitesindeki “kod iste” ucu.
-3. Sohbet modülünün panellere yerleştirilmesi. CRM frontend'inde sohbet ekranı `feat/sohbet-ekrani` dalında commit'lendi. Dal yereldedir, gönderilmedi ve birleştirilmedi.
-4. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
-5. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
-6. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
+1. CRM deposundaki `feat/sohbet-gonderici` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
+2. `chat.cronbi.com` sitesinin kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasındadır.
+3. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
+4. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
+5. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
 
 ## Dal ve commit
 
 - Depo <https://github.com/cronbi-com/cronbi-chat> adresindedir. Ana dal `main` dalıdır.
-- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/kurulum-ve-yayin-notu` dalındadır.
-- CRM tarafının kodu ayrı depodadır. O kod henüz gönderilmedi.
+- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/tek-kisi-listesi` dalındadır. Bu dal `feat/kurulum-ve-yayin-notu` dalının üstüne kuruludur.
+- CRM tarafının kodu ayrı depodadır. Göndericinin dalı `feat/sohbet-gonderici` dalıdır.
 
 ## Test sonucu
 
 | Denetim | Sonuç |
 |---|---|
 | Birim testleri | 36 testin 36'sı geçti. |
-| Site testleri | 135 testin 135'i geçti. |
+| Site testleri | 161 testin 161'i geçti. |
+| CRM göndericisinin testleri | 45 testin 45'i geçti. |
+| Yetki değişikliği, izole Chromium ve WebKit | Her tarayıcıda 14 adımın 14'ü geçti. |
+| Üç grup, iki panel ve sohbet sitesi, baştan sona | 22 adımın 22'si geçti. |
+| Talep olayları, gerçek kuyruk ve HTTP | Olaylar doğru kanala gitti. Sohbet sitesi kapalıyken talepler kaydedildi. |
 | Ortak AI çekirdeğinin kendi testleri | 266 testin 266'sı Frappe 16 ortamında geçti. Kopya denetimi geçti. |
 | AI bozma denemesi | 20 bozmanın 20'sini testler yakaladı. |
 | Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
@@ -59,11 +66,12 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 
 - Gerçek Chrome, Safari ve gerçek telefon ile denenmedi. WebKit sonucu Safari sonucu değildir.
 - 360 ve 375 piksel genişlikte denenmedi.
-- Çalışan bir CRM sitesinden gönderim denenmedi.
+- Canlı CRM sitesinden gönderim denenmedi. Yerel CRM sitesinden gönderim denendi.
+- TradeHub'ın kendi frontend'iyle süre ölçülmedi. Ölçümde iStoc kaynağına bağlı CRM paneli kullanıldı.
 - Frappe Press üzerinde kurulum denenmedi.
 - Raven'in kendi testleri çalıştırılmadı.
 - Biçim denetimi (ruff) çalıştırılmadı.
-- İnceleme düzeltmeleri ikinci kez incelenmedi.
+- 24 Aralık 2026 Perşembe günkü inceleme düzeltmeleri yeniden incelenmedi.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları
@@ -100,4 +108,4 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 
 ## Sıradaki tek adım
 
-CRM sitesinde kancaları, ayar kaydını ve gönderim kutusunu yazın.
+CRM deposundaki `feat/sohbet-gonderici` dalını birleştirin ve yerel sitede `bench migrate` çalıştırın.

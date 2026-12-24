@@ -8,7 +8,8 @@ Notta kişi adı yoktur. Görevler rol adıyla yazılmıştır.
 
 - Bu uygulama yalnız yerel ortamda denendi.
 - Frappe Press üzerinde kurulum denenmedi. Aşağıdaki Press adımları tasarımdır.
-- CRM sitelerindeki gönderici ve paneldeki sohbet ekranı henüz yazılmadı.
+- CRM sitelerindeki gönderici ve paneldeki sohbet ekranı yazıldı. İkisi de CRM deposundadır ve yalnız yerelde denendi.
+- `chat.cronbi.com` adresinde site yoktu. Bu, 24 Aralık 2026 Perşembe günü denetlendi.
 
 ## Roller
 
@@ -17,7 +18,8 @@ Notta kişi adı yoktur. Görevler rol adıyla yazılmıştır.
 | Yayın sorumlusu | Siteyi Frappe Press ve Jenkins ile kurar ve günceller. |
 | DevOps mühendisi | Sunucuyu, ağ ayarını ve güvenliği hazırlar. Sonucu doğrular. |
 | Alan adı sorumlusu | DNS kaydını alan adı sağlayıcısında açar. |
-| Sohbet yöneticisi | Kaynak kayıtlarını ve kişi listelerini sohbet sitesinde girer. |
+| Sohbet yöneticisi | Kişileri Raven'de kanallara ekler ve kanallardan çıkarır. |
+| Sistem yöneticisi | Kaynak kayıtlarını sohbet sitesinde, bağlantı ayarlarını CRM sitelerinde girer. |
 
 ## Gereken sürümler
 
@@ -42,8 +44,9 @@ Yayın sorumlusu yine de deneme ortamında iki uygulamanın ayrı klasörde durd
 1. DevOps mühendisi sunucu gereksinimlerini ve DNS kaydının değerini hazırlar.
 2. Alan adı sorumlusu DNS kaydını açar.
 3. Yayın sorumlusu siteyi kurar.
-4. Sohbet yöneticisi kanalları, kaynakları ve kişi listelerini girer.
-5. DevOps mühendisi sonucu doğrular.
+4. Sistem yöneticisi kaynak kayıtlarını ve CRM ayarlarını girer.
+5. Sohbet yöneticisi kanallardaki kişileri denetler.
+6. DevOps mühendisi sonucu doğrular.
 
 ## DNS kaydı
 
@@ -66,7 +69,16 @@ Kayıt açıldıktan sonra alan adı sorumlusu DevOps mühendisine haber verir.
 4. Deneme ortamında iki uygulamanın da ayrı klasörde durduğunu denetleyin.
 5. Siteyi açın ve iki uygulamayı siteye kurun: önce `raven`, sonra `cronbi_chat`.
 6. Sitede zamanlayıcının açık olduğunu denetleyin.
-7. Sunucunun önündeki vekil sunucuda istek boyutu sınırını ayarlayın. Öneri 1 MB'tır. Dosya yükleme adresleri bu sınırın dışında kalır.
+7. İki kurulum sihirbazını aşağıdaki komutla bitirin.
+8. Sunucunun önündeki vekil sunucuda istek boyutu sınırını ayarlayın. Öneri 1 MB'tır. Dosya yükleme adresleri bu sınırın dışında kalır.
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.structure.complete_site_setup --kwargs '{"site": {}}'
+```
+
+Sihirbazlar bitmezse sohbet yöneticisi sohbet yerine “izniniz yok” ekranını görür. Bu durum 24 Aralık 2026 Perşembe günü yerelde görüldü. Komut sorunu giderdi.
+
+Bu komutu kişiler sohbete girmeden önce çalıştırın. Komut sitenin saat dilimini değiştirir. Saat dilimi sonradan değişirse kişiler birkaç saat giriş kodu alamayabilir.
 
 Kurulum sırasında uygulama tek oturum için bir OAuth istemcisi açar. Adı “Cronbi Chat SSO” adıdır.
 
@@ -146,6 +158,8 @@ Kanal yapısı depodadır: `cronbi_chat/setup/data/structure.json`. Bu dosyada �
 
 Her `bench migrate` komutu bu yapıyı siteye uygular. Komut yalnız eksik kaydı ekler. Komut hiçbir kaydı silmez.
 
+Kişi listesi yalnız ilk kurulum içindir. Kurulumdan sonra kişiler Raven'de yönetilir. Raven'de kanaldan çıkarılan kişiyi sonraki komut geri eklemez.
+
 Kişi listesi de depodadır: `cronbi_chat/setup/data/people.json`. Listede ad, iş e-postası ve grup vardır. Proje sahibi bu kararı 23 Aralık 2026 Çarşamba günü verdi.
 
 Yayın sorumlusu için adımlar:
@@ -177,7 +191,7 @@ Bilmeniz gerekenler:
 - Canlıda davet e-postası göndermek ayrı bir karardır. Karar proje sahibindedir.
 - Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz.
 
-## Kaynak kayıtları (sohbet yöneticisi)
+## Kaynak kayıtları (sistem yöneticisi)
 
 Her CRM sitesi için bir “Cronbi Chat Source” kaydı açın.
 
@@ -187,9 +201,43 @@ Her CRM sitesi için bir “Cronbi Chat Source” kaydı açın.
 4. “Routes” tablosuna her proje için bir kanal yazın.
 5. Tek oturum için “Single Sign-On Enabled” kutusunu işaretleyin.
 6. “Allowed Origins” alanına panelin adresini yazın. Örneğin `https://panel.ornek.com`.
-7. “Single Sign-On Users” tablosuna o sitenin kişilerini ekleyin.
+7. “Sign-On Channels” tablosuna o sitenin giriş kanallarını yazın.
+8. Kaydedince ekrandaki kişi adlarını okuyun. Bu kişiler o panelden sohbete girebilir. Yabancı bir ad varsa kişiyi kanaldan çıkarın.
+
+Önerilen giriş kanalları şunlardır. Son karar proje sahibindedir.
+
+| Panel | Giriş kanalı |
+|---|---|
+| Segika | Helpdesk alanındaki `segika-crm` |
+| iStoc ve Thoptan | Helpdesk alanındaki `thoptan-istoc-crm` |
+| iStoc ve Thoptan | Departmanlar alanındaki `thoptan-marketing-saha` |
+| iStoc ve Thoptan | Girişimler alanındaki `istoç-thoptan` |
+
+Yazılım ekibinin kanalı bu tabloda yoktur. Yazılım ekibi sohbete sohbet sitesinin kendi adresinden girer.
 
 Anahtarı e-postayla ya da sohbetle göndermeyin. Anahtarı parola yöneticisiyle paylaşın.
+
+## CRM sitelerindeki ayarlar (sistem yöneticisi)
+
+Her CRM sitesinde “SP Sohbet Ayarlari” kaydını doldurun. Alanları CRM deposundaki `docs/KURULUM-PRESS.md` dosyası anlatır.
+
+1. “Sohbet sitesinin adresi” alanına `https://chat.cronbi.com` yazın.
+2. “Bu sitenin sohbetteki kaynak adı” alanına kaynak kaydındaki kısa adı yazın.
+3. “Panelin adresleri” alanına kişinin tarayıcıda gördüğü adresi yazın.
+4. “İmza anahtarı” alanına kaynak kaydındaki anahtarı yazın.
+5. “Talep sayfasının adresi” alanına talep sayfasının adresini yazın. Örneğin `https://crm.ornek.com/crm/destek`.
+
+Beşinci alan boşsa panelde sohbet çalışır. Destek bildirimleri ise sohbete gitmez.
+
+CRM sitesinde `short` kuyruğunun işçisi çalışmalıdır. Bildirimleri bu işçi gönderir.
+
+## Eski sürümden geçen site
+
+Eski sürümde her kaynağın ayrı bir kişi listesi vardı. O liste kalktı.
+
+1. Yayın sorumlusu `bench migrate` komutunu çalıştırır.
+2. Komut, giriş kanalı olmayan panelin adını yazar. O panelden kimse giremez.
+3. Sistem yöneticisi o kaynağın “Sign-On Channels” tablosunu doldurur.
 
 ## Doğrulama (DevOps mühendisi)
 
@@ -200,7 +248,9 @@ Anahtarı e-postayla ya da sohbetle göndermeyin. Anahtarı parola yöneticisiyl
 | `scripts/send_test_event.py` ile deneme olayı | Bildirim doğru kanala düşer. |
 | Aynı deneme olayı ikinci kez | Yanıt `duplicate` olur. Kanala ikinci mesaj düşmez. |
 | `scripts/sso_check.py` ile tek oturum | Beş adım da beklenen yanıtı verir. |
-| Listede olmayan kişiyle tek oturum | Yanıt 403 olur. |
+| Giriş kanalına üye olmayan kişiyle tek oturum | Yanıt 403 olur. |
+| Bir kişiyi giriş kanalından çıkarmak | Paneldeki sohbet yaklaşık 5 saniyede kapanır. |
+| CRM'de yeni bir deneme talebi | Bildirim doğru kanala düşer. |
 | Zamanlayıcı | Sitede zamanlayıcı açık görünür. |
 
 Deneme betikleri anahtarı özel bir dosyadan okur. Bu dosyayı sunucuda bırakmayın.

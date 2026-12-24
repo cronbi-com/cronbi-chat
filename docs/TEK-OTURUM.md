@@ -37,6 +37,42 @@ Kişi e-posta adresiyle eşleşir. Ayrı bir kimlik numarası yoktur.
 - Bir kişi iki sitede farklı e-posta kullanıyorsa sohbette iki ayrı kişi olur.
 - Bir sitede e-posta değişirse o kişinin sohbet girişi durur. Yönetici adresi sohbet sitesinde de değiştirmelidir.
 
+## Panele kim girebilir?
+
+Kişi ve yetki tek yerden yönetilir. O yer Raven'deki kanal üyeliğidir.
+
+Her kaynak kaydında bir “Sign-On Channels” tablosu vardır. Bu tablodaki kanallara giriş kanalı denir.
+
+- Giriş kanalına üye olan kişi o panelden sohbete girer.
+- Kanaldan çıkarılan kişi artık o panelden giremez.
+- Giriş kanalı “Private” türünde olmalıdır. Bir kanal yalnız bir kaynağın giriş kanalı olur.
+- Giriş kanalına kişiyi yalnız sohbet yöneticisi ekler. Yönetici bunu sohbet sitesinde yapar.
+- Panelden açılan oturum giriş kanalına kişi ekleyemez.
+- Kanal bir kaynağa bağlanınca ekran o anda kimlerin girebildiğini yazar. Yönetici bu adları okumalıdır.
+
+Örneğin bir saha çalışanı işe başladı. Yönetici Raven'de iki adım yapar:
+
+1. Yönetici kişiyi çalışma alanına ekler.
+2. Yönetici kişiyi saha kanalına ekler.
+
+Kişi saha panelinden sohbete girer. Başka bir ayar gerekmez.
+
+### Değişiklik ne kadar sürede etkin olur?
+
+Süreler 24 Aralık 2026 Perşembe günü yerel ortamda ölçüldü.
+
+| Değişiklik | Paneldeki sohbet | Sohbet sitesinin kendi ekranı |
+|---|---|---|
+| Kişi yeni kanala eklendi. | En çok 15 saniye | 0,1 saniye |
+| Kişi kapalı duran bir kanaldan çıkarıldı. | En çok 15 saniye | 0,1 saniye |
+| Kişi açık duran kanaldan çıkarıldı. | Yaklaşık 5 saniye | 0,1 saniye |
+| Kişi son kanalından çıkarıldı. | Yaklaşık 5 saniye | 0,1 saniye |
+| Kapalı sohbetin kişisi yeniden eklendi. | Yaklaşık 1 dakika | Ölçülmedi |
+
+Bu süreler ekranın süresidir. Sunucu izni her istekte denetler. Çıkarılan kişi ekran değişmeden önce de yeni mesaj alamaz.
+
+Tarayıcı sekmesi arkadaysa ekran yenilenmez. Kişi sekmeye dönünce ekran yenilenir.
+
 ## Hesabı olmayan kişi
 
 Sohbet sitesi kendiliğinden hesap açmaz. Sohbet sitesinde hesabı olmayan kişi kod alamaz.
@@ -53,9 +89,9 @@ Hesabın kendiliğinden açılıp açılmayacağı ayrı bir karardır. Karar pr
 | Kod tek kullanımlıktır. | Sohbet sitesi kullanılan kodu “kullanıldı” olarak işaretler. |
 | Başarısız deneme kodu bitirir. | Yanlış adresten ya da geç gelen deneme kodu geçersiz yapar. |
 | Kod kişiye, kaynağa ve panel adresine bağlıdır. | Tarayıcı kodu başka adresteki sayfadan kullanamaz. |
-| Bir site başka sitenin kişisi adına giriş yapamaz. | Her kaynağın kendi kişi listesi vardır. Listede olmayan kişi kod alamaz. |
+| Bir site başka sitenin kişisi adına giriş yapamaz. | Her kaynağın kendi giriş kanalları vardır. Bu kanallara üye olmayan kişi kod alamaz. |
 | Devre dışı kişi giriş yapamaz. | Sohbet sitesi kişiyi kod verirken ve kod kullanılırken denetler. |
-| Oturum her istekte yeniden denetlenir. | Kişi listeden çıkarsa, devre dışı kalırsa ya da kaynak kapanırsa oturum o anda biter. |
+| Oturum her istekte yeniden denetlenir. | Kişi giriş kanalından çıkarsa, devre dışı kalırsa ya da kaynak kapanırsa oturum o anda biter. |
 | Oturum belirteci yalnız sohbete erişir. | Belirteç sohbet uçları ve sohbet dosyaları dışındaki her adresten 403 yanıtı alır. |
 | Belirteç daha uzun ömürlü bir belirtece çevrilemez. | Frappe'nin giriş uçları bu belirtece kapalıdır. |
 | Site yöneticisi bu yolla giriş yapamaz. | `Administrator` hesabı ve “System Manager” rolündeki kişi kod alamaz. |
@@ -82,9 +118,9 @@ Kayıt türünün adı “Cronbi Chat SSO Code” adıdır.
 
 ## Bilmeniz gereken sınırlar
 
-- Sohbet sitesi her panelin “bu kişi giriş yaptı” sözüne güvenir. Bir panelin sunucusu ele geçerse saldırgan o panelin listesindeki kişiler adına sohbete girebilir.
+- Sohbet sitesi her panelin “bu kişi giriş yaptı” sözüne güvenir. Bir panelin sunucusu ele geçerse saldırgan o panelin giriş kanallarındaki kişiler adına sohbete girebilir.
 - Panel sayfasına zararlı kod sızarsa sonuç aynıdır. O kod, o anda giriş yapmış kişinin sohbetini okuyabilir.
-- Sohbet yöneticisi bir kaynağın listesine eklenirse o panelin sunucusu yönetici adına da sohbete girebilir. Listeye kimi eklediğinize dikkat edin.
+- Sohbet yöneticisi bütün kanallara üyedir. Bu yüzden her panelin sunucusu yönetici adına da sohbete girebilir. O oturum giriş kanalına kişi ekleyemez.
 - Panel adresi kuralı yalnız tarayıcıyı durdurur. Kodu ele geçiren bir program adresi taklit edebilir. Bu yüzden kod 60 saniye geçerlidir ve tek kullanımlıktır.
 - Oturum belirtecini Frappe'nin hazır kaydı saklar. Frappe bu belirteci veritabanında düz yazı olarak saklar.
 - Oturum belirteci tarayıcının belleğinde durmalıdır. Panel belirteci kalıcı depoya yazmamalıdır.
@@ -111,8 +147,8 @@ Bu adreste Raven doğrudan çalışır. Bu adreste giriş yapan kişi Raven'e de
 - Sohbet sitesindeki iki uç yazıldı: kod verme ve kodu kullanma.
 - Belirteci sohbetle sınırlayan koruma yazıldı.
 - Panellerin başka adresten istek göndermesine izin veren parça yazıldı. İzinli adres kaynak kaydındaki listeden gelir.
-- CRM tarafında isteği hazırlayan çekirdek yazıldı. CRM sitesindeki uç yazılmadı.
-- Paneldeki sohbet ekranı yazılmadı.
+- CRM sitesindeki kod isteme ucu yazıldı.
+- Paneldeki sohbet ekranı yazıldı.
 
 ## Bağımsız inceleme
 
@@ -120,7 +156,9 @@ Bağımsız bir inceleyici bu kodu 23 Aralık 2026 Çarşamba günü okudu. İnc
 
 En önemli bulgu şuydu: oturum belirteci sitenin bütün uçlarına erişebiliyordu. Bunu yerelde denedim ve doğruladım. Sonra belirteci sohbet uçlarıyla sınırladım. Aynı denemeyi yineledim: beş deneme de 403 yanıtı aldı.
 
-Düzeltmeleri ikinci kez bağımsız inceleyiciye okutmadım.
+Giriş kanalı kodunu ikinci bir bağımsız inceleyici 24 Aralık 2026 Perşembe günü okudu. İnceleyici 4 önemli ve 3 küçük bulgu yazdı. Yedi bulgu da düzeltildi ve testleri yazıldı.
+
+Bu son düzeltmeler yeniden incelenmedi.
 
 ## Yerelde denemek
 

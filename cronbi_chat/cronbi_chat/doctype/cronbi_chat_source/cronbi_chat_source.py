@@ -6,7 +6,9 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html, get_datetime, now_datetime
-from frappe.utils.password import get_decrypted_password
+from frappe.utils.password import get_decrypted_password, set_encrypted_password
+
+from cronbi_chat.sso import membership
 
 MIN_SIGNING_KEY_LENGTH = 32
 DEFAULT_ROTATION = timedelta(hours=1)
@@ -59,6 +61,9 @@ def is_loopback(origin: str) -> bool:
 
 class CronbiChatSource(Document):
 	def validate(self):
+		if getattr(frappe.local, membership.SSO_REQUEST, False):
+			frappe.throw(_("Sources are changed on the chat site only."), frappe.PermissionError)
+
 		if not SOURCE_KEY.fullmatch(self.source_key or ""):
 			frappe.throw(_("Source Key may hold lowercase letters, digits, dot, dash and underscore only"))
 
@@ -81,6 +86,12 @@ class CronbiChatSource(Document):
 		if len(projects) != len(set(projects)):
 			frappe.throw(_("A project can be routed to one channel only"))
 
+	def before_save(self):
+		if self.flags.key_rotated:
+			# Before Frappe stores the new key. The old one goes from store to store, never onto the record.
+			old = stored_key(self.name, "signing_key")
+			set_encrypted_password(self.doctype, self.name, old, "previous_signing_key")
+
 	def _validate_keys(self):
 		now = now_datetime()
 		rotated = False
@@ -91,17 +102,18 @@ class CronbiChatSource(Document):
 					_("Signing Key must be at least {0} characters long").format(MIN_SIGNING_KEY_LENGTH)
 				)
 			for other in frappe.get_all("Cronbi Chat Source", filters={"name": ["!=", self.name]}, pluck="name"):
-				if _stored_key(other, "signing_key") == key:
+				if stored_key(other, "signing_key") == key:
 					frappe.throw(_("Another source already uses this Signing Key"))
-			old = None if self.is_new() else _stored_key(self.name, "signing_key")
+			old = None if self.is_new() else stored_key(self.name, "signing_key")
 			if old and old != key:
 				# The old key keeps working for a while, so the other site can
 				# switch without a gap. Nobody has to type the old key again.
 				rotated = True
-				self.previous_signing_key = old
+				self.previous_signing_key = "*" * 8
 				if not self.previous_key_valid_until or get_datetime(self.previous_key_valid_until) <= now:
 					self.previous_key_valid_until = now + DEFAULT_ROTATION
 
+		self.flags.key_rotated = rotated
 		until = get_datetime(self.previous_key_valid_until) if self.previous_key_valid_until else None
 		if until and until > now + MAX_ROTATION:
 			frappe.throw(_("The previous key can stay valid for at most {0} days").format(MAX_ROTATION.days))
@@ -153,9 +165,9 @@ class CronbiChatSource(Document):
 				continue
 			listed.add(row.channel)
 			if row.channel not in known:
-				self._validate_new_channel(row.channel)
+				self._validate_new_channel(row.channel, row.shared)
 
-	def _validate_new_channel(self, name):
+	def _validate_new_channel(self, name, shared):
 		"""Only a new row is checked. A channel changed later must not lock this record: it is ignored at sign-in."""
 		channel = frappe.db.get_value(
 			"Raven Channel", name, ["type", "is_archived", "is_thread", "is_direct_message"], as_dict=True
@@ -174,7 +186,9 @@ class CronbiChatSource(Document):
 			{"channel": name, "parenttype": self.doctype, "parent": ["!=", self.name or ""]},
 			"parent",
 		)
-		if other:
+		# Two panels of one team may share a channel. A System Manager says so. The mark alone is not
+		# enough: it stays on a row while a chat manager points that row at another channel.
+		if other and not (shared and "System Manager" in frappe.get_roles()):
 			frappe.throw(_("Channel {0} already opens the panel of {1}").format(name, other))
 		# Before this moment any member could add people. The administrator sees whom the panel opens for.
 		members = frappe.get_all("Raven Channel Member", {"channel_id": name}, pluck="user_id")
@@ -189,6 +203,10 @@ class CronbiChatSource(Document):
 		# Frappe shows a saved password as asterisks. On a saved record that
 		# value means "unchanged". A new record always needs a real key.
 		return not self.is_new() and bool(value) and set(value) == {"*"}
+
+	def get_password(self, fieldname="password", raise_exception=True):
+		"""The key cannot be read through the record. A template written by a chat manager could call this."""
+		frappe.throw(_("The key cannot be read. You can write a new one."), frappe.PermissionError)
 
 	def on_update(self):
 		_forget_origins()
@@ -239,7 +257,7 @@ def _origin_of(url: str | None) -> str:
 	return normalise_origin(f"{parsed.scheme}://{parsed.netloc}")
 
 
-def _stored_key(source: str, fieldname: str) -> str | None:
+def stored_key(source: str, fieldname: str) -> str | None:
 	return get_decrypted_password("Cronbi Chat Source", source, fieldname, raise_exception=False)
 
 

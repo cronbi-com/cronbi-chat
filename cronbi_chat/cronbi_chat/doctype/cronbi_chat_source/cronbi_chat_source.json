@@ -52,14 +52,16 @@
    "fieldname": "base_url",
    "fieldtype": "Data",
    "label": "Base URL",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 2
   },
   {
-   "description": "Shared with the CRM site. Never written to a file or a log.",
+   "description": "Shared with the CRM site. It cannot be read here again.",
    "fieldname": "signing_key",
    "fieldtype": "Password",
    "label": "Signing Key",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1
   },
   {
    "description": "Notifications are posted in the name of this bot.",
@@ -90,12 +92,14 @@
    "description": "The old key stays valid until the time below, so both sites can change keys without downtime.",
    "fieldname": "previous_signing_key",
    "fieldtype": "Password",
-   "label": "Previous Signing Key"
+   "label": "Previous Signing Key",
+   "permlevel": 1
   },
   {
    "fieldname": "previous_key_valid_until",
    "fieldtype": "Datetime",
-   "label": "Previous Key Valid Until"
+   "label": "Previous Key Valid Until",
+   "permlevel": 1
   },
   {
    "fieldname": "sso_section",
@@ -112,7 +116,8 @@
    "description": "Browser addresses of the panels of this site, one per line. Example: https://panel.example.com",
    "fieldname": "allowed_origins",
    "fieldtype": "Small Text",
-   "label": "Allowed Origins"
+   "label": "Allowed Origins",
+   "permlevel": 2
   },
   {
    "description": "Members of these private channels can be signed in to chat from this site. People are managed in Raven only.",
@@ -137,17 +142,19 @@
    "description": "Address of the site that holds the products. Empty means the Base URL.",
    "fieldname": "product_site_url",
    "fieldtype": "Data",
-   "label": "Product Site URL"
+   "label": "Product Site URL",
+   "permlevel": 2
   },
   {
    "description": "Other addresses that product links and pictures may use, one per line. Example: https://shop.example.com",
    "fieldname": "product_link_origins",
    "fieldtype": "Small Text",
-   "label": "Product Link Origins"
+   "label": "Product Link Origins",
+   "permlevel": 2
   }
  ],
  "links": [],
- "modified": "2026-12-24 23:00:00.000000",
+ "modified": "2026-12-25 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "Cronbi Chat",
  "name": "Cronbi Chat Source",
@@ -165,6 +172,28 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Raven Admin",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Raven Admin"
   }
  ],
  "sort_field": "creation",

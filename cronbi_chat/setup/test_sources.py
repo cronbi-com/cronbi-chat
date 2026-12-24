@@ -1,6 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import stored_key
 from cronbi_chat.setup import migrate, sources, structure
 from cronbi_chat.setup.test_structure import example_config
 
@@ -41,13 +42,13 @@ class TestSources(IntegrationTestCase):
 	def test_missing_key_is_generated_and_never_returned(self):
 		report = sources.apply(source_config())
 
-		key = frappe.get_doc("Cronbi Chat Source", "a-sirketi").get_password("signing_key")
+		key = stored_key("a-sirketi", "signing_key")
 		self.assertGreaterEqual(len(key), 32)
 		self.assertNotIn(key, frappe.as_json(report))
 
 	def test_given_key_is_stored(self):
 		sources.apply(source_config(signing_key=GIVEN_KEY))
-		key = frappe.get_doc("Cronbi Chat Source", "a-sirketi").get_password("signing_key")
+		key = stored_key("a-sirketi", "signing_key")
 		self.assertEqual(key, GIVEN_KEY)
 
 	def test_second_run_keeps_the_key_and_adds_new_routes(self):
@@ -62,7 +63,7 @@ class TestSources(IntegrationTestCase):
 		self.assertEqual(report["created"], [])
 		self.assertEqual(report["existing"], ["a-sirketi"])
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		self.assertEqual(source.get_password("signing_key"), GIVEN_KEY)
+		self.assertEqual(stored_key(source.name, "signing_key"), GIVEN_KEY)
 		self.assertEqual({row.project for row in source.routes}, {"a-projesi", "a-ikinci-proje"})
 
 	def test_changed_config_is_reported_not_silently_ignored(self):

@@ -1,0 +1,164 @@
+{
+ "actions": [],
+ "autoname": "field:site_key",
+ "creation": "2026-12-24 23:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "site_key",
+  "title",
+  "enabled",
+  "channel",
+  "bot",
+  "allowed_origins",
+  "texts_section",
+  "welcome_text",
+  "outside_hours_text",
+  "privacy_url",
+  "texts_column",
+  "welcome_text_en",
+  "outside_hours_text_en",
+  "privacy_url_en",
+  "hours_section",
+  "open_days",
+  "opens_at",
+  "closes_at"
+ ],
+ "fields": [
+  {
+   "description": "Public short name of the website, for example istoc. The website sends this name. It is not a secret.",
+   "fieldname": "site_key",
+   "fieldtype": "Data",
+   "label": "Site Key",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The team sees this name in Raven.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "Visitors see live support only while this is on.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "New conversations open in this private channel. Its members answer the visitors.",
+   "fieldname": "channel",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Raven Channel",
+   "options": "Raven Channel"
+  },
+  {
+   "description": "Visitor messages are posted in the name of this bot.",
+   "fieldname": "bot",
+   "fieldtype": "Link",
+   "label": "Bot",
+   "options": "Raven Bot"
+  },
+  {
+   "description": "Addresses of the website, one per line. Example: https://www.example.com",
+   "fieldname": "allowed_origins",
+   "fieldtype": "Small Text",
+   "label": "Allowed Origins"
+  },
+  {
+   "fieldname": "texts_section",
+   "fieldtype": "Section Break",
+   "label": "Texts"
+  },
+  {
+   "fieldname": "welcome_text",
+   "fieldtype": "Small Text",
+   "label": "Welcome Sentence"
+  },
+  {
+   "description": "Visitors see this sentence outside the working hours. They can still write.",
+   "fieldname": "outside_hours_text",
+   "fieldtype": "Small Text",
+   "label": "Outside Hours Sentence"
+  },
+  {
+   "description": "Visitors see this link before their first message.",
+   "fieldname": "privacy_url",
+   "fieldtype": "Data",
+   "label": "Privacy Notice Address"
+  },
+  {
+   "fieldname": "texts_column",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "welcome_text_en",
+   "fieldtype": "Small Text",
+   "label": "Welcome Sentence (English)"
+  },
+  {
+   "fieldname": "outside_hours_text_en",
+   "fieldtype": "Small Text",
+   "label": "Outside Hours Sentence (English)"
+  },
+  {
+   "fieldname": "privacy_url_en",
+   "fieldtype": "Data",
+   "label": "Privacy Notice Address (English)"
+  },
+  {
+   "fieldname": "hours_section",
+   "fieldtype": "Section Break",
+   "label": "Working Hours"
+  },
+  {
+   "default": "Every day",
+   "fieldname": "open_days",
+   "fieldtype": "Select",
+   "label": "Open Days",
+   "options": "Every day\nMonday to Friday\nMonday to Saturday"
+  },
+  {
+   "description": "Leave both times empty if support is open all day.",
+   "fieldname": "opens_at",
+   "fieldtype": "Time",
+   "label": "Opens At"
+  },
+  {
+   "fieldname": "closes_at",
+   "fieldtype": "Time",
+   "label": "Closes At"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Cronbi Chat",
+ "name": "Cronbi Chat Live Site",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

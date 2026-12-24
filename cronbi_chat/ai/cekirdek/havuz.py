@@ -317,6 +317,8 @@ def anahtar_dene(depo: Depo, anahtar_kimligi: str, tasiyici=None, kademe: str = 
     istek = Istek(
         mesajlar=(Mesaj(ROL_KULLANICI, "Yalnız şu kelimeyi yazın: tamam"),),
         en_cok_belirtec=DENEME_CIKTI_SINIRI,
+        # Deneme yalnız anahtarı sınar. Cevabın bitmesi gerekmez.
+        dusunme_payi=0,
         sure_siniri=DENEME_SURE_SINIRI,
     )
     baslangic = depo.simdi()

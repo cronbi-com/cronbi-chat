@@ -82,11 +82,12 @@ class Anthropic(unittest.TestCase):
             govde,
             {
                 "model": "claude-sonnet-5-6",
-                "max_tokens": 300,
+                "max_tokens": 3300,
                 "system": "Kısa yazın.",
                 "messages": [{"role": "user", "content": [{"type": "text", "text": "Merhaba"}]}],
                 # Otomatik önbellek: sabit ön ek (araçlar, sistem metni, önceki turlar) ikinci istekte ucuz okunur.
                 "cache_control": {"type": "ephemeral"},
+                "output_config": {"effort": "low"},
             },
         )
         kapali = Istek(mesajlar=SORU.mesajlar, onbellek=False)
@@ -95,11 +96,23 @@ class Anthropic(unittest.TestCase):
         for alan in (*YASAK_ALANLAR, "thinking", "tool_choice"):
             self.assertNotIn(alan, govde)
 
+    def test_dusunme_payi_gorunen_cevabin_sinirini_yemez(self):
+        """Güncel modeller önce düşünür ve düşünme çıktı sınırına sayılır. Payı olmayan kısa istek cevap yazmadan kesiliyordu."""
+        istek = Istek(mesajlar=SORU.mesajlar, en_cok_belirtec=300, dusunme_payi=2000, caba="medium")
+        _, _, govde = api_anthropic.istek_kur(ayar("anthropic"), "claude-haiku-5-5", istek, KEY)
+        self.assertEqual((govde["max_tokens"], govde["output_config"]), (2300, {"effort": "medium"}))
+
+    def test_eski_modele_caba_alani_gitmez(self):
+        for model in ("claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-1", "claude-3-7-sonnet-latest"):
+            self.assertNotIn("output_config", api_anthropic.istek_kur(ayar("anthropic"), model, SORU, KEY)[2], model)
+        for model in ("claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-5-6"):
+            self.assertEqual(api_anthropic.istek_kur(ayar("anthropic"), model, SORU, KEY)[2]["output_config"], {"effort": "low"}, model)
+
     def test_arac_yapi_ve_kullanici_izi(self):
         istek = Istek(mesajlar=SORU.mesajlar, araclar=(HAVA,), yapi=YAPI, kullanici_izi="iz-1")
         _, _, govde = api_anthropic.istek_kur(ayar("anthropic"), "claude-haiku-5-5", istek, KEY)
         self.assertEqual(govde["tools"], [{"name": "hava_durumu", "description": HAVA.aciklama, "input_schema": HAVA.sema}])
-        self.assertEqual(govde["output_config"], {"format": {"type": "json_schema", "schema": YAPI}})
+        self.assertEqual(govde["output_config"], {"effort": "low", "format": {"type": "json_schema", "schema": YAPI}})
         self.assertEqual(govde["metadata"], {"user_id": "iz-1"})
         self.assertNotIn("system", govde)
 
@@ -187,7 +200,7 @@ class OpenAI(unittest.TestCase):
                 "model": "gpt-6.2-sol",
                 # GPT-6.2 ve sonrası `instructions` alanını önbelleğe almaz. Sistem metni ilk `developer` mesajıdır.
                 "input": [{"role": "developer", "content": "Kısa yazın."}, {"role": "user", "content": "Merhaba"}],
-                "max_output_tokens": 300,
+                "max_output_tokens": 3300,
                 # Sağlayıcı konuşmayı saklamaz.
                 "store": False,
             },
@@ -196,7 +209,7 @@ class OpenAI(unittest.TestCase):
             self.assertNotIn(alan, govde)
 
     def test_cikti_siniri_on_altidan_kucuk_olamaz(self):
-        istek = Istek(mesajlar=SORU.mesajlar, en_cok_belirtec=4)
+        istek = Istek(mesajlar=SORU.mesajlar, en_cok_belirtec=4, dusunme_payi=0)
         self.assertEqual(api_openai.istek_kur(ayar("openai"), "gpt-6-luna", istek, KEY)[2]["max_output_tokens"], 16)
 
     def test_arac_ve_yapi(self):
@@ -286,7 +299,7 @@ class Uyumlu(unittest.TestCase):
             {
                 "model": "mistral-ornek",
                 "messages": [{"role": "system", "content": "Kısa yazın."}, {"role": "user", "content": "Merhaba"}],
-                "max_tokens": 300,
+                "max_tokens": 3300,
             },
         )
 
@@ -297,7 +310,7 @@ class Uyumlu(unittest.TestCase):
         self.assertEqual(adres, "https://kaynak.openai.azure.com/openai/v1/chat/completions")
         self.assertEqual(secret_basliklar["api-key"], KEY)
         self.assertNotIn("Authorization", secret_basliklar)
-        self.assertEqual(govde["max_completion_tokens"], 300)
+        self.assertEqual(govde["max_completion_tokens"], 3300)
         self.assertNotIn("max_tokens", govde)
 
     def test_arac_ve_yapi_bicimleri(self):
@@ -356,7 +369,7 @@ class Gemini(unittest.TestCase):
                 "store": False,
                 "system_instruction": "Kısa yazın.",
                 "input": [{"type": "user_input", "content": "Merhaba"}],
-                "generation_config": {"max_output_tokens": 300},
+                "generation_config": {"max_output_tokens": 3300},
             },
         )
 

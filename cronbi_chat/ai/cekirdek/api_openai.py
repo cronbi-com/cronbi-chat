@@ -73,7 +73,7 @@ def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -
     # Sistem metni bu yüzden ilk `developer` mesajı olarak gider: önbelleğin sabit ön eki olur.
     sistem = [{"role": "developer", "content": istek.sistem}] if istek.sistem else []
     govde["input"] = sistem + [oge for m in istek.mesajlar for oge in _ogeler(m)]
-    govde["max_output_tokens"] = max(EN_AZ_CIKTI, istek.en_cok_belirtec)
+    govde["max_output_tokens"] = max(EN_AZ_CIKTI, istek.cikti_tavani)
     govde["store"] = False
     if istek.araclar:
         govde["tools"] = [{"type": "function", "name": a.ad, "description": a.aciklama, "parameters": a.sema} for a in istek.araclar]

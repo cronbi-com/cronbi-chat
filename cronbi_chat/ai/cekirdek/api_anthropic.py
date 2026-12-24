@@ -1,7 +1,8 @@
 """Anthropic Messages API eşlemesi. Sürüm başlığı `2026-10-21`.
 
 Bu sürümde `temperature`, `top_p` ve `top_k` alanları 400 döndürür: hiçbiri gönderilmez.
-Güncel modellerde düşünme kendiliğinden açıktır: `thinking` alanı gönderilmez.
+Güncel modellerde düşünme kendiliğinden açıktır ve kapatılamaz: `thinking` alanı gönderilmez.
+Düşünme `max_tokens` sınırına sayılır. Çabayı istek seçer: `output_config.effort`.
 Güncel modeller zorla araç seçimini reddeder: `tool_choice` gönderilmez.
 Yapılı çıktı `output_config.format` alanıyla istenir.
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 
 from . import hatalar
 from .hatalar import SaglayiciHatasi, Siniflama
@@ -31,6 +33,8 @@ from .turler import (
 
 SURUM_BASLIGI = "2026-10-21"
 YOL = "/v1/messages"
+# Bu eski modeller `effort` alanını 400 ile reddeder. Yönetici eski bir modeli elle yazabilir.
+CABASIZ_MODEL = re.compile(r"claude-(?:3|haiku-4|sonnet-4-(?:0|2|5)|opus-4-(?:0|1|2))")
 
 BITISLER = {
     "end_turn": BITIS_TAMAM,
@@ -72,14 +76,17 @@ def _mesaj(m) -> dict:
 
 def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -> tuple:
     secret_basliklar = {"x-api-key": key_degeri, "anthropic-version": SURUM_BASLIGI, "content-type": "application/json"}
-    govde: dict = {"model": model, "max_tokens": istek.en_cok_belirtec}
+    govde: dict = {"model": model, "max_tokens": istek.cikti_tavani}
     if istek.sistem:
         govde["system"] = istek.sistem
     govde["messages"] = [_mesaj(m) for m in istek.mesajlar]
     if istek.araclar:
         govde["tools"] = [{"name": a.ad, "description": a.aciklama, "input_schema": a.sema} for a in istek.araclar]
+    cikti_ayari = {} if CABASIZ_MODEL.search(model) else {"effort": istek.caba}
     if istek.yapi is not None:
-        govde["output_config"] = {"format": {"type": "json_schema", "schema": istek.yapi}}
+        cikti_ayari["format"] = {"type": "json_schema", "schema": istek.yapi}
+    if cikti_ayari:
+        govde["output_config"] = cikti_ayari
     if istek.kullanici_izi:
         govde["metadata"] = {"user_id": istek.kullanici_izi}
     if istek.onbellek:

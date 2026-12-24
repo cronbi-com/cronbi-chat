@@ -61,7 +61,7 @@ def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -
     for m in istek.mesajlar:
         mesajlar += _mesajlar(m)
     govde: dict = {"model": model, "messages": mesajlar}
-    govde[ayar.secenekler.get(SECENEK_BELIRTEC_ALANI) or "max_tokens"] = istek.en_cok_belirtec
+    govde[ayar.secenekler.get(SECENEK_BELIRTEC_ALANI) or "max_tokens"] = istek.cikti_tavani
     if istek.araclar:
         govde["tools"] = [
             {"type": "function", "function": {"name": a.ad, "description": a.aciklama, "parameters": a.sema}} for a in istek.araclar

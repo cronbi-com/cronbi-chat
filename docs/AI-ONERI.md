@@ -72,9 +72,9 @@ Karar 23 Aralık 2026 Çarşamba günü verildi:
 
 ## Ortak AI çekirdeği bu depoda
 
-- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `af097a6`.
+- Çekirdeğin kopyası `cronbi_chat/ai/cekirdek/` klasöründedir. Kaynağı CRM deposudur, commit `72f9115`.
 - Kopyadaki dosyalar düzenlenmez. `python -m cronbi_chat.ai.cekirdek.kopya denetle` komutu kopyanın değişmediğini denetler.
-- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 264 testi Frappe 16 ortamında geçti.
+- Çekirdek saf Python'dur ve Frappe'ye bağlı değildir. Çekirdeğin kendi 266 testi Frappe 16 ortamında geçti.
 - Saklama katmanı `cronbi_chat/ai/depo.py` dosyasındadır.
 - Sağlayıcılar Frappe'nin kendi `Flow Provider` kayıtlarıdır. O ekranda girilen anahtar sağlayıcının ilk anahtarıdır.
 - Frappe'nin `Flow Model` kaydı kendi anahtarını taşıyabilir. Bu anahtarlar ikinci sırada gelir.

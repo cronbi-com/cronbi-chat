@@ -101,7 +101,13 @@ class Istek:
     # Yapılı çıktı isteniyorsa JSON Schema nesnesi.
     yapi: dict | None = None
     yapi_adi: str = "cevap"
+    # Görünen cevabın sınırı. Düşünme bu sayıya girmez.
     en_cok_belirtec: int = 1024
+    # Güncel modeller cevaptan önce düşünür. Sağlayıcı düşünmeyi de çıktı sınırına sayar.
+    # Pay eklenmezse kısa sınırlı istekte cevap başlamadan kesilir. Yalnız harcanan belirteç ücretlenir.
+    dusunme_payi: int = 3000
+    # Düşünme çabası: `low`, `medium` ya da `high`. Kısa işler `low` kalır. Yalnız destekleyen sağlayıcıya gider.
+    caba: str = "low"
     # Tek denemenin süre sınırı. Birimi saniyedir.
     sure_siniri: float = 60.0
     # Kullanıcının kişisel bilgi taşımayan izi. Örnek: e-postanın özeti. E-posta ya da ad yazılmaz.
@@ -110,6 +116,11 @@ class Istek:
     tekrar_yok: bool = False
     # Sağlayıcının istem önbelleği kullanılsın mı? Sabit ön ek (araçlar, sistem metni) ikinci istekte ucuz okunur.
     onbellek: bool = True
+
+    @property
+    def cikti_tavani(self) -> int:
+        """Sağlayıcıya giden çıktı sınırı: görünen cevap ve düşünme payı."""
+        return self.en_cok_belirtec + self.dusunme_payi
 
 
 @dataclass(frozen=True)

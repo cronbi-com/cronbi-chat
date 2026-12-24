@@ -68,7 +68,7 @@ def istek_kur(ayar: SaglayiciAyari, model: str, istek: Istek, key_degeri: str) -
     if istek.sistem:
         govde["system_instruction"] = istek.sistem
     govde["input"] = [adim for m in istek.mesajlar for adim in _adimlar(m)]
-    govde["generation_config"] = {"max_output_tokens": istek.en_cok_belirtec}
+    govde["generation_config"] = {"max_output_tokens": istek.cikti_tavani}
     if istek.araclar:
         govde["tools"] = [{"type": "function", "name": a.ad, "description": a.aciklama, "parameters": a.sema} for a in istek.araclar]
     if istek.yapi is not None:

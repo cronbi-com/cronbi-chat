@@ -19,7 +19,11 @@
   "sso_section",
   "sso_enabled",
   "allowed_origins",
-  "sso_channels"
+  "sso_channels",
+  "products_section",
+  "product_search_enabled",
+  "product_site_url",
+  "product_link_origins"
  ],
  "fields": [
   {
@@ -116,10 +120,34 @@
    "fieldtype": "Table",
    "label": "Sign-On Channels",
    "options": "Cronbi Chat SSO Channel"
+  },
+  {
+   "fieldname": "products_section",
+   "fieldtype": "Section Break",
+   "label": "Products"
+  },
+  {
+   "default": "0",
+   "description": "Members of the linked channels can add a product to a message by typing /.",
+   "fieldname": "product_search_enabled",
+   "fieldtype": "Check",
+   "label": "Product Search Enabled"
+  },
+  {
+   "description": "Address of the site that holds the products. Empty means the Base URL.",
+   "fieldname": "product_site_url",
+   "fieldtype": "Data",
+   "label": "Product Site URL"
+  },
+  {
+   "description": "Other addresses that product links and pictures may use, one per line. Example: https://shop.example.com",
+   "fieldname": "product_link_origins",
+   "fieldtype": "Small Text",
+   "label": "Product Link Origins"
   }
  ],
  "links": [],
- "modified": "2026-12-24 20:00:00.000000",
+ "modified": "2026-12-24 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Cronbi Chat",
  "name": "Cronbi Chat Source",

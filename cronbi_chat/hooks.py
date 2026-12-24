@@ -22,6 +22,9 @@ before_request = [
 	"cronbi_chat.live.cors.allow_live_site_origin",
 ]
 
+# Typing "/" in Raven's own message box offers products of the linked site.
+after_request = ["cronbi_chat.products.page.add_product_picker"]
+
 # The OAuth client of single sign-on is made here, never by a visitor's request.
 after_install = "cronbi_chat.sso.exchange.ensure_oauth_client"
 # The channel structure in this repository is applied on every migrate. People come

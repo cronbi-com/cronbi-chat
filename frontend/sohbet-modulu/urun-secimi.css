@@ -1,0 +1,156 @@
+/*
+ * “/” ile açılan ürün listesi. Sohbet modülü ve Raven sayfası bu dosyayı ortak kullanır.
+ * Bütün değerler ilk kuraldaki değişkenlerden gelir. Renkleri ev sahibi verir.
+ */
+.urun-secimi {
+  --us-zemin: var(--cs-zemin, #ffffff);
+  --us-zemin-etkin: var(--cs-zemin-secili, #e3efec);
+  --us-zemin-resim: var(--cs-zemin-ikinci, #f3f5f7);
+  --us-metin: var(--cs-metin, #1b1f24);
+  --us-metin-ikinci: var(--cs-metin-ikinci, #4d5762);
+  --us-cizgi: var(--cs-cizgi, #d5dbe1);
+  /* İnce çizgi, koyu temada listeyi arkasındaki sayfadan ayırır. */
+  --us-golge: 0 0 0 1px var(--us-cizgi), 0 0.5rem 1.75rem rgb(0 0 0 / 0.22);
+  --us-boyut: 1rem;
+  --us-boyut-kucuk: 0.875rem;
+  --us-bosluk: 0.75rem;
+  --us-aralik: 0.25rem;
+  --us-hedef: 2.75rem; /* en küçük dokunma hedefi: 44 piksel */
+  --us-resim: 2.5rem;
+  --us-kose: 0.75rem;
+  --us-en: 34rem;
+  --us-boy: 21rem;
+  --us-sure: 160ms;
+  --us-egri: cubic-bezier(0.65, 0, 0.35, 1);
+
+  position: absolute;
+  z-index: 50;
+  inset-inline: 0;
+  bottom: 100%;
+  pointer-events: none;
+}
+/* Raven sayfasında renkler Raven'in kendi değişkenlerinden gelir. Tema değişince renkler de değişir. */
+.urun-secimi.us-raven {
+  --us-zemin: var(--surface-elevation-2, #ffffff);
+  --us-zemin-etkin: var(--surface-gray-3, #ededed);
+  --us-zemin-resim: var(--surface-gray-2, #f3f3f3);
+  --us-metin: var(--ink-gray-9, #171717);
+  --us-metin-ikinci: var(--ink-gray-7, #525252);
+  --us-cizgi: var(--outline-gray-2, #e2e2e2);
+}
+.urun-secimi *,
+.urun-secimi *::before { box-sizing: border-box; }
+.urun-secimi [hidden] { display: none; }
+
+.us-yuzey {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--us-en);
+  max-height: min(var(--us-boy), calc(var(--us-yer, 100vh) - var(--us-bosluk)));
+  margin: 0 var(--us-bosluk) var(--us-aralik);
+  overflow: hidden;
+  border-radius: var(--us-kose);
+  background: var(--us-zemin);
+  box-shadow: var(--us-golge);
+  color: var(--us-metin);
+  font-size: max(var(--us-boyut), 14px);
+  line-height: 1.4;
+  text-align: start;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(var(--us-aralik));
+  transition:
+    opacity var(--us-sure) var(--us-egri),
+    transform var(--us-sure) var(--us-egri),
+    visibility var(--us-sure) var(--us-egri);
+}
+.urun-secimi[data-acik="evet"] .us-yuzey {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+
+.us-durum {
+  flex: none;
+  margin: 0;
+  padding: var(--us-bosluk);
+  color: var(--us-metin-ikinci);
+}
+/* Yalnız ekran okuyucunun okuduğu yazı. */
+.us-duyuru {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.us-liste {
+  min-height: 0;
+  margin: 0;
+  padding: var(--us-aralik);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  outline: none;
+  transition: opacity var(--us-sure) var(--us-egri);
+}
+/* Yeni arama sürerken eski satırlar soluk durur ve seçilmez. */
+.us-liste[aria-busy="true"] { opacity: 0.5; }
+
+.us-satir {
+  display: flex;
+  align-items: center;
+  gap: var(--us-bosluk);
+  min-height: max(var(--us-hedef), 44px);
+  margin: 0;
+  padding: var(--us-aralik) 0.5rem;
+  border-radius: calc(var(--us-kose) - var(--us-aralik));
+  cursor: pointer;
+  transition: background-color var(--us-sure) var(--us-egri);
+}
+@media (hover: hover) {
+  .us-satir:hover { background-color: var(--us-zemin-etkin); }
+}
+/* Etkin satır iki işaret taşır: zemin tonu ve adın altındaki çizgi. */
+.us-satir[aria-selected="true"] { background-color: var(--us-zemin-etkin); }
+.us-satir[aria-selected="true"] .us-ad {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.us-resim-yeri {
+  flex: none;
+  width: var(--us-resim);
+  height: var(--us-resim);
+  overflow: hidden;
+  border-radius: calc(var(--us-kose) - var(--us-aralik));
+  background: var(--us-zemin-resim);
+}
+.us-resim { display: block; width: 100%; height: 100%; object-fit: cover; }
+.us-metin { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.us-ad { color: var(--us-metin); font-weight: 600; overflow-wrap: break-word; }
+.us-bilgiler {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--us-bosluk);
+  color: var(--us-metin-ikinci);
+  font-size: max(var(--us-boyut-kucuk), 14px);
+}
+
+@media (forced-colors: active) {
+  .us-yuzey { border: 1px solid CanvasText; }
+  .us-satir[aria-selected="true"],
+  .us-satir[aria-selected="true"] :where(span) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .us-yuzey, .us-liste, .us-satir { transition: none; transform: none; }
+}

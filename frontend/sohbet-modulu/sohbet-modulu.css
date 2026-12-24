@@ -252,6 +252,7 @@
 .cronbi-sohbet .cs-uyari { margin: 0; padding: 0 var(--cs-bosluk-genis); color: var(--cs-hata); }
 .cronbi-sohbet .cs-uyari:empty { display: none; }
 .cronbi-sohbet .cs-yaz {
+  position: relative; /* Ürün listesi bu şeridin üstünde açılır. */
   display: flex;
   align-items: flex-end;
   gap: var(--cs-bosluk);

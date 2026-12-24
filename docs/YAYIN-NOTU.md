@@ -105,6 +105,17 @@ rm -r /home/frappe/anahtar
 
 Kulakçık yalnız kutu işaretliyken görünür. Sohbet sitesi kapalıysa site eskisi gibi çalışır.
 
+Kulakçığı önce test sitesinde denemek isterseniz şu adımları uygulayın:
+
+1. `istoc` kaydını açın.
+2. “İzinli adresler” alanına yeni bir satırda `https://alpha.istoc.com` yazın.
+3. “Etkin” kutusunu işaretleyin ve kaydı saklayın.
+4. Test sitesini açın ve kulakçıktan bir mesaj yazın.
+5. Mesajı Raven'de Helpdesk alanının “thoptan istoc crm” kanalında görün ve yanıtlayın.
+6. Deneme bitince eklediğiniz satırı silin.
+
+Thoptan için `thoptan` kaydını ve `https://alpha.thoptan.com` adresini kullanın.
+
 ## Bu sitede ne var?
 
 Sitede yalnız Raven ve Cronbi Chat uygulamaları vardır. Frappe bu iki uygulamanın temelidir. Bu siteye CRM, ERPNext ya da başka uygulama kurmayın.

@@ -7,7 +7,10 @@ const { chromium, webkit } = require('@playwright/test');
 
 const motorAdi = process.argv[2] === 'webkit' ? 'webkit' : 'chromium';
 const PANEL = process.env.PANEL_ADRESI || 'http://panel.localhost:8530';
+// Sohbet sitesi başka porttaysa SOHBET_ADRESI o adresi gösterir.
+const SOHBET = process.env.SOHBET_ADRESI || 'http://chat.localhost:8520';
 const SAYFA = PANEL + '/deneme/index.html';
+const sayfaAdresi = (sorgu) => (sorgu.includes('sohbet=') ? SAYFA + sorgu : `${SAYFA}${sorgu ? sorgu + '&' : '?'}sohbet=${SOHBET}`);
 let gecen = 0, kalan = 0;
 const adim = (ad, ok, not = '') => { ok ? gecen++ : kalan++; console.log(`${ok ? 'GECTI' : 'KALDI'} | ${ad}${not ? ' | ' + not : ''}`); };
 
@@ -21,7 +24,7 @@ async function ac(genislik, yukseklik, sorgu = '', ayar = {}) {
   page.on('request', (r) => istekler.push(r.url()));
   page.on('pageerror', (e) => hatalar.push(String(e).slice(0, 140)));
   page.on('console', (m) => { if (m.type() === 'error') hatalar.push(m.text().slice(0, 140)); });
-  await page.goto(SAYFA + sorgu, { waitUntil: 'domcontentloaded' });
+  await page.goto(sayfaAdresi(sorgu), { waitUntil: 'domcontentloaded' });
   return { context, page, istekler, hatalar };
 }
 
@@ -226,7 +229,7 @@ for (const tema of ['light', 'dark']) {
 
 // --- Temizlik: testin yazdığı mesajlar silinir ----------------------------------
 {
-  const cagir = async (yol, ayar = {}) => (await fetch('http://127.0.0.1:8520' + yol, { ...ayar, headers: { Host: 'chat.localhost:8520', Origin: PANEL, ...(ayar.headers || {}) } })).json();
+  const cagir = async (yol, ayar = {}) => (await fetch(SOHBET + yol, { ...ayar, headers: { Origin: PANEL, ...(ayar.headers || {}) } })).json();
   const kod = (await (await fetch(PANEL.replace('panel.localhost', '127.0.0.1') + '/sohbet-yerel/kod', { method: 'POST', headers: { Origin: PANEL } })).json()).kod;
   const belirtec = (await cagir('/api/method/cronbi_chat.sso.exchange.redeem_code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: kod }) })).message.access_token;
   const yetki = { Authorization: 'Bearer ' + belirtec };

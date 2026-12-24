@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -32,6 +33,8 @@ SOHBET_HOST = os.environ.get("SOHBET_HOST", "chat.localhost:8520")
 KAYNAK = os.environ.get("SOHBET_KAYNAK", "segika")
 KISI = os.environ.get("SOHBET_KISI", "ornek.destek@ornek.test")
 PORT = int(os.environ.get("PORT", "8530"))
+# Başka porttaki yerel panel de kod isteyebilir. Yanıt yalnız bu bilgisayardaki bir adrese açılır.
+YEREL_ADRES = re.compile(r"^http://(127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost):\d{2,5}$")
 ANAHTARLAR = Path(os.environ.get("SOHBET_KAYNAK_DOSYASI", KOK / "ozel" / "kaynaklar.json"))
 
 
@@ -84,8 +87,23 @@ class Sunucu(SimpleHTTPRequestHandler):
 		self.send_header("Content-Type", "application/json")
 		self.send_header("Cache-Control", "no-store")
 		self.send_header("Content-Length", str(len(veri)))
+		self._baska_adrese_ac(adres)
 		self.end_headers()
 		self.wfile.write(veri)
+
+	def do_OPTIONS(self):
+		self.send_response(204 if self.path == "/sohbet-yerel/kod" else 404)
+		self._baska_adrese_ac(self.headers.get("Origin") or "")
+		self.send_header("Access-Control-Allow-Methods", "POST")
+		self.send_header("Content-Length", "0")
+		self.end_headers()
+
+	def _baska_adrese_ac(self, adres: str) -> None:
+		"""Kod isteği başka bir yerel porttan geldiyse tarayıcı yanıtı okuyabilsin. Kodu yine sohbet sitesi denetler."""
+		if YEREL_ADRES.match(adres):
+			self.send_header("Access-Control-Allow-Origin", adres)
+			self.send_header("Access-Control-Allow-Credentials", "true")
+			self.send_header("Vary", "Origin")
 
 	def end_headers(self):
 		self.send_header("Cache-Control", "no-store")

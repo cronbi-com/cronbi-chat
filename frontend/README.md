@@ -63,3 +63,19 @@ Oturum belirteci yalnız bellekte durur. Belirteç adrese, çereze ve tarayıcı
 3. Testi çalıştırın: `node frontend/testler/modul-denetimi.mjs chromium`
 
 Test `@playwright/test` paketini ister. Paketin yerini `PLAYWRIGHT_KOK` ortam değişkeniyle verebilirsiniz.
+
+## CRM frontend'inde yerelde açmak
+
+CRM frontend'i sohbeti iki ortam değişkeniyle açar. Değişkenleri CRM çalışma kopyasının `.env.local` dosyasına yazın. Bu dosya depoya girmez.
+
+```
+VITE_SOHBET_ADRESI=http://chat.localhost:8520
+VITE_SOHBET_KOD_UCU=http://127.0.0.1:8530/sohbet-yerel/kod
+```
+
+1. Yerel sohbet sitesini başlatın.
+2. `frontend/deneme/panel_vekili.py` dosyasını çalıştırın. Bu dosya CRM backend'inin yerini tutar.
+3. CRM frontend'inin adresini sohbet sitesindeki kaynağın izinli adreslerine ekleyin. Örneğin adres `http://127.0.0.1:5621` olur.
+4. CRM frontend'ini başlatın ve “Sohbet” sayfasını açın.
+
+Değişken yazılmazsa ekran “Sohbet şu anda kullanılamıyor.” yazar. Canlıda ikinci değişken yazılmaz, çünkü kodu CRM'in kendi backend'i verir. O backend ucu henüz yazılmadı.

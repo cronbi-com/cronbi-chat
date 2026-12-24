@@ -23,7 +23,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 
 1. CRM sitesindeki gönderici: kanca, ayar kaydı ve gönderim kutusu.
 2. CRM sitesindeki “kod iste” ucu.
-3. Sohbet modülünün panellere yerleştirilmesi. CRM frontend'inde yerel bir deneme ekranı var, kod henüz gönderilmedi.
+3. Sohbet modülünün panellere yerleştirilmesi. CRM frontend'inde sohbet ekranı `feat/sohbet-ekrani` dalında commit'lendi. Dal yereldedir, gönderilmedi ve birleştirilmedi.
 4. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
 5. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
 6. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
@@ -43,7 +43,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Ortak AI çekirdeğinin kendi testleri | 264 testin 264'ü Frappe 16 ortamında geçti. Kopya denetimi geçti. |
 | AI bozma denemesi | 20 bozmanın 20'sini testler yakaladı. |
 | Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
-| Sohbet modülü, izole Chromium ve WebKit | 67 adımın 67'si geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
+| Sohbet modülü, izole Chromium ve WebKit | 80 adımın 80'i geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
+| CRM içindeki sohbet ekranı, izole Chromium ve WebKit | 24 adımın 24'ü geçti. Açık ve koyu tema ayrı denendi. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
 | Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |
 | Tek oturum, gerçek HTTP | 19 denemenin 19'u beklenen yanıtı verdi. |

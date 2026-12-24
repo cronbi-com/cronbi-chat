@@ -20,7 +20,7 @@ export async function raven(yontem, govde) {
 
 /** Ekibin ekranında görünen yazılar, eskiden yeniye. */
 export async function oku(kanal) {
-  const { messages } = await raven('raven.api.chat_stream.get_messages', { channel_id: kanal, limit: 50 });
+  const { messages } = await raven('raven.api.chat_stream.get_messages', { channel_id: kanal, limit: 200 });
   return messages.filter((m) => m.message_type === 'Text').sort((a, b) => (a.creation < b.creation ? -1 : 1));
 }
 

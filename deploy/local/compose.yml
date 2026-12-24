@@ -126,6 +126,8 @@ services:
       - sites:/home/frappe/frappe-bench/sites
     ports:
       - "127.0.0.1:${WEB_PORT:-8520}:8080"
+      # Öteki yerel kaplar (örneğin CRM backend'i) siteye Docker köprüsünden ulaşır. Ağ dışına açılmaz.
+      - "${KOPRU_ADRESI:-172.17.0.1}:${WEB_PORT:-8520}:8080"
     depends_on:
       - backend
       - websocket

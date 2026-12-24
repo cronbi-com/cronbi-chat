@@ -56,6 +56,15 @@ bench --site chat.cronbi.com execute cronbi_chat.setup.sources.prepare --kwargs 
 
 **8. CRM sitelerinin ayarını girin.** Bu adımı her CRM sitesinin sistem yöneticisi yapar.
 
+Önce sitenin yeni sürümü canlıda olmalıdır. Yayın sorumlusu şu sürümleri canlıya alır:
+
+| Site | Canlıya çıkacak depolar |
+|---|---|
+| istoc.com ve thoptan.com | `tradehub_core`, `admin-panel` ve `tradehubfront` |
+| crm.segika.com | `cronbi-com/crm` |
+
+Sonra sistem yöneticisi şu adımları uygular:
+
 1. O sitenin anahtar dosyasını açın. Örneğin Segika'nın dosyası `segika.txt` dosyasıdır.
 2. CRM sitesinde “SP Sohbet Ayarlari” kaydını açın.
 3. Dosyadaki değerleri aynı adlı alanlara yazın ve kaydı kaydedin.

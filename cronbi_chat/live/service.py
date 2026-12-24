@@ -138,11 +138,21 @@ def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
 	The people are in the thread before the first text, so everyone hears of it.
 	"""
 	_new_transaction()
+	_wait_for_other_request(conversation.name)
 	_add_people(conversation.thread, site.channel)
 	_new_transaction()
+	_wait_for_other_request(conversation.name)
 	_post_visitor_text(site, conversation, text, _client_id(data), name)
 	_new_transaction()
 	return _state(conversation, None)
+
+
+def _wait_for_other_request(name: str) -> None:
+	"""The same first message can arrive twice at once. Side by side, the two requests lock each other out.
+
+	The lock is the first read of the transaction, so what the other request wrote is seen after it.
+	"""
+	frappe.db.get_value(CONVERSATION, name, "name", for_update=True)
 
 
 def _resume_start(start_key: str, token: str):

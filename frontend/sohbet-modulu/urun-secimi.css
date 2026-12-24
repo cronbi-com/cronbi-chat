@@ -105,12 +105,15 @@
   display: flex;
   align-items: center;
   gap: var(--us-bosluk);
-  min-height: var(--us-hedef);
+  min-height: max(var(--us-hedef), 44px);
   margin: 0;
   padding: var(--us-aralik) 0.5rem;
   border-radius: calc(var(--us-kose) - var(--us-aralik));
   cursor: pointer;
   transition: background-color var(--us-sure) var(--us-egri);
+}
+@media (hover: hover) {
+  .us-satir:hover { background-color: var(--us-zemin-etkin); }
 }
 /* Etkin satır iki işaret taşır: zemin tonu ve adın altındaki çizgi. */
 .us-satir[aria-selected="true"] { background-color: var(--us-zemin-etkin); }

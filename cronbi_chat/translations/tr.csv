@@ -27,6 +27,7 @@
 "Sign-On Channels","Giriş kanalları",""
 "Product Link Origins must hold addresses like https://shop.example.com, one per line","Ürün bağlantısı adresleri https://shop.example.com biçiminde olmalı. Her satıra bir adres yazın.",""
 "Product Site URL must be an address like https://shop.example.com","Ürün sitesinin adresi https://shop.example.com biçiminde olmalı.",""
+"Product search needs an https address. Fill in Product Site URL.","Ürün araması https adresi ister. “Ürün sitesinin adresi” alanını doldurun.",""
 "The search text is too long","Arama metni çok uzun. Daha kısa bir metin yazın.",""
 "Products","Ürünler",""
 "Product Search Enabled","Ürün araması açık",""

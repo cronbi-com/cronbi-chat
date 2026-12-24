@@ -111,6 +111,7 @@ async function dene(yer, ac, genislik, yukseklik, { tema = 'light', dokunma = fa
 
   await kutu.press('Escape');
   adim(`${ad}: Escape listeyi kapattı, yazı kaldı`, (await kok.count()) === 0 && (await metin()).includes('/ürün kalem') && (await kutu.getAttribute('aria-expanded')) === null);
+  adim(`${ad}: kapanan liste görünmez oldu`, await bekle(page.locator('.us-yuzey').first().waitFor({ state: 'hidden', timeout: 2000 })));
   await temizle();
 
   // Düz yazı listeyi açmaz.
@@ -123,6 +124,7 @@ async function dene(yer, ac, genislik, yukseklik, { tema = 'light', dokunma = fa
   const damga = String(Date.now()).slice(-7);
   await kutu.pressSequentially(`Deneme ${damga} /LST-`);
   await kok.getByRole('option', { name: /Tükenmez/ }).waitFor({ timeout: 8000 }).catch(() => {});
+  await kutu.press('ArrowDown');
   while (!(await page.locator('.us-satir[aria-selected="true"]').innerText()).includes('Tükenmez')) await kutu.press('ArrowDown');
   await kutu.press(genislik === 375 ? 'Tab' : 'Enter');
   const birinci = await metin();
@@ -176,6 +178,128 @@ async function dene(yer, ac, genislik, yukseklik, { tema = 'light', dokunma = fa
   await context.close();
 }
 
+/** İmleç oynayınca ve liste kapanınca kişinin yazısı korunur. */
+async function imlecDene(yer, ac) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'tr-TR' });
+  const giden = [];
+  await context.route(UC, async (yol) => {
+    const { text } = JSON.parse(yol.request().postData() || '{}');
+    if (text === 'yavas') await new Promise((r) => setTimeout(r, 1200));
+    const ayri = ['ilk', 'son'].includes(text);
+    const urun = { kind: 'item', code: 'Kalem', title: 'Kalem', price: ayri ? text : '', stock: '', image: '', link: `https://ornek.test/kalem${ayri ? `-${text}` : ''}` };
+    const sonuc = text === 'hata' ? { products: [], error: 'unavailable' } : { products: text === 'adet' ? [urun, { ...urun, price: '2 ₺' }] : [urun] };
+    return yol.fulfill({ json: { message: { available: true, ...(text === undefined ? {} : sonuc) } }, headers: { 'Access-Control-Allow-Origin': PANEL } });
+  });
+  const { page, kutu, metin, gonder } = await ac(context);
+  page.on('request', (r) => { if (r.method() === 'POST' && /Kalem|ürün|TL \/|yavas/.test(r.postData() || '') && !r.url().includes('products.search')) giden.push(r.postData()); });
+  const kok = page.locator('.urun-secimi[data-acik="evet"]');
+  const satir = kok.locator('.us-liste[aria-busy="false"] .us-satir');
+  const acildi = () => bekle(satir.first().waitFor({ timeout: 8000 }));
+  const kapali = async () => { await page.waitForTimeout(300); return (await kok.count()) === 0; };
+  const temizle = async () => { await kutu.press('ControlOrMeta+a'); await kutu.press('Backspace'); };
+  const git = async (n) => { for (let i = 0; i < n; i += 1) await kutu.press('ArrowLeft'); };
+
+  await kutu.click();
+  await kutu.pressSequentially('uzun bir mesaj');
+  await git(14);
+  await kutu.pressSequentially('/kalem ');
+  await kutu.press('ArrowLeft');
+  adim(`${yer}: imleç “/kalem” sonuna dönünce liste açıldı`, await acildi());
+  await git(3);
+  await page.waitForTimeout(500);
+  await kutu.evaluate((e) => { if ('value' in e) e.setSelectionRange(e.value.length, e.value.length); else getSelection().selectAllChildren(e), getSelection().collapseToEnd(); });
+  adim(`${yer}: imleç başka yere gidince liste kapandı ve yazı kaldı`, (await kapali()) && (await metin()).includes('/kalem uzun bir mesaj'), await metin());
+  await temizle();
+
+  const kaldiMi = async () => giden.length === 0 && /^Kalem\s$/.test((await metin()).replace(/\n$/, ''));
+  for (const tuslar of ['ControlOrMeta+Shift+Enter', 'ControlOrMeta+Enter']) {
+    await temizle();
+    await kutu.pressSequentially('/ürün kalem');
+    await acildi();
+    await kutu.press(tuslar);
+    adim(`${yer}: ${tuslar} listeden seçti, mesaj gitmedi`, await kaldiMi(), await metin());
+  }
+  await kutu.pressSequentially('ve Kalemlik');
+  await gonder();
+  await bekle(page.waitForFunction((e) => !(e.value ?? e.innerText).trim(), await kutu.elementHandle(), { timeout: 8000 }));
+  adim(`${yer}: bağlantı yalnız eklenen ada kondu`, giden.length === 1 && (giden[0].match(/ornek\.test\/kalem/g) || []).length === 1, String(giden[0]).slice(0, 200));
+
+  await kutu.pressSequentially('/ürün kalem');
+  await acildi();
+  await kutu.press('Escape');
+  await gonder();
+  await bekle(page.waitForFunction((e) => !(e.value ?? e.innerText).trim(), await kutu.elementHandle(), { timeout: 8000 }));
+  await kutu.pressSequentially('/ürün defter');
+  adim(`${yer}: Escape ve gönderimden sonra liste yeniden açıldı`, await acildi());
+  await temizle();
+
+  // Kişi “/ürün” yazmadıysa yazısı düz metin olabilir. Liste görünür ama tuşlar kişinindir.
+  const secili = () => page.locator('.us-satir[aria-selected="true"]').count();
+  const bosaldi = async () => bekle(page.waitForFunction((e) => !(e.value ?? e.innerText).trim(), await kutu.elementHandle(), { timeout: 8000 }));
+  for (const yazi of ['100 TL /adet', '5 TL /kg']) {
+    giden.length = 0;
+    await kutu.pressSequentially(yazi);
+    const gorundu = await acildi();
+    const isaretsiz = (await secili()) === 0 && (await kutu.getAttribute('aria-activedescendant')) === null;
+    await satir.first().hover();
+    const fareyleDe = (await secili()) === 0;
+    await kutu.press('Enter');
+    adim(`${yer}: “${yazi}” Enter ile düz yazı olarak gitti`, gorundu && isaretsiz && fareyleDe && (await bosaldi()) && giden.length === 1 && giden[0].includes(yazi) && !giden[0].includes('ornek.test'), JSON.stringify({ gorundu, isaretsiz, fareyleDe, giden }));
+    adim(`${yer}: gönderimden sonra liste kapandı`, await kapali());
+  }
+  await kutu.pressSequentially('2 /adet');
+  await acildi();
+  await kutu.press('ArrowUp');
+  adim(`${yer}: yukarı ok ilk basışta son satıra geçti`, (await satir.last().getAttribute('aria-selected')) === 'true');
+  await kutu.press('Enter');
+  adim(`${yer}: okla seçilen satır Enter ile yazıldı`, /^2 Kalem\s$/.test((await metin()).replace(/\n$/, '')), await metin());
+  await temizle();
+  await kutu.pressSequentially('2 /adet');
+  await acildi();
+  await kutu.press('Tab');
+  adim(`${yer}: Tab ürünü seçmedi ve odağı taşıdı`, (await kapali()) && (await metin()).includes('2 /adet'));
+  await kutu.click();
+  await temizle();
+
+  // Arama sürerken ya da çalışmazken kısa yol hiçbir kutu göstermez.
+  await kutu.pressSequentially('5 /hata');
+  await page.waitForTimeout(700);
+  adim(`${yer}: kısa yolda arama hatası kutu açmadı`, (await kok.count()) === 0);
+  await temizle();
+  await kutu.pressSequentially('5 /yavas');
+  await page.waitForTimeout(500);
+  adim(`${yer}: kısa yolda “Aranıyor” kutusu açılmadı`, (await kok.count()) === 0);
+  giden.length = 0;
+  await kutu.press('Enter');
+  adim(`${yer}: kısa yolda arama sürerken mesaj gitti`, (await bosaldi()) && giden.length === 1);
+  await page.waitForTimeout(1200);
+  adim(`${yer}: gönderimden sonra gelen yanıt liste açmadı`, (await kok.count()) === 0);
+
+  if (yer === 'modul') {
+    // Safari, Japonca ve Çince girişi bitiren Enter tuşunu 229 koduyla bildirir.
+    giden.length = 0;
+    await kutu.pressSequentially('yazı');
+    await kutu.evaluate((e) => {
+      const olay = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      Object.defineProperty(olay, 'keyCode', { value: 229 });
+      e.dispatchEvent(olay);
+    });
+    await page.waitForTimeout(300);
+    adim(`${yer}: harf seçimini bitiren Enter mesajı göndermedi`, (await metin()) === 'yazı');
+    await temizle();
+    // Aynı adlı iki ürün kendi bağlantısıyla gider.
+    for (const sira of ['ilk', 'son']) {
+      await kutu.pressSequentially(`/ürün ${sira}`);
+      await bekle(kok.getByRole('option', { name: new RegExp(`Kalem.*${sira}`, 's') }).waitFor({ timeout: 8000 }));
+      await kutu.press('Enter');
+    }
+    adim(`${yer}: aynı ad iki kez yazıldı`, (await metin()) === 'Kalem Kalem ', await metin());
+    const [istek] = await Promise.all([page.waitForRequest('**/raven.api.raven_message.send_message', { timeout: 8000 }), gonder()]);
+    adim(`${yer}: aynı adlı iki ürün kendi bağlantısıyla gitti`, /kalem-ilk.*kalem-son/s.test(istek.postData()), istek.postData());
+  }
+  await context.close();
+}
+
 /** Ürünü olmayan kanalda ve tanınmayan sayfada “/” düz yazıdır. */
 async function bagsizDene(yer, ac) {
   for (const durum of yer === 'raven' ? ['kaynak yok', 'düzenleyici tanınmıyor'] : ['kaynak yok']) {
@@ -207,13 +331,22 @@ const isler = [
   ['modul', modulAc, 320, 640, { dokunma: true }],
   ['modul', modulAc, 375, 760, { tema: 'dark', dokunma: true }],
   ['modul', modulAc, 1280, 800],
+  ['modul', modulAc, 360, 740, { dokunma: true }],
+  ['modul', modulAc, 390, 844, { dokunma: true }],
+  ['modul', modulAc, 740, 360, { dokunma: true }], // yatay telefon
+  ['modul', modulAc, 768, 1024, { dokunma: true }], // tablet
   ['raven', ravenAc, 320, 640, { dokunma: true }],
   ['raven', ravenAc, 375, 760, { tema: 'dark', dokunma: true }],
   ['raven', ravenAc, 1280, 800],
+  ['raven', ravenAc, 360, 740, { dokunma: true }],
+  ['raven', ravenAc, 390, 844, { dokunma: true }],
+  ['raven', ravenAc, 740, 360, { dokunma: true }],
+  ['raven', ravenAc, 768, 1024, { dokunma: true }],
 ].filter(([yer, , en]) => !process.env.YALNIZ || process.env.YALNIZ === `${yer}-${en}`);
 const bagsizlar = [['modul', modulAc], ['raven', ravenAc]].filter(() => !process.env.YALNIZ || process.env.YALNIZ === 'bagsiz');
 await Promise.all([
   ...isler.map(([yer, ac, ...ayar]) => dene(yer, ac, ...ayar).catch((e) => adim(`${yer} ${ayar[0]}: denetim bitti`, false, String(e).slice(0, 300)))),
+  ...bagsizlar.map(([yer, ac]) => imlecDene(yer, ac).catch((e) => adim(`${yer}, imleç: denetim bitti`, false, String(e).slice(0, 300)))),
   ...bagsizlar.map(([yer, ac]) => bagsizDene(yer, ac).catch((e) => adim(`${yer}, bağsız: denetim bitti`, false, String(e).slice(0, 300)))),
 ]);
 await browser.close();

@@ -17,6 +17,8 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 | `sohbet-modulu/urun-secimi.js` ve `urun-secimi.css` | “/” ile açılan ürün listesi. Raven sayfası da aynı kodu kullanır. |
 | `deneme/` | Yerel deneme sayfası ve CRM backend'inin yerini tutan yerel vekil. |
 | `testler/modul-denetimi.mjs` | Tarayıcı testi. |
+| `araclar/modul-ozeti.mjs` | Modülün özetini yazar ve kopyalarını yeniler. |
+| `testler/modul-ozeti.test.mjs` | Özet ve kopyalar güncel mi? |
 | `testler/urun-komutu.test.mjs` | “/” komutunun kuralları. Tarayıcı istemez. |
 | `testler/urun-secimi-denetimi.mjs` | Ürün listesinin modüldeki ve Raven sayfasındaki tarayıcı testi. |
 

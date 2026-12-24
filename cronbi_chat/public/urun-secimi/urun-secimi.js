@@ -55,26 +55,40 @@ export function urunEtiketi(urun) {
   return urun.code && urun.code !== urun.title ? `${urun.title} (${urun.code})` : urun.title;
 }
 
-/** Metindeki ürün adlarını bağlantıya çevirir. Yazı düz metin olarak eklenir, HTML olarak işlenmez. */
+/**
+ * Düz metin kutusuna eklenen ürünlerin yerini düzenlemeden sonra yeniden hesaplar.
+ *
+ * Her kayıt `bas`, `son` ve `link` taşır. Adının içi değişen ürünün kaydı düşer.
+ * `imlec`, düzenlemeden sonraki imleçtir. Böylece aynı adlı iki üründen hangisinin silindiği bilinir.
+ */
+export function baglantilariKaydir(baglantilar, eski, yeni, imlec) {
+  const enCok = Math.min(eski.length, yeni.length);
+  let sonAyni = yeni.length - imlec;
+  if (sonAyni > enCok || !eski.endsWith(yeni.slice(imlec))) {
+    sonAyni = 0;
+    while (sonAyni < enCok && eski.at(-1 - sonAyni) === yeni.at(-1 - sonAyni)) sonAyni += 1;
+  }
+  let basAyni = 0;
+  while (basAyni < enCok - sonAyni && eski[basAyni] === yeni[basAyni]) basAyni += 1;
+  const fark = yeni.length - eski.length;
+  return baglantilar.flatMap((b) => {
+    if (b.son <= basAyni) return [b];
+    return b.bas >= eski.length - sonAyni ? [{ ...b, bas: b.bas + fark, son: b.son + fark }] : [];
+  });
+}
+
+/** Mesajın HTML'i. Ürün adları bağlantı olur. Yazı düz metin olarak eklenir, HTML olarak işlenmez. */
 export function baglantiliParagraf(metin, baglantilar) {
   const paragraf = document.createElement('p');
-  const etiketler = [...baglantilar.keys()].sort((a, b) => b.length - a.length);
-  let kalan = metin;
-  while (kalan) {
-    let yer = -1;
-    let bulunan = '';
-    for (const etiket of etiketler) {
-      const i = kalan.indexOf(etiket);
-      if (i !== -1 && (yer === -1 || i < yer)) [yer, bulunan] = [i, etiket];
-    }
-    if (yer === -1) break;
+  let yer = metin.length - metin.trimStart().length;
+  for (const { bas, son, link } of [...baglantilar].sort((a, b) => a.bas - b.bas)) {
     const a = document.createElement('a');
-    a.href = baglantilar.get(bulunan);
-    a.textContent = bulunan;
-    paragraf.append(kalan.slice(0, yer), a);
-    kalan = kalan.slice(yer + bulunan.length);
+    a.href = link;
+    a.textContent = metin.slice(bas, son);
+    paragraf.append(metin.slice(yer, bas), a);
+    yer = son;
   }
-  paragraf.append(kalan);
+  paragraf.append(metin.slice(yer).trimEnd());
   return paragraf;
 }
 
@@ -228,13 +242,23 @@ export function urunSecimiKur({ alan, yer, kanal, kaynak, oku, yaz, komutYaz, si
     durumYaz('');
     ac();
     liste.scrollTop = 0;
-    vurgula(yeni.length ? 0 : -1, false);
+    vurgula(yeni.length && !kisaYol() ? 0 : -1, false);
   }
+
+  /** Kişi “/ürün” yazmadı. “100 TL /adet” gibi bir yazı olabilir. Satırı yalnız kişi seçer. */
+  const kisaYol = () => komut.acik === false;
+
+  const ayniKomut = (yeni) => Boolean(yeni) && ['tur', 'bas', 'metin', 'acik'].every((ad) => komut?.[ad] === yeni[ad]);
 
   function sec(i) {
     const secilen = satirlar[i];
     if (!secilen || bekliyor) return;
     const { bas } = komut;
+    // İmleç bu arada oynadıysa kişinin yazısı silinmez.
+    if (!ayniKomut(komutuCoz(oku()))) {
+      guncelle();
+      return;
+    }
     kapat();
     if (secilen.komut) {
       komutYaz(bas, `/${KOMUTLAR[0]} `);
@@ -262,6 +286,7 @@ export function urunSecimiKur({ alan, yer, kanal, kaynak, oku, yaz, komutYaz, si
       }
     } catch {
       if (benimSiram !== sira) return;
+      if (!aranan.acik) return kapat();
       goster('Ürünler', [], urunSatiri);
       durumYaz(YAZILAR.aranamiyor);
     }
@@ -276,10 +301,12 @@ export function urunSecimiKur({ alan, yer, kanal, kaynak, oku, yaz, komutYaz, si
     if (yeni.bas === kapatilan) return;
     kapatilan = -1;
     // İmleç aynı yerdeyse ve metin değişmediyse liste olduğu gibi kalır.
-    if (komut && (acik || sayac) && ['tur', 'bas', 'metin', 'acik'].every((ad) => komut[ad] === yeni[ad])) return;
+    if ((acik || sayac) && ayniKomut(yeni)) return;
     durdur();
     komut = yeni;
     const benimSiram = sira;
+    // Eski aramanın satırı bu andan sonra seçilmez.
+    if (acik) bekle(true);
     if (!(await kaynak.varMi(kanal()))) return benimSiram === sira ? kapat() : undefined;
     if (benimSiram !== sira) return;
     if (yeni.tur === 'komut') {
@@ -290,29 +317,39 @@ export function urunSecimiKur({ alan, yer, kanal, kaynak, oku, yaz, komutYaz, si
       ]);
       return;
     }
-    bekle(true);
-    if (!satirlar.length || satirlar[0].komut) {
-      satirlar = [];
-      liste.replaceChildren();
-      liste.hidden = true;
-      vurgula(-1);
+    const eskiUrunler = acik && satirlar.length > 0 && !satirlar[0].komut;
+    // Kısa yolda sonuç gelene kadar kutu açılmaz. Açık olan eski ürün listesi yerinde bekler.
+    if (kisaYol() && !eskiUrunler) kapat();
+    if (acik || !kisaYol()) {
+      bekle(true);
+      if (!eskiUrunler) {
+        satirlar = [];
+        liste.replaceChildren();
+        liste.hidden = true;
+      }
+      if (!eskiUrunler || kisaYol()) vurgula(-1);
+      if (!kisaYol()) durumYaz(YAZILAR.araniyor);
+      ac();
     }
-    durumYaz(YAZILAR.araniyor);
-    ac();
     sayac = setTimeout(() => { sayac = 0; ara(yeni); }, BEKLEME_MS);
   }
 
   function tus(olay) {
     if (!acik || olay.isComposing || olay.keyCode === 229 || !alan.contains(olay.target)) return;
-    if (olay.ctrlKey || olay.metaKey || olay.altKey) return;
+    const ekTus = olay.ctrlKey || olay.metaKey;
+    // Ctrl ya da Cmd ile Enter da mesaj gönderir, Shift eklenince de. Liste açıkken bu tuşlar da ürün seçer.
+    if (olay.key !== 'Enter' && (ekTus || olay.altKey)) return;
     const adim = { ArrowDown: 1, ArrowUp: -1 }[olay.key];
-    const secer = (olay.key === 'Enter' || olay.key === 'Tab') && !olay.shiftKey;
+    const secer = (olay.key === 'Enter' || olay.key === 'Tab') && (!olay.shiftKey || ekTus);
     if (!adim && !secer && olay.key !== 'Escape') return;
+    // Kısa yolda kişi oklarla satır seçmediyse tuş ev sahibinindir. Mesaj düz yazı olarak gider.
+    if (secer && kisaYol() && etkin === -1) return;
     olay.preventDefault();
     // Ev sahibi bu tuşu görmez. Böylece Enter mesajı göndermez, Escape paneli kapatmaz.
     olay.stopImmediatePropagation();
     if (adim) {
-      if (satirlar.length) vurgula((etkin + adim + satirlar.length) % satirlar.length);
+      const ilk = adim > 0 ? -1 : satirlar.length;
+      if (satirlar.length) vurgula(((etkin === -1 ? ilk : etkin) + adim + satirlar.length) % satirlar.length);
     } else if (secer && (satirlar.length || bekliyor)) {
       sec(etkin);
     } else {
@@ -323,7 +360,7 @@ export function urunSecimiKur({ alan, yer, kanal, kaynak, oku, yaz, komutYaz, si
 
   const satirNo = (olay) => [...liste.children].indexOf(olay.target.closest('.us-satir'));
   const tikla = (olay) => sec(satirNo(olay));
-  const gez = (olay) => { const i = satirNo(olay); if (i !== -1 && i !== etkin) vurgula(i, false); };
+  const gez = (olay) => { const i = satirNo(olay); if (i !== -1 && i !== etkin && !kisaYol()) vurgula(i, false); };
   const odagiKoru = (olay) => olay.preventDefault();
   yuzey.addEventListener('mousedown', odagiKoru);
   liste.addEventListener('click', tikla);

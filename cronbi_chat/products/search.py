@@ -45,6 +45,14 @@ class SearchFailed(Exception):
 	"""The product site gave no usable answer. The text is for the log only."""
 
 
+class SiteDown(SearchFailed):
+	"""The site is unreachable, silent or broken. It is left alone for a moment."""
+
+
+class KeyRefused(SearchFailed):
+	"""The site did not accept the signature."""
+
+
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=SEARCHES_PER_MINUTE, seconds=60, ip_based=False, user_based=True)
 def search(channel: str | None = None, text: str | None = None) -> dict:
@@ -52,7 +60,12 @@ def search(channel: str | None = None, text: str | None = None) -> dict:
 
 	Without `text` only tells whether the channel has products to offer.
 	"""
-	source, project = _source_of(_channel_of_member(channel))
+	if frappe.session.user == "Guest":
+		raise frappe.PermissionError
+	channel = _channel_of_member(channel)
+	if not channel and text is not None:
+		raise frappe.PermissionError
+	source, project = _source_of(channel) if channel else (None, None)
 	if not source:
 		return {"available": False}
 	if text is None:
@@ -70,14 +83,12 @@ def down_key(source_key: str) -> str:
 	return f"cronbi_chat:products_down:{source_key}"
 
 
-def _channel_of_member(channel: str | None) -> str:
+def _channel_of_member(channel: str | None) -> str | None:
 	"""The channel, or the parent channel of a thread, if the person is a member of it."""
 	if channel and frappe.db.get_value("Raven Channel", channel, "is_thread"):
 		# A thread has the name of the message it was opened on.
 		channel = frappe.db.get_value("Raven Message", channel, "channel_id")
-	if not channel or frappe.session.user == "Guest" or not is_channel_member(channel):
-		raise frappe.PermissionError
-	return channel
+	return channel if channel and is_channel_member(channel) else None
 
 
 def _source_of(channel: str):
@@ -98,7 +109,7 @@ def _source_of(channel: str):
 		*((key, None) for key in sign_on),
 	]:
 		source = auth.load_source(source_key)
-		if source and source.product_search_enabled:
+		if source and source.product_search_enabled and source.product_site():
 			return source, project
 	return None, None
 
@@ -106,6 +117,28 @@ def _source_of(channel: str):
 def _ask(source, project: str | None, text: str) -> list[dict]:
 	if frappe.cache.get_value(down_key(source.name)):
 		raise SearchFailed("asked again too soon after a failure")
+	try:
+		answer = _signed_answer(source, project, text)
+	except SiteDown:
+		frappe.cache.set_value(down_key(source.name), 1, expires_in_sec=DOWN_SECONDS)
+		raise
+	origins = source.product_origins()
+	cleaned = (_clean(product, origins) for product in answer)
+	return [product for product in cleaned if product][:MAX_PRODUCTS]
+
+
+def _signed_answer(source, project: str | None, text: str) -> list:
+	"""Asks with the current key. While keys change, the site may still know only the previous one."""
+	keys = auth.signing_keys(source)
+	for key in keys[:-1]:
+		try:
+			return _ask_with(key, source, project, text)
+		except KeyRefused:
+			continue
+	return _ask_with(keys[-1], source, project, text)
+
+
+def _ask_with(key: str, source, project: str | None, text: str) -> list:
 	request_id = str(uuid.uuid4())
 	question = {"purpose": PURPOSE, "request_id": request_id, "query": text, "limit": MAX_PRODUCTS}
 	if project:
@@ -117,18 +150,9 @@ def _ask(source, project: str | None, text: str) -> list[dict]:
 		signature.HEADER_SOURCE: source.name,
 		signature.HEADER_TIMESTAMP: timestamp,
 		signature.HEADER_EVENT_ID: request_id,
-		signature.HEADER_SIGNATURE: signature.sign(
-			source.get_password("signing_key"), source.name, timestamp, request_id, body
-		),
+		signature.HEADER_SIGNATURE: signature.sign(key, source.name, timestamp, request_id, body),
 	}
-	try:
-		answer = _post(source.product_site() + SEARCH_PATH, body, headers)
-	except SearchFailed:
-		frappe.cache.set_value(down_key(source.name), 1, expires_in_sec=DOWN_SECONDS)
-		raise
-	origins = source.product_origins()
-	cleaned = (_clean(product, origins) for product in answer)
-	return [product for product in cleaned if product][:MAX_PRODUCTS]
+	return _post(source.product_site() + SEARCH_PATH, body, headers)
 
 
 def _post(url: str, body: bytes, headers: dict) -> list:
@@ -144,16 +168,20 @@ def _post(url: str, body: bytes, headers: dict) -> list:
 			stream=True,
 		)
 		if response.status_code != 200:
-			raise SearchFailed(f"status {response.status_code}")
+			raise _failure_of(response.status_code)
 		received = bytearray()
-		for chunk in response.iter_content(8192):
+		# One byte at a time out of the read buffer. A larger piece would wait until
+		# it is full, and a site that drips its answer would never reach the check.
+		for chunk in response.iter_content(1):
 			received += chunk
 			if len(received) > MAX_ANSWER_BYTES:
 				raise SearchFailed("the answer is too large")
 			if time.monotonic() > deadline:
-				raise SearchFailed("the answer took too long")
+				raise SiteDown("the answer took too long")
 		products = json.loads(bytes(received))["products"]
-	except (requests.RequestException, ValueError, KeyError, TypeError, RecursionError) as error:
+	except requests.RequestException as error:
+		raise SiteDown(type(error).__name__) from None
+	except (ValueError, KeyError, TypeError, RecursionError) as error:
 		# The text of the error may hold an address. Only its kind is kept.
 		raise SearchFailed(type(error).__name__) from None
 	finally:
@@ -162,6 +190,14 @@ def _post(url: str, body: bytes, headers: dict) -> list:
 	if not isinstance(products, list):
 		raise SearchFailed("the answer holds no list")
 	return products
+
+
+def _failure_of(status: int) -> SearchFailed:
+	message = f"status {status}"
+	if status == 401:
+		return KeyRefused(message)
+	# 503 says that this one search took too long. The next one may be quick.
+	return SiteDown(message) if status >= 500 and status != 503 else SearchFailed(message)
 
 
 def _clean(product, origins: set[str]) -> dict | None:

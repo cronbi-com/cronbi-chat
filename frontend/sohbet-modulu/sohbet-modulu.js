@@ -20,7 +20,7 @@
  * Sohbet açılamazsa modül hata ekranı göstermez, `gizle` işlevini çağırır.
  */
 
-import { baglantiliParagraf, urunEtiketi, urunKaynagiKur, urunSecimiKur } from './urun-secimi.js';
+import { baglantilariKaydir, baglantiliParagraf, urunEtiketi, urunKaynagiKur, urunSecimiKur } from './urun-secimi.js';
 
 const GENIS_EKRAN = 720;
 const MESAJ_YENILEME_MS = 5000;
@@ -175,6 +175,10 @@ export function sohbetModulunuBagla(kap, secenekler) {
   const urunKaynagi = urunKaynagiKur((govde, isaret) => cagir('cronbi_chat.products.search.search', govde, true, isaret));
   let urunSecimi = null;
   temizlikler.push(() => urunSecimi?.kaldir());
+  // İmleç yazmadan da oynar. Liste imlecin yeni yerine göre açılır ya da kapanır.
+  const imlecOynadi = () => { if (document.activeElement?.classList.contains('cs-kutu')) urunSecimi?.guncelle(); };
+  document.addEventListener('selectionchange', imlecOynadi);
+  temizlikler.push(() => document.removeEventListener('selectionchange', imlecOynadi));
 
   // --- Kanal listesi ---------------------------------------------------------
   function listeyiCiz() {
@@ -273,8 +277,13 @@ export function sohbetModulunuBagla(kap, secenekler) {
     const gonderDugmesi = oge('button', { type: 'submit', class: 'cs-gonder' }, 'Gönder');
     const uyari = oge('p', { class: 'cs-uyari', role: 'status' });
     const seritYeri = oge('div', { class: 'cs-yanit-yeri' });
-    // Mesaja eklenen ürünler: metindeki ad ve bağlantı. Ad metinden silinirse bağlantı gönderilmez.
-    const urunBaglantilari = new Map();
+    // Mesaja eklenen ürünlerin metindeki yeri ve bağlantısı. Adı silinen ürünün bağlantısı gönderilmez.
+    let urunBaglantilari = [];
+    let izlenenMetin = '';
+    const baglantilariIzle = () => {
+      urunBaglantilari = baglantilariKaydir(urunBaglantilari, izlenenMetin, kutu.value, kutu.selectionStart);
+      izlenenMetin = kutu.value;
+    };
     let yanitlanan = null;
     const yanitiKapat = () => {
       yanitlanan = null;
@@ -294,16 +303,16 @@ export function sohbetModulunuBagla(kap, secenekler) {
       class: 'cs-yaz',
       onsubmit: async (olay) => {
         olay.preventDefault();
-        const metin = kutu.value.trim();
-        if (!metin || gonderDugmesi.disabled) return;
+        if (!kutu.value.trim() || gonderDugmesi.disabled) return;
         gonderDugmesi.disabled = true;
         uyari.textContent = '';
         try {
-          const govde = { channel_id: hedef.kimlik, text: baglantiliParagraf(metin, urunBaglantilari).outerHTML };
+          const govde = { channel_id: hedef.kimlik, text: baglantiliParagraf(kutu.value, urunBaglantilari).outerHTML };
           if (yanitlanan) Object.assign(govde, { is_reply: true, linked_message: yanitlanan.kimlik });
           await cagir('raven.api.raven_message.send_message', govde);
           kutu.value = '';
-          urunBaglantilari.clear();
+          baglantilariIzle();
+          urunSecimi?.guncelle();
           yanitiKapat();
           await mesajlariYenile(true);
         } catch {
@@ -315,12 +324,15 @@ export function sohbetModulunuBagla(kap, secenekler) {
       },
     }, kutu, gonderDugmesi);
     kutu.addEventListener('keydown', (olay) => {
-      if (olay.key === 'Enter' && !olay.shiftKey && !olay.isComposing) {
+      if (olay.key === 'Enter' && !olay.shiftKey && !olay.isComposing && olay.keyCode !== 229) {
         olay.preventDefault();
         form.requestSubmit();
       }
     });
-    const metniDegistir = (bas, metin) => kutu.setRangeText(metin, bas, kutu.selectionStart, 'end');
+    const metniDegistir = (bas, metin) => {
+      kutu.setRangeText(metin, bas, kutu.selectionStart, 'end');
+      baglantilariIzle();
+    };
     urunSecimi?.kaldir();
     urunSecimi = urunSecimiKur({
       alan: kutu,
@@ -330,11 +342,12 @@ export function sohbetModulunuBagla(kap, secenekler) {
       oku: () => (kutu.selectionStart === kutu.selectionEnd ? kutu.value.slice(0, kutu.selectionStart) : ''),
       yaz: (bas, urun) => {
         const etiket = urunEtiketi(urun);
-        urunBaglantilari.set(etiket, urun.link);
         metniDegistir(bas, `${etiket} `);
+        urunBaglantilari.push({ bas, son: bas + etiket.length, link: urun.link });
       },
       komutYaz: metniDegistir,
     });
+    kutu.addEventListener('input', baglantilariIzle);
     kutu.addEventListener('input', urunSecimi.guncelle);
     const geri = oge('button', {
       type: 'button', class: 'cs-geri', 'aria-label': 'Kanallara dön',

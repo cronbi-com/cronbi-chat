@@ -137,9 +137,11 @@ class CronbiChatSource(Document):
 		)
 		if (self.product_site_url or "").strip():
 			origin = normalise_origin(self.product_site_url)
-			if not _is_safe_origin(origin) and urlparse(origin).hostname != CONTAINER_HOST:
+			if not _may_be_asked(origin):
 				frappe.throw(_("Product Site URL must be an address like https://shop.example.com"))
 			self.product_site_url = origin
+		if self.product_search_enabled and not self.product_site():
+			frappe.throw(_("Product search needs an https address. Fill in Product Site URL."))
 
 	def _validate_sign_on_channels(self):
 		listed = set()
@@ -177,8 +179,9 @@ class CronbiChatSource(Document):
 		return [line for line in (self.allowed_origins or "").splitlines() if line]
 
 	def product_site(self) -> str:
-		"""The site that is asked for products."""
-		return self.product_site_url or _origin_of(self.base_url)
+		"""The site that is asked for products, or "" if its address is not safe."""
+		origin = self.product_site_url or _origin_of(self.base_url)
+		return origin if _may_be_asked(origin) else ""
 
 	def product_origins(self) -> set[str]:
 		"""Addresses a product link or picture may point to."""
@@ -195,6 +198,11 @@ class CronbiChatSource(Document):
 def _is_safe_origin(origin: str) -> bool:
 	# Plain http is for a developer's own machine only.
 	return origin.startswith("https://") or (bool(origin) and is_loopback(origin))
+
+
+def _may_be_asked(origin: str) -> bool:
+	"""May this server send a signed question to the address?"""
+	return _is_safe_origin(origin) or (bool(origin) and urlparse(origin).hostname == CONTAINER_HOST)
 
 
 def _origin_lines(text: str | None, message: str) -> str:

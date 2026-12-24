@@ -19,6 +19,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 11. Sohbet tarafının 48 saatlik planı `docs/PLAN-48-SAAT.md` dosyasına yazıldı.
 12. Ortak AI çekirdeği kopyalandı ve Frappe 16 saklama katmanı yazıldı. Birden çok anahtar ve kendiliğinden geçiş sahte sağlayıcıyla çalışıyor.
 
+13. Web siteleri için canlı destek yazıldı. Backend, kulakçık, kurulum denetimi ve sınırlar `docs/CANLI-DESTEK.md` dosyasındadır. İş `feat/canli-destek` dalındadır.
+
 ## Kalan adımlar
 
 1. CRM sitesindeki gönderici: kanca, ayar kaydı ve gönderim kutusu.
@@ -52,6 +54,9 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Kanal ekranı, izole Chromium | 27 adımın 27'si geçti. Genişlikler 320, 390 ve 1280 pikseldir. |
 | Kanal ekranı, izole WebKit | 27 adımın 24'ü geçti. Kalan 3 adım Raven'in kendi konsol hatasıdır. |
 | Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
+| Canlı destek dahil bütün uygulama, 24 Aralık 2026 Perşembe günü | 517 testin 517'si geçti. |
+| Canlı destek, gerçek HTTP | 28 denetimin 28'i geçti. Aynı anda gelen istekler de denendi. |
+| Canlı destek, izole Chromium ve WebKit | Chromium'da 147, WebKit'te 146 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 
 Test komutu `deploy/local/README.md` dosyasındadır.
 
@@ -74,7 +79,7 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Kanal kurulumu yalnız eksik kaydı ekler. Var olan kanalın türünü değiştirmez.
 - Olay ve denetim kayıtları için saklama süresi yoktur.
 - Kayıt türü tanımları elle yazıldı.
-- HTTP uçlarını otomatik test çalıştırmaz. Uçlar elle denendi.
+- Köprü ve tek oturum uçlarını otomatik test çalıştırmaz. O uçlar elle denendi.
 - İmza, isteğin amacını kapsamaz. Amaç gövdededir.
 
 ## Verilen kararlar

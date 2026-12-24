@@ -1,0 +1,85 @@
+/*
+ * Canlı desteğin değişkenleri ve ortak kuralları. kulakcik.js bu dosyayı öteki ikisinden önce yükler.
+ * Yazı boyutları rem ile büyür ama 14 pikselin altına inmez. Site kök boyutunu küçültmüş olabilir.
+ */
+:host { all: initial; }
+.kok {
+  --kd-vurgu: var(--cronbi-destek-vurgu, #0f6b5c);
+  --kd-vurgu-ustu: var(--cronbi-destek-vurgu-ustu, #ffffff);
+  --kd-zemin: var(--cronbi-destek-zemin, #ffffff);
+  --kd-metin: var(--cronbi-destek-metin, #1b1f24);
+  --kd-karisim: #000;
+  --kd-zemin-ikinci: color-mix(in srgb, var(--kd-metin) 7%, var(--kd-zemin));
+  --kd-metin-ikinci: color-mix(in srgb, var(--kd-metin) 78%, var(--kd-zemin));
+  --kd-cizgi: color-mix(in srgb, var(--kd-metin) 60%, var(--kd-zemin));
+  --kd-ayrac: color-mix(in srgb, var(--kd-metin) 16%, var(--kd-zemin));
+  --kd-vurgu-gel: color-mix(in srgb, var(--kd-vurgu) 88%, var(--kd-karisim));
+  --kd-vurgu-bas: color-mix(in srgb, var(--kd-vurgu) 76%, var(--kd-karisim));
+  --kd-golge: 0 2px 10px rgb(0 0 0 / 0.22);
+  --kd-golge-panel: 0 12px 40px rgb(0 0 0 / 0.28);
+  --kd-kose: var(--cronbi-destek-yaricap, 12px);
+  --kd-boyut: max(16px, 1rem);
+  --kd-boyut-kucuk: max(14px, 0.875rem);
+  --kd-boyut-baslik: max(18px, 1.125rem);
+  --kd-hedef: 44px;
+  --kd-bosluk: 16px;
+  --kd-bosluk-ic: 12px;
+  --kd-bosluk-dar: 8px;
+  --kd-sure: 160ms;
+  --kd-sure-panel: 240ms;
+  --kd-egri: cubic-bezier(0.65, 0, 0.35, 1);
+  --kd-odak: 3px;
+  display: contents;
+  color: var(--kd-metin);
+  font-family: var(--cronbi-destek-yazi, Outfit, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--kd-boyut);
+  line-height: 1.45;
+}
+/* Koyu renkler iki yerde aynıdır. CSS bir kuralı iki koşula birden bağlayamaz. */
+.kok[data-tema="koyu"] {
+  --kd-vurgu: var(--cronbi-destek-vurgu, #5fd0bb);
+  --kd-vurgu-ustu: var(--cronbi-destek-vurgu-ustu, #0b1f1b);
+  --kd-zemin: var(--cronbi-destek-zemin, #14171a);
+  --kd-metin: var(--cronbi-destek-metin, #eef1f4);
+  --kd-karisim: #fff;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .kok[data-tema="sistem"] {
+    --kd-vurgu: var(--cronbi-destek-vurgu, #5fd0bb);
+    --kd-vurgu-ustu: var(--cronbi-destek-vurgu-ustu, #0b1f1b);
+    --kd-zemin: var(--cronbi-destek-zemin, #14171a);
+    --kd-metin: var(--cronbi-destek-metin, #eef1f4);
+    --kd-karisim: #fff;
+    color-scheme: dark;
+  }
+}
+[hidden] { display: none !important; }
+button { font-family: inherit; }
+
+/*
+ * Klavye odağı. İşaret yalnız Tab ile açılır ve öğeyi çevrelemez:
+ * düğmenin içinde yazının altında kısa ve düz bir çizgi durur.
+ */
+.kok[data-klavye="acik"] button:focus-visible::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 24px;
+  height: var(--kd-odak);
+  margin-left: -12px;
+  background: currentcolor;
+}
+.kok[data-klavye="acik"] a:focus-visible,
+.kok[data-klavye="acik"] .baslik:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--kd-odak);
+  text-underline-offset: 4px;
+}
+@media (forced-colors: active) {
+  .kok[data-klavye="acik"] :focus-visible { outline: 2px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kok { --kd-sure: 0s; --kd-sure-panel: 0s; }
+}

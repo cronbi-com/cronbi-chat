@@ -1,0 +1,270 @@
+# Canlı destek
+
+Bu belge canlı desteği anlatır. Bir ziyaretçi web sitesinde “Canlı destek” kulakçığını açar ve mesaj yazar. Ekip bu mesaja Raven'de yanıt verir. Ziyaretçi yanıtı aynı sayfada görür.
+
+Terimler şunlardır:
+
+- Kulakçık, sayfanın kenarında duran küçük düğmedir.
+- Site, segika.com gibi herkese açık bir web sitesidir.
+- Konu, Raven'de bir mesajın altındaki yazışmadır.
+
+## Siteyi açma
+
+Bu adımları sohbet sitesinin yöneticisi yapar. Yöneticinin “Sistem Yöneticisi” rolü olmalıdır. Rolün İngilizce adı “System Manager” sözüdür.
+
+1. Sohbet sitesinde `bench --site <site> migrate` komutunu çalıştırın. Komut `segika`, `istoc` ve `thoptan` kayıtlarını kapalı olarak ekler.
+2. Aşağıdaki “Kurulum denetimi” bölümünü uygulayın.
+3. Raven'de özel bir kanal açın. Örneğin kanala `canli-destek` adını verin.
+4. Yanıt verecek kişileri bu kanala ekleyin.
+5. “Canlı destek sitesi” listesini açın. İngilizce adı “Cronbi Chat Live Site” kaydıdır.
+6. Açacağınız sitenin kaydına girin.
+7. “Raven kanalı” alanında kanalı seçin.
+8. “İzinli adresler” alanını denetleyin. Her satırda bir adres olur. Örneğin `https://istoc.com` yazın.
+9. “Gizlilik metni adresi” alanını denetleyin.
+10. “Etkin” kutusunu işaretleyin ve kaydı saklayın.
+
+Kaydın alanları şunlardır:
+
+| Alan | Adı | Zorunlu mu? | Ne işe yarar? |
+|---|---|---|---|
+| `site_key` | Site anahtarı | Evet | Betik etiketindeki `data-site` değeridir. |
+| `title` | Başlık | Evet | Ekip konuda bu adı görür. |
+| `enabled` | Etkin | Hayır | Kutu işaretliyse canlı destek açıktır. |
+| `channel` | Raven kanalı | Açmak için evet | Yeni görüşmeler bu kanala düşer. Kanal özel olmalıdır. |
+| `bot` | Bot | Açmak için evet | Ziyaretçinin mesajını bu bot yazar. Hazır değer “Canlı Destek” botudur. |
+| `allowed_origins` | İzinli adresler | Açmak için evet | Kulakçık yalnız bu adreslerde çalışır. |
+| `privacy_url` | Gizlilik metni adresi | Açmak için evet | Ziyaretçi bağlantıyı ilk mesajdan önce görür. |
+| `welcome_text` | Karşılama cümlesi | Hayır | Panelin ilk cümlesidir. |
+| `open_days`, `opens_at`, `closes_at` | Açık günler, Açılış saati, Kapanış saati | Hayır | Saatler boşsa canlı destek hep açık görünür. |
+| `outside_hours_text` | Çalışma saati dışı cümlesi | Hayır | Çalışma saati dışında görünür. |
+
+Karşılama cümlesi, çalışma saati cümlesi ve gizlilik adresinin birer İngilizce alanı da vardır. Türkçe dışındaki dillerde bu alanlar kullanılır.
+
+Kapatmak için “Etkin” kutusunun işaretini kaldırın. O andan sonra yeni mesaj gelmez. Sitede gezen bir ziyaretçi kulakçığı en çok 5 dakika daha görebilir. Açık kalan sayfada kulakçık, sayfa yenilenene kadar durur.
+
+## Ekip nasıl yanıt verir?
+
+1. Kanala “Yeni canlı destek görüşmesi” mesajı düşer. Mesajda site adı, sayfa adresi ve ilk mesaj vardır.
+2. Mesajın altındaki konuyu açın.
+3. Yanıtınızı konuya yazın. Ziyaretçi yanıtı birkaç saniye içinde görür.
+
+Şu kurallara dikkat edin:
+
+- Ziyaretçi konuya yazdığınız her yazıyı görür.
+- Yalnız ekibin göreceği mesajın başına `not:` yazın. Örneğin `not: bu müşteriye dün kargo gönderdik` yazın.
+- Bir notu alıntılayan yanıt da not sayılır. Ziyaretçi o yanıtı görmez.
+- Ziyaretçi yalnız ilk adınızı görür.
+- Dosyalar ve iletilen mesajlar ziyaretçiye ulaşmaz.
+- Bir mesajı düzeltirseniz ziyaretçideki mesaj da değişir.
+- Bir mesajı silerseniz mesaj ziyaretçiden de kalkar. Ziyaretçi mesajı daha önce okumuş olabilir.
+
+Kanaldaki kişiler yeni konuya kendiliğinden eklenir. En çok 50 kişi eklenir. Kanalı sessize alan kişi eklenmez.
+
+Bir kişi kanaldan çıkarsa o kanalın canlı destek konularından da çıkar. Kanala sonradan giren kişi eski konulara eklenmez.
+
+Raven bir kanalı başka çalışma alanına taşırken kişileri farklı bir yolla çıkarır. O zaman konulardaki kişileri elle çıkarın.
+
+## Siteye ekleme
+
+İki yol vardır. İlk yolu öneririz.
+
+### Dosyaları sitenin kendisi verir
+
+1. Bu depodaki `cronbi_chat/public/canli-destek/` klasöründen beş dosyayı kopyalayın:
+   - `kulakcik.js`
+   - `kulakcik.css`
+   - `ortak.css`
+   - `panel.js`
+   - `panel.css`
+2. Dosyaları sitenin `/canli-destek/` klasörüne koyun. Beş dosya yan yana durmalıdır.
+3. Sayfaya şu satırı ekleyin:
+
+   ```html
+   <script async src="/canli-destek/kulakcik.js" data-site="istoc" data-sohbet="https://chat.cronbi.com"></script>
+   ```
+
+4. Sitenin CSP kuralındaki `connect-src` listesine `https://chat.cronbi.com` adresini ekleyin. CSP, sayfanın hangi adreslerle konuşacağını söyleyen kuraldır.
+
+Dosyalar satır içi stil ve satır içi betik kullanmaz. `script-src 'self'` ve `style-src 'self'` yeterlidir.
+
+Yeni sürümde beş dosyayı birlikte değiştirin. `kulakcik.js` dosyasını uzun süre önbellekte tutmayın.
+
+### Dosyaları sohbet sitesi verir
+
+```html
+<script async src="https://chat.cronbi.com/assets/cronbi_chat/canli-destek/kulakcik.js" data-site="segika"></script>
+```
+
+Bu yolda CSP kuralında `script-src`, `style-src` ve `connect-src` listelerine sohbet adresini ekleyin.
+
+### Etiketin değerleri
+
+| Değer | Ne yazılır? |
+|---|---|
+| `data-site` | Site anahtarı. Bu değer yoksa kulakçık kendiliğinden başlamaz. |
+| `data-sohbet` | Sohbet sitesinin adresi. Yoksa betiğin kendi adresi kullanılır. |
+| `data-tema` | `acik`, `koyu` ya da `sistem`. Hazır değer `sistem`. |
+| `data-dil` | `tr`, `en`, `ar` ya da `ru`. Hazır değer `tr`. Arapça ve Rusçada metinler İngilizcedir. |
+| `data-kulakcik` | `yok` yazarsanız kulakçık görünmez. Paneli sitenin kendi düğmesi açar. |
+
+### Betikle kullanma
+
+```js
+CronbiDestek.baslat({ site: 'istoc', sohbet: 'https://chat.cronbi.com', dil: 'tr', kulakcik: false });
+CronbiDestek.ac();
+CronbiDestek.kapat();
+CronbiDestek.kaldir();
+```
+
+`baslat` aynı değerlerle yeniden çağrılırsa bir şey yapmaz. Değerler değiştiyse kulakçığı baştan kurar.
+
+Durum değişince `window` üzerinde `cronbi-destek:durum` olayı çıkar. Olayın `detail` değeri şöyledir:
+
+```js
+{ hazir: true, acik: false, okunmamis: 0 }
+```
+
+`hazir` değeri `false` ise canlı destek kapalıdır. Kendi düğmenizi o zaman gizleyin.
+
+### Görünüm
+
+Site şu değişkenleri `:root` üzerinde yazabilir:
+
+| Değişken | Ne işe yarar? |
+|---|---|
+| `--cronbi-destek-vurgu` | Kulakçığın ve düğmenin rengi |
+| `--cronbi-destek-vurgu-ustu` | O rengin üstündeki yazının rengi |
+| `--cronbi-destek-zemin` | Panelin zemini |
+| `--cronbi-destek-metin` | Panelin yazı rengi |
+| `--cronbi-destek-yazi` | Yazı tipi. Hazır değer Outfit'tir. |
+| `--cronbi-destek-yaricap` | Köşe yuvarlaklığı |
+| `--cronbi-destek-dikey` | Kulakçığın yüksekliği. Hazır değer `60%`. |
+| `--cronbi-destek-alt-bosluk` | Alt kenardan uzaklık. Örneğin alt menünün yüksekliği. |
+| `--cronbi-destek-katman` | Kulakçığın katmanı. Hazır değer `1000`. |
+| `--cronbi-destek-panel-katman` | Açık panelin katmanı. Yoksa kulakçığın katmanı kullanılır. |
+
+Renkleri çift olarak yazın. `vurgu` yazarsanız `vurgu-ustu` da yazın. `zemin` yazarsanız `metin` de yazın. Koyu tema da aynı değişkenleri kullanır.
+
+Outfit dosyası bu klasörde yoktur. Yazı tipini site kendi stil dosyasıyla verir. Site vermezse tarayıcı sistemin yazı tipini kullanır.
+
+## Sınırlar
+
+Sınırlar kötüye kullanımı durdurur.
+
+| Sınır | Değer |
+|---|---|
+| Bir adresin bütün istekleri | 1 dakikada 600 |
+| Bir adresin yeni görüşmeleri | 10 dakikada 10, bir günde 60 |
+| Bir adresin mesajları | 10 dakikada 60 |
+| Bir sitenin yeni görüşmeleri | 1 saatte 2000 |
+| Bir görüşmenin mesajları | 1 dakikada 20 |
+| Bir görüşmede ziyaretçinin bütün mesajları | 300 |
+| Bir mesajın uzunluğu | 2000 karakter |
+
+IPv6 adresinde bir ev hattının bütün adresleri tek adres sayılır.
+
+Ziyaretçi 24 saat bir şey yapmazsa görüşme biter. Sonraki mesaj yeni bir görüşme açar.
+
+## Kurulum denetimi
+
+Adres sınırları ziyaretçinin gerçek adresine göre çalışır. Bu yüzden siteyi açmadan önce Frappe'nin gördüğü adresi denetleyin.
+
+Frappe 16.68.0 adresi şöyle bulur:
+
+- Bağlantı internetteki bir adresten geliyorsa o adresi kullanır. `X-Forwarded-For` başlığına bakmaz.
+- Bağlantı özel ağdaki bir vekil sunucudan geliyorsa başlığı sağdan sola okur. Özel ağda olmayan ilk adresi kullanır.
+
+Vekil sunucu, istekleri siteye ileten sunucudur. Ziyaretçi başlığa uydurma bir adres yazabilir. Vekil sunucu gerçek adresi sona eklerse uydurma adres işe yaramaz. Vekil sunucu ziyaretçinin başlığını hiç değiştirmeden iletirse uydurma adres geçerli olur.
+
+Şu adımları uygulayın:
+
+1. Ofis ağından sohbet sitesine yanlış parolayla girmeyi deneyin.
+2. Aynı denemeyi telefonun mobil internetiyle yapın.
+3. Şu komutla uydurma adresi deneyin:
+
+   ```bash
+   curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.200' -H 'Content-Type: application/json' -d '{"usr":"deneme@ornek.test","pwd":"yanlis"}' https://chat.cronbi.com/api/method/login
+   ```
+
+4. Sohbet sitesinde “Aktivite Günlüğü” listesini açın. Listenin İngilizce adı “Activity Log” sözüdür.
+5. Son üç kaydın “IP Adresi” alanına bakın.
+
+Sonucu şöyle okuyun:
+
+- İlk iki kayıtta iki farklı internet adresi varsa ayar doğrudur.
+- İlk iki kayıtta aynı adres varsa vekil sunucu gerçek adresi iletmiyor. Siteyi açmadan önce vekil sunucunun ayarını düzeltin.
+- Üçüncü kayıtta `203.0.113.200` varsa uydurma adres geçiyor. Siteyi açmadan önce vekil sunucunun ayarını düzeltin.
+
+Frappe yalnız özel ağ adresi görürse adres sınırları 20 kat genişler. Çünkü o adres bütün ziyaretçilerin ortak adresidir. O zaman `cronbi_chat` günlüğüne günde bir uyarı yazılır.
+
+MariaDB 11.6 ve sonrasında `innodb_snapshot_isolation` ayarı açık gelir. Bu ayar aynı anda gelen iki isteği hatayla durdurabilir. Veritabanında `innodb_snapshot_isolation=OFF` yazın.
+
+## Gizlilik
+
+- Ziyaretçinin mesajları yalnız Raven'de durur.
+- Canlı destek kayıtları mesaj metnini, adı ve IP adresini içermez.
+- Ziyaretçinin anahtarı veritabanında yalnız özet olarak durur. Özetten anahtar geri bulunamaz.
+- Tarayıcı deposunda yalnız anahtar ve iki tarih durur. Mesajlar orada durmaz.
+- Sayfa adresi Raven'e sorgu bölümü olmadan yazılır.
+- Kulakçık çerez kullanmaz.
+
+Canlı destek kayıtları son hareketten 30 gün sonra silinir. **Raven'deki mesajlar silinmez.** Ekip bir mesajı ya da konuyu Raven'de kendisi siler.
+
+Sitenin gizlilik metni şunları söylemelidir:
+
+- Canlı destekte yazılan mesajlar ve ad ekibin sohbet sisteminde saklanır.
+- Mesajların saklama süresi ve silme isteğinin nasıl yapılacağı.
+- Görüşmenin sürmesi için tarayıcıda bir anahtar durur.
+
+Saklama süresine proje sahibi karar vermelidir. Bu uygulama Raven mesajları için süre uygulamaz.
+
+## Temizlik
+
+Zamanlanmış iş yoktur. Temizlik, bir ziyaretçinin isteği gelince en çok dakikada bir çalışır.
+
+- 30 dakika sessiz kalan görüşmenin konusuna bir satır yazılır. İstek gelmezse satır daha geç yazılır.
+- Eski kayıtlar aynı anda silinir.
+
+## Uçlar
+
+Bütün uçlar `POST /api/method/cronbi_chat.live.api.<ad>` biçimindedir. Gövde JSON'dur. Anahtar yalnız gövdede gider.
+
+| Uç | Gövde | Yanıt |
+|---|---|---|
+| `config` | `site`, `lang` | `welcome`, `privacy_url`, `open`, `outside_hours`, `max_text` |
+| `start` | `site`, `text`, `client_id`, `name`, `page` | `token`, `cursor`, `messages` |
+| `send` | `site`, `token`, `text`, `client_id`, `cursor` | `cursor`, `messages` |
+| `poll` | `site`, `token`, `cursor` | `cursor`, `messages` |
+| `close` | `site`, `token` | Yalnız `ok` |
+
+- `messages` değeri `null` ise bir şey değişmemiştir. Değer doluysa ekranda görünecek bütün mesajları taşır.
+- Mesajın parçaları düz yazıdır. Hiçbir yanıt HTML taşımaz.
+- Aynı `client_id` ile gelen ikinci istek mesajı ikinci kez yazmaz.
+
+| Durum kodu | `code` | Anlamı |
+|---|---|---|
+| 400 | `invalid` | İstek yanlış yazılmış. |
+| 403 | `unavailable` | Site kapalı, adres izinli değil ya da kişi giriş yapmış. |
+| 409 | `full` | Görüşme 300 mesaja ulaştı. |
+| 410 | `gone` | Görüşme bitmiş ya da anahtar yanlış. |
+| 413 | `too-large` | Gövde 16 KB sınırını aştı. |
+| 429 | `too-many` | Sınır aşıldı. `retry_after` saniye sonra yeniden deneyin. |
+| 503 | `unavailable` | Beklenmeyen bir hata oldu. |
+
+`config` ucu kapalı sitede 200 kodunu ve `ok: false` değerini verir. Böylece sitenin her sayfasında tarayıcı hatası çıkmaz. Bozuk JSON'u Frappe 417 koduyla geri çevirir.
+
+## Testler
+
+Backend testleri test sitesinde çalışır:
+
+```bash
+bench --site <test-sitesi> run-tests --app cronbi_chat
+```
+
+HTTP ve tarayıcı denetimleri yerel bir sohbet sitesiyle konuşur. Gereken ortam değişkenleri `frontend/testler/canli-destek-ortak.mjs` dosyasında yazılıdır.
+
+```bash
+node frontend/testler/canli-destek-http-denetimi.mjs
+node frontend/testler/canli-destek-denetimi.mjs chromium
+node frontend/testler/canli-destek-denetimi.mjs webkit
+```

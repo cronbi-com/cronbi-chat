@@ -5,7 +5,7 @@ from cronbi_chat.bridge.test_receiver import KEY_A, channel_id
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
 from cronbi_chat.sso import cors, exchange, guard
-from cronbi_chat.sso.test_exchange import ORIGIN_A, USER_A, issue_request, sso_source
+from cronbi_chat.sso.test_exchange import ORIGIN_A, USER_A, issue_request, remove_member, sso_source
 
 REDEEM = "/api/method/cronbi_chat.sso.exchange.redeem_code"
 RAVEN = "/api/method/raven.api.raven_channel.get_all_channels"
@@ -20,7 +20,7 @@ class TestGuard(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		structure.apply(example_config())
 		exchange.ensure_oauth_client()
-		sso_source("a-sirketi", KEY_A, ORIGIN_A, [USER_A], channel_id("a-sirketi-crm"))
+		sso_source("a-sirketi", KEY_A, ORIGIN_A, channel_id("a-sirketi-crm"))
 		headers, raw = issue_request(USER_A, "g-1")
 		self.token = exchange.redeem(exchange.issue(headers, raw)["code"], ORIGIN_A)["access_token"]
 
@@ -69,8 +69,8 @@ class TestGuard(IntegrationTestCase):
 		self.assertEqual(guard.verdict("/api/resource/User/x", token.name), "pass")
 		self.assertEqual(guard.verdict("/api/resource/User/x", "yok-boyle-belirtec"), "pass")
 
-	def test_person_removed_from_the_list_loses_the_session(self):
-		frappe.db.delete("Cronbi Chat SSO User", {"parent": "a-sirketi", "user": USER_A})
+	def test_person_removed_from_the_channel_loses_the_session(self):
+		remove_member(channel_id("a-sirketi-crm"), USER_A)
 		self.assertEqual(guard.verdict(RAVEN, self.token), "deny")
 
 	def test_source_switched_off_ends_its_sessions(self):
@@ -105,7 +105,7 @@ class TestCors(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		structure.apply(example_config())
-		sso_source("a-sirketi", KEY_A, ORIGIN_A, [USER_A], channel_id("a-sirketi-crm"))
+		sso_source("a-sirketi", KEY_A, ORIGIN_A, channel_id("a-sirketi-crm"))
 		frappe.cache.delete_value(cors.ORIGINS_CACHE_KEY)
 
 	def allowed(self, origin=ORIGIN_A, path=RAVEN, method="GET", headers=None, cookies=None):

@@ -39,9 +39,11 @@ services:
     volumes:
       - db-data:/var/lib/mysql
 
+  # Önbellek diske yazılmaz. Yazılsaydı disk dolunca Redis yazmayı keser ve site 500 verirdi.
   redis-cache:
     image: redis:7.4-alpine
     restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
 
   redis-queue:
     image: redis:7.4-alpine
@@ -126,6 +128,8 @@ services:
       - sites:/home/frappe/frappe-bench/sites
     ports:
       - "127.0.0.1:${WEB_PORT:-8520}:8080"
+      # Öteki yerel kaplar (örneğin CRM backend'i) siteye Docker köprüsünden ulaşır. Ağ dışına açılmaz.
+      - "${KOPRU_ADRESI:-172.17.0.1}:${WEB_PORT:-8520}:8080"
     depends_on:
       - backend
       - websocket

@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, now_datetime
+from frappe.utils import escape_html, get_datetime, now_datetime
 from frappe.utils.password import get_decrypted_password
 
 MIN_SIGNING_KEY_LENGTH = 32
@@ -64,11 +64,7 @@ class CronbiChatSource(Document):
 		self._validate_keys()
 		self._validate_origins()
 
-		listed = set()
-		for row in list(self.sso_users):
-			if row.user in listed:
-				self.remove(row)
-			listed.add(row.user)
+		self._validate_sign_on_channels()
 
 		projects = []
 		for row in self.routes:
@@ -136,6 +132,48 @@ class CronbiChatSource(Document):
 			if origin not in origins:
 				origins.append(origin)
 		self.allowed_origins = "\n".join(origins)
+
+	def _validate_sign_on_channels(self):
+		before = self.get_doc_before_save()
+		known = {row.channel for row in before.sso_channels} if before else set()
+		listed = set()
+		for row in list(self.sso_channels):
+			if row.channel in listed:
+				self.remove(row)
+				continue
+			listed.add(row.channel)
+			if row.channel not in known:
+				self._validate_new_channel(row.channel)
+
+	def _validate_new_channel(self, name):
+		"""Only a new row is checked. A channel changed later must not lock this record: it is ignored at sign-in."""
+		channel = frappe.db.get_value(
+			"Raven Channel", name, ["type", "is_archived", "is_thread", "is_direct_message"], as_dict=True
+		)
+		# People can join any other kind of channel by themselves.
+		if (
+			not channel
+			or channel.type != "Private"
+			or channel.is_archived
+			or channel.is_thread
+			or channel.is_direct_message
+		):
+			frappe.throw(_("Sign-on channel {0} must be a private channel").format(name))
+		other = frappe.db.get_value(
+			"Cronbi Chat SSO Channel",
+			{"channel": name, "parenttype": self.doctype, "parent": ["!=", self.name or ""]},
+			"parent",
+		)
+		if other:
+			frappe.throw(_("Channel {0} already opens the panel of {1}").format(name, other))
+		# Before this moment any member could add people. The administrator sees whom the panel opens for.
+		members = frappe.get_all("Raven Channel Member", {"channel_id": name}, pluck="user_id")
+		people = frappe.get_all("User", {"name": ["in", members]}, pluck="name", order_by="name") if members else []
+		frappe.msgprint(
+			_("These people can now enter from this panel through {0}: {1}").format(
+				escape_html(name), escape_html(", ".join(people)) or "-"
+			)
+		)
 
 	def _is_placeholder(self, value: str | None) -> bool:
 		# Frappe shows a saved password as asterisks. On a saved record that

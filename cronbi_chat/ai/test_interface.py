@@ -1,6 +1,9 @@
 from frappe.tests import UnitTestCase
 
 from cronbi_chat.ai import interface
+from cronbi_chat.ai.cekirdek.sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 
 class TestInterface(UnitTestCase):
@@ -41,6 +44,18 @@ class TestInterface(UnitTestCase):
 
 	def test_default_provider_is_the_sample_until_a_real_one_is_registered(self):
 		self.assertIsInstance(interface.get_provider(), interface.SampleProvider)
+
+	def test_production_label_uses_the_two_shared_values(self):
+		plain = interface.SampleProvider().complete(self.request())
+		self.assertEqual(interface.production_label(plain), {"uretim": "kural", "uretim_nedeni": None})
+
+		stand_in = interface.SampleProvider(fallback="anahtar-yok").complete(self.request())
+		label = interface.production_label(stand_in)
+		self.assertEqual((label["uretim"], label["uretim_nedeni"]["kod"]), ("kural", "anahtar-yok"))
+		self.assertTrue(label["uretim_nedeni"]["cumle"].strip())
+
+		live = interface.AIResponse(text="x", provider="anthropic", model="m", live=True, key_label="A-1")
+		self.assertEqual(interface.production_label(live), {"uretim": "model", "uretim_nedeni": None})
 
 	def test_response_cannot_carry_a_key(self):
 		self.assertNotIn("key", {name for name in interface.AIResponse.__dataclass_fields__ if name != "key_label"})

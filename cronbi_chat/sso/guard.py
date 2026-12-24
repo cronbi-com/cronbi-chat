@@ -5,9 +5,11 @@ may call, and it could even be traded for a longer-lived token. A token that
 was opened from a panel must not be that strong. So for those tokens:
 
 - only the chat methods and chat files can be reached, everything else is
-  refused, and
-- on every request the person must still be allowed: still on the source's
-  list, still active, the source still on, and not a site administrator.
+  refused,
+- on every request the person must still be allowed: still a member
+  of a sign-on channel, still active, the source still on, and not a site
+  administrator, and
+- the request is marked, so it cannot add people to a sign-on channel.
 
 Tokens of other clients, such as the Raven mobile app, are not touched.
 """
@@ -18,7 +20,7 @@ import re
 
 import frappe
 
-from cronbi_chat.sso import exchange
+from cronbi_chat.sso import exchange, membership
 
 ALLOWED_PATH = re.compile(
 	r"/api/(?:v\d+/)?method/(?:raven\.api\.[A-Za-z0-9_.]+|cronbi_chat\.[A-Za-z0-9_.]+"
@@ -54,4 +56,5 @@ def verdict(path: str, access_token: str) -> str:
 	)
 	if not row or exchange.eligibility_problem(row.source, row.email):
 		return "deny"
+	setattr(frappe.local, membership.SSO_REQUEST, True)
 	return "allow"

@@ -19,7 +19,7 @@
   "sso_section",
   "sso_enabled",
   "allowed_origins",
-  "sso_users"
+  "sso_channels"
  ],
  "fields": [
   {
@@ -111,15 +111,15 @@
    "label": "Allowed Origins"
   },
   {
-   "description": "Only these people can be signed in to chat from this site.",
-   "fieldname": "sso_users",
+   "description": "Members of these private channels can be signed in to chat from this site. People are managed in Raven only.",
+   "fieldname": "sso_channels",
    "fieldtype": "Table",
-   "label": "Single Sign-On Users",
-   "options": "Cronbi Chat SSO User"
+   "label": "Sign-On Channels",
+   "options": "Cronbi Chat SSO Channel"
   }
  ],
  "links": [],
- "modified": "2026-12-23 19:00:00.000000",
+ "modified": "2026-12-24 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Cronbi Chat",
  "name": "Cronbi Chat Source",

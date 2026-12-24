@@ -1,5 +1,6 @@
 import json
 import time
+from unittest.mock import patch
 from datetime import timedelta
 
 import frappe
@@ -19,7 +20,24 @@ USER_A = "destek1@ornek.test"
 USER_B = "destek2@ornek.test"
 
 
-def sso_source(source_key, signing_key, origin, users, channel, **extra):
+def add_member(channel, user):
+	member = frappe.get_doc({"doctype": "Raven Channel Member", "channel_id": channel, "user_id": user})
+	member.flags.ignore_system_message = True
+	return member.insert(ignore_permissions=True)
+
+
+def remove_member(channel, user):
+	frappe.db.delete("Raven Channel Member", {"channel_id": channel, "user_id": user})
+
+
+def join_workspace(user, workspace="Test Helpdesk"):
+	if not frappe.db.exists("Raven Workspace Member", {"workspace": workspace, "user": user}):
+		frappe.get_doc({"doctype": "Raven Workspace Member", "workspace": workspace, "user": user}).insert(
+			ignore_permissions=True
+		)
+
+
+def sso_source(source_key, signing_key, origin, channel, **extra):
 	if not frappe.db.exists("Raven Bot", BOT):
 		frappe.get_doc({"doctype": "Raven Bot", "bot_name": BOT}).insert(ignore_permissions=True)
 	if frappe.db.exists("Cronbi Chat Source", source_key):
@@ -34,7 +52,7 @@ def sso_source(source_key, signing_key, origin, users, channel, **extra):
 		"routes": [{"project": source_key, "channel": channel}],
 		"sso_enabled": 1,
 		"allowed_origins": origin,
-		"sso_users": [{"user": user} for user in users],
+		"sso_channels": [{"channel": channel}],
 	}
 	values.update(extra)
 	return frappe.get_doc(values).insert(ignore_permissions=True)
@@ -63,8 +81,8 @@ class TestExchange(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		structure.apply(example_config())
 		exchange.ensure_oauth_client()
-		sso_source("a-sirketi", KEY_A, ORIGIN_A, [USER_A], channel_id("a-sirketi-crm"))
-		sso_source("b-sirketi", KEY_B, ORIGIN_B, [USER_B], channel_id("b-sirketi-crm"))
+		sso_source("a-sirketi", KEY_A, ORIGIN_A, channel_id("a-sirketi-crm"))
+		sso_source("b-sirketi", KEY_B, ORIGIN_B, channel_id("b-sirketi-crm"))
 		frappe.set_user("Guest")
 
 	def issue(self, email=USER_A, request_id="r-1", **kwargs) -> dict:
@@ -146,17 +164,28 @@ class TestExchange(IntegrationTestCase):
 		self.assertEqual((caught.exception.status, caught.exception.code), (503, "not-ready"))
 		self.assertEqual(frappe.db.count("OAuth Client", {"app_name": exchange.OAUTH_CLIENT_NAME}), 0)
 
+	def test_site_can_set_its_own_limit_per_person(self):
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 2}):
+			self.issue(request_id="r-ayar-1")
+			self.issue(request_id="r-ayar-2")
+			self.assert_issue_refused(429, "too-many", request_id="r-ayar-3")
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": "bozuk"}):
+			self.assertEqual(exchange.codes_per_person(), exchange.MAX_CODES_PER_PERSON)
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 0}):
+			self.assertEqual(exchange.codes_per_person(), exchange.MAX_CODES_PER_PERSON)
+
 	def test_one_site_cannot_use_up_the_limit_of_another_site(self):
 		frappe.set_user("Administrator")
-		source = frappe.get_doc("Cronbi Chat Source", "b-sirketi")
-		source.append("sso_users", {"user": USER_A})
-		source.save(ignore_permissions=True)
+		join_workspace(USER_A)
+		add_member(channel_id("b-sirketi-crm"), USER_A)
 		frappe.set_user("Guest")
-		for index in range(exchange.MAX_CODES_PER_PERSON):
-			self.issue(request_id=f"r-a-{index}")
+		# The limit is pinned here: a developer site may have set its own number.
+		with patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 3}):
+			for index in range(3):
+				self.issue(request_id=f"r-a-{index}")
 
-		self.assert_issue_refused(429, "too-many", request_id="r-a-son")
-		self.assertIn("code", self.issue(request_id="r-b-1", source="b-sirketi", key=KEY_B, origin=ORIGIN_B))
+			self.assert_issue_refused(429, "too-many", request_id="r-a-son")
+			self.assertIn("code", self.issue(request_id="r-b-1", source="b-sirketi", key=KEY_B, origin=ORIGIN_B))
 
 	def test_unknown_code_is_refused(self):
 		self.assert_redeem_refused("not-a-code")
@@ -176,11 +205,6 @@ class TestExchange(IntegrationTestCase):
 
 	def test_person_without_an_account_gets_no_account(self):
 		users_before = frappe.db.count("User")
-		frappe.set_user("Administrator")
-		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		frappe.set_user("Guest")
-		self.assertNotIn("yeni-kisi@ornek.test", [row.user for row in source.sso_users])
-
 		self.assert_issue_refused(403, "not-allowed", email="yeni-kisi@ornek.test")
 		self.assertEqual(frappe.db.count("User"), users_before)
 
@@ -193,9 +217,9 @@ class TestExchange(IntegrationTestCase):
 		frappe.db.set_value("User", USER_A, "enabled", 0)
 		self.assert_redeem_refused(code)
 
-	def test_person_removed_from_the_list_after_the_code_cannot_redeem_it(self):
+	def test_person_removed_from_the_channel_after_the_code_cannot_redeem_it(self):
 		code = self.issue()["code"]
-		frappe.db.delete("Cronbi Chat SSO User", {"parent": "a-sirketi", "user": USER_A})
+		remove_member(channel_id("a-sirketi-crm"), USER_A)
 		self.assert_redeem_refused(code)
 
 	def test_disabling_a_person_revokes_the_sessions(self):
@@ -209,9 +233,6 @@ class TestExchange(IntegrationTestCase):
 	def test_site_admin_accounts_are_never_signed_in(self):
 		frappe.set_user("Administrator")
 		frappe.get_doc("User", USER_A).add_roles("System Manager")
-		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		source.append("sso_users", {"user": "Administrator"})
-		source.save(ignore_permissions=True)
 		frappe.set_user("Guest")
 
 		self.assert_issue_refused(403, "not-allowed", email=USER_A, request_id="r-adm-1")
@@ -302,16 +323,19 @@ class TestExchange(IntegrationTestCase):
 
 	def test_source_rules_for_keys_and_addresses(self):
 		frappe.set_user("Administrator")
-		channel = channel_id("a-sirketi-crm")
+		# A channel that no other source uses yet.
+		channel = frappe.db.get_value(
+			"Raven Channel", {"workspace": "Test Departmanlar", "channel_name": "dev"}, "name"
+		)
 		with self.assertRaises(frappe.ValidationError):
-			sso_source("c-sirketi", "*" * 40, "https://panel.c-sirketi.example", [], channel)
+			sso_source("c-sirketi", "*" * 40, "https://panel.c-sirketi.example", channel)
 		with self.assertRaises(frappe.ValidationError):
-			sso_source("c-sirketi", KEY_A, "https://panel.c-sirketi.example", [], channel)
+			sso_source("c-sirketi", KEY_A, "https://panel.c-sirketi.example", channel)
 		for bad in ("http://panel.c-sirketi.example", "https://pänel.example", "https://panel.example./", "https://a.example/yol"):
 			with self.assertRaises(frappe.ValidationError):
-				sso_source("c-sirketi", "c-test-key-0123456789abcdefghijklmnop", "https://c.example", [], channel, allowed_origins=bad)
+				sso_source("c-sirketi", "c-test-key-0123456789abcdefghijklmnop", "https://c.example", channel, allowed_origins=bad)
 		source = sso_source(
-			"c-sirketi", "c-test-key-0123456789abcdefghijklmnop", "https://c.example", [], channel,
+			"c-sirketi", "c-test-key-0123456789abcdefghijklmnop", "https://c.example", channel,
 			allowed_origins="https://Panel.C-Sirketi.example:443/\nhttp://panel.localhost:8530",
 		)
 		self.assertEqual(source.origins(), ["https://panel.c-sirketi.example", "http://panel.localhost:8530"])

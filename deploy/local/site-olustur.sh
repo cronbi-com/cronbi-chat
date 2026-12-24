@@ -21,5 +21,7 @@ bench new-site "${SITE_NAME}" \
   --install-app cronbi_chat
 
 bench --site "${SITE_NAME}" set-config host_name "http://${SITE_NAME}:${WEB_PORT}"
+# Yerel site hiç e-posta göndermez.
+bench --site "${SITE_NAME}" set-config mute_emails 1 --parse
 touch "${ISARET}"
 echo "Site kuruldu: ${SITE_NAME}"

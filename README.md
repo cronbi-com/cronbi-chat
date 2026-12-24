@@ -6,7 +6,7 @@ Raven açık kaynak bir ekip sohbeti uygulamasıdır. Cronbi Chat, Raven'in yan�
 
 ## Bu uygulama ne yapar?
 
-1. Kanalları ve üyelikleri bir ayar dosyasından kurar.
+1. Kanalları ve üyelikleri her `bench migrate` komutunda kurar. Kanal yapısı ve kişi listesi depodadır.
 2. CRM sitelerinden gelen destek bildirimlerini doğru kanala yazar.
 3. Bir paneldeki kişiyi ikinci parola sormadan sohbete sokar. Buna tek oturum denir.
 4. Sohbete AI yardımı ekler. Örneğin bir destek talebini özetler.
@@ -25,33 +25,19 @@ Raven 3.3.0, Frappe 16.56.0 ile açılmadı. Bu yüzden alt sınır 16.68.0 sür
 
 ## Kurulum
 
-Dikkat: bu deponun adı `raven` adıdır. Raven'in bench içindeki klasörünün adı da `raven` adıdır.
-
-Bu depoyu `bench get-app` komutuyla kurmayın. Komut, Raven'in klasörünün üstüne yazmayı sorar. “Evet” derseniz Raven silinir.
-
-Bunun yerine şu adımları izleyin. Komutları bench klasöründe çalıştırın.
-
-1. Önce Raven'i kurun.
-2. Bu depoyu uygulamanın adıyla kopyalayın:
+Önce Raven'i kurun. Sonra bu uygulamayı kurun. Komutları bench klasöründe çalıştırın.
 
 ```bash
-git clone https://github.com/cronbi-com/raven apps/cronbi_chat
+bench get-app https://github.com/cronbi-com/cronbi-chat --branch main
 ```
-
-3. Uygulamayı Python ortamına kurun:
-
-```bash
-./env/bin/pip install -e apps/cronbi_chat
-```
-
-4. `sites/apps.txt` dosyasının sonuna `cronbi_chat` satırını ekleyin.
-5. Uygulamayı siteye kurun:
 
 ```bash
 bench --site siteniz install-app cronbi_chat
 ```
 
-İlk dört adım geçici bir kapta denendi. Frappe Press üzerinde kurulum denenmedi.
+İlk komut, Raven kurulu geçici bir kapta denendi. Komut uygulamayı `apps/cronbi_chat` klasörüne kurdu ve Raven'e dokunmadı.
+
+Frappe Press üzerinde kurulum denenmedi.
 
 Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 
@@ -62,13 +48,18 @@ Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 | `docs/KOPRU.md` | CRM sitesi sohbet sitesine nasıl bildirim gönderir? |
 | `docs/TEK-OTURUM.md` | Tek oturum nasıl çalışır? |
 | `docs/AI-ONERI.md` | AI özellikleri ve kuralları |
+| `docs/YAYIN-NOTU.md` | Canlıya alma adımları ve zamanlayıcının hazır işleri |
 | `docs/DEVIR.md` | İşin durumu: biten, kalan ve test sonuçları |
+| `frontend/README.md` | Panele gömülen sohbet modülü |
+| `docs/PLAN-48-SAAT.md` | Sohbet tarafının 48 saatlik planı ve ölçütleri |
 
 ## Gizlilik
 
-Gerçek kişi adları, e-posta adresleri, parolalar ve API anahtarları bu depoya girmez. Bu bilgiler `ozel/` klasöründe ve site ayarında durur. `ozel/` klasörü depoya eklenmez.
+Parolalar, API anahtarları, imza anahtarları ve telefon numaraları bu depoya girmez. Bu bilgiler site ayarında durur.
 
-Depodaki örneklerde geçen kişi adları ve adresler uydurmadır.
+Ekibin kişi listesi depodadır: `cronbi_chat/setup/data/people.json`. Listede ad, iş e-postası ve grup vardır. Proje sahibi bu kararı 23 Aralık 2026 Çarşamba günü verdi.
+
+Testlerde ve örnek dosyalarda geçen `ornek.test` adresleri uydurmadır.
 
 ## Güvenlik açığı bildirmek
 

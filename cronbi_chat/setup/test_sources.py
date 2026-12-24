@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from cronbi_chat.setup import sources, structure
+from cronbi_chat.setup import migrate, sources, structure
 from cronbi_chat.setup.test_structure import example_config
 
 GIVEN_KEY = "given-test-key-0123456789abcdefghij"  # noqa: S105 - made-up test value
@@ -87,6 +87,35 @@ class TestSources(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			sources.apply(source_config(signing_key="kisa"))
 
+	def test_new_source_can_be_set_up_for_single_sign_on(self):
+		channel = {"workspace": "Test Helpdesk", "channel": "a sirketi crm"}
+		sources.apply(
+			source_config(
+				sso={"enabled": 1, "allowed_origins": ["https://panel.a-sirketi.example"], "channels": [channel, channel]}
+			)
+		)
+
+		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		self.assertEqual(source.sso_enabled, 1)
+		self.assertEqual(source.origins(), ["https://panel.a-sirketi.example"])
+		self.assertEqual([row.channel for row in source.sso_channels], ["test-helpdesk-a-sirketi-crm"])
+
+	def test_an_old_person_list_stops_with_a_clear_error(self):
+		with self.assertRaises(frappe.ValidationError):
+			sources.apply(source_config(sso={"enabled": 1, "allowed_origins": [], "users": ["destek1@ornek.test"]}))
+		self.assertFalse(frappe.db.exists("Cronbi Chat Source", "a-sirketi"))
+
+	def test_changed_sign_on_channels_are_reported_for_an_existing_source(self):
+		def with_channels(*names):
+			channels = [{"workspace": "Test Helpdesk", "channel": name} for name in names]
+			return source_config(sso={"enabled": 1, "allowed_origins": [], "channels": channels})
+
+		sources.apply(with_channels("a sirketi crm"))
+		report = sources.apply(with_channels("a sirketi crm", "b sirketi crm"))
+		self.assertIn({"source": "a-sirketi", "field": "sso"}, report["differs"])
+		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		self.assertEqual([row.channel for row in source.sso_channels], ["test-helpdesk-a-sirketi-crm"])
+
 	def test_unknown_channel_stops_with_a_clear_error(self):
 		config = source_config()
 		config["sources"][0]["routes"][0]["channel"] = "yok boyle kanal"
@@ -99,3 +128,13 @@ class TestSources(IntegrationTestCase):
 		frappe.set_user("destek1@ornek.test")
 		with self.assertRaises(frappe.PermissionError):
 			sources.apply(source_config())
+
+	def test_a_source_that_opens_for_nobody_is_named_after_a_migration(self):
+		sources.apply(source_config())
+		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		source.update({"sso_enabled": 1, "allowed_origins": "https://a-sirketi.example"})
+		source.save()
+		self.assertIn("a-sirketi", migrate.closed_panels())
+		source.append("sso_channels", {"channel": "test-helpdesk-a-sirketi-crm"})
+		source.save()
+		self.assertNotIn("a-sirketi", migrate.closed_panels())

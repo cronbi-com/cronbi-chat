@@ -1,8 +1,8 @@
 ### Devir notu
 
-Bu not 23 Aralık 2026 Çarşamba günü yazıldı. İşi devralan kişi önce bu notu okur.
+Bu not 24 Aralık 2026 Perşembe günü yenilendi. İşi devralan kişi önce bu notu okur.
 
-Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
+Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
 
 ## Biten adımlar
 
@@ -12,27 +12,46 @@ Kişilere ve yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoy
 4. Tek oturumun sohbet tarafı yazıldı. Yöntem imzalı belirteç değişimidir.
 5. AI arayüzü, örnek uyarlayıcı ve talep özetinin backend'i yazıldı.
 6. Köprü ve tek oturum kodu bağımsız inceleyiciye okutuldu. Bulgular düzeltildi.
+7. Kaynak kurulumu tek oturum ayarını da kuruyor. Kurulum hesabı olmayan kişiyi listeye almıyor.
+8. Kanal yapısı ve kişi listesi depoya girdi. Her `bench migrate` komutu ikisini de siteye uyguluyor. Bir site kendi listesini kullanabilir.
+9. Gömülebilir sohbet modülünün ilk sürümü yazıldı: kanal listesi, mesajlar, mesaj gönderme ve alıntılı yanıt.
+10. Modüle açık ve koyu tema eklendi. Modül 320 × 480 piksel ekranda ölçümle denetleniyor.
+11. Sohbet tarafının 48 saatlik planı `docs/PLAN-48-SAAT.md` dosyasına yazıldı.
+12. Ortak AI çekirdeği kopyalandı ve Frappe 16 saklama katmanı yazıldı. Birden çok anahtar ve kendiliğinden geçiş sahte sağlayıcıyla çalışıyor.
+13. Kişi ve yetki tek yerden yönetiliyor. Panele kimin gireceğini Raven'deki kanal üyeliği belirliyor.
+14. CRM sitesindeki kod isteme ucu ve paneldeki sohbet ekranı yazıldı.
+15. CRM göndericisi yazıldı: kancalar, gönderim kutusu, arka plan gönderimi ve elle yeniden gönderme.
+16. İzni kalkan kişinin ekranı yaklaşık 5 saniyede kapanıyor.
 
 ## Kalan adımlar
 
-1. CRM sitesindeki gönderici: kanca, ayar kaydı ve gönderim kutusu.
-2. CRM sitesindeki “kod iste” ucu.
-3. Panellere gömülen sohbet frontend'i.
-4. Gerçek AI sağlayıcısı, özetin ekranı ve yanıt taslağı.
-5. Yayın planı.
+1. CRM deposundaki `feat/sohbet-gonderici` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
+2. `chat.cronbi.com` sitesinin kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasındadır.
+3. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
+4. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
+5. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
 
 ## Dal ve commit
 
-- Depo <https://github.com/cronbi-com/raven> adresindedir. Ana dal `main` dalıdır.
-- Son commit'i `git log -1` komutu gösterir.
-- CRM tarafının kodu ayrı depodadır. O kod henüz gönderilmedi.
+- Depo <https://github.com/cronbi-com/cronbi-chat> adresindedir. Ana dal `main` dalıdır.
+- Son commit'i `git log -1` komutu gösterir. Süren iş `feat/tek-kisi-listesi` dalındadır. Bu dal `feat/kurulum-ve-yayin-notu` dalının üstüne kuruludur.
+- CRM tarafının kodu ayrı depodadır. Göndericinin dalı `feat/sohbet-gonderici` dalıdır.
 
 ## Test sonucu
 
 | Denetim | Sonuç |
 |---|---|
-| Birim testleri | 28 testin 28'i geçti. |
-| Site testleri | 91 testin 91'i geçti. |
+| Birim testleri | 36 testin 36'sı geçti. |
+| Site testleri | 161 testin 161'i geçti. |
+| CRM göndericisinin testleri | 45 testin 45'i geçti. |
+| Yetki değişikliği, izole Chromium ve WebKit | Her tarayıcıda 14 adımın 14'ü geçti. |
+| Üç grup, iki panel ve sohbet sitesi, baştan sona | 22 adımın 22'si geçti. |
+| Talep olayları, gerçek kuyruk ve HTTP | Olaylar doğru kanala gitti. Sohbet sitesi kapalıyken talepler kaydedildi. |
+| Ortak AI çekirdeğinin kendi testleri | 266 testin 266'sı Frappe 16 ortamında geçti. Kopya denetimi geçti. |
+| AI bozma denemesi | 20 bozmanın 20'sini testler yakaladı. |
+| Gerçek `bench migrate`, sıfırdan site | Düz `bench migrate` 5 çalışma alanı, 15 kanal ve 12 kişi kurdu. Yineleme kayıt eklemedi. E-posta gitmedi, parola verilmedi. |
+| Sohbet modülü, izole Chromium ve WebKit | 80 adımın 80'i geçti. Ekranlar 320 × 480, 320 × 640 ve 1280 × 800 pikseldir. Açık ve koyu tema ayrı ölçüldü. |
+| CRM içindeki sohbet ekranı, izole Chromium ve WebKit | 24 adımın 24'ü geçti. Açık ve koyu tema ayrı denendi. |
 | Bilerek bozma | 30 bozmanın 30'unu testler yakaladı. |
 | Köprü, gerçek HTTP | 21 isteğin 21'i beklenen yanıtı verdi. |
 | Tek oturum, gerçek HTTP | 19 denemenin 19'u beklenen yanıtı verdi. |
@@ -47,11 +66,12 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 
 - Gerçek Chrome, Safari ve gerçek telefon ile denenmedi. WebKit sonucu Safari sonucu değildir.
 - 360 ve 375 piksel genişlikte denenmedi.
-- Çalışan bir CRM sitesinden gönderim denenmedi.
+- Canlı CRM sitesinden gönderim denenmedi. Yerel CRM sitesinden gönderim denendi.
+- TradeHub'ın kendi frontend'iyle süre ölçülmedi. Ölçümde iStoc kaynağına bağlı CRM paneli kullanıldı.
 - Frappe Press üzerinde kurulum denenmedi.
 - Raven'in kendi testleri çalıştırılmadı.
 - Biçim denetimi (ruff) çalıştırılmadı.
-- İnceleme düzeltmeleri ikinci kez incelenmedi.
+- 24 Aralık 2026 Perşembe günkü inceleme düzeltmeleri yeniden incelenmedi.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları
@@ -83,9 +103,9 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Sistem hesabı (Administrator) özel kanalları göremez. Bu, Raven'in doğru davranışıdır.
 - Yeni kullanıcı ilk girişte Raven'in “Profilinizi oluşturun” ekranını görür.
 - Telefon bildirimi Raven Cloud aktarma hizmetini ister.
-- Bu deponun adı Raven'in bench klasörüyle aynıdır. `bench get-app` komutu Raven'in üstüne yazmayı sorar. Güvenli kurulum adımları `README.md` dosyasındadır.
+- Deponun eski adı `raven` idi. O adla `bench get-app` komutu Raven'in üstüne yazmayı soruyordu. Ad `cronbi-chat` oldu ve komut artık Raven'e dokunmuyor.
 - Başka adresten gelen canlı bağlantı (socket) sunucu ayarına bağlıdır. Paneldeki sohbet yeni mesajı kısa aralıkla soracak.
 
 ## Sıradaki tek adım
 
-CRM sitesinde kancaları, ayar kaydını ve gönderim kutusunu yazın.
+CRM deposundaki `feat/sohbet-gonderici` dalını birleştirin ve yerel sitede `bench migrate` çalıştırın.

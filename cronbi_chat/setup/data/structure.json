@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "_not": "Bu dosya kanal yapısını taşır. Kişi adı ve e-posta adresi bu dosyaya yazılmaz. Kişi listesi sitenin özel ayarından okunur.",
+  "admin_group": "yonetici",
+  "groups": {
+    "yonetici": "Her çalışma alanının ve her kanalın yöneticisi",
+    "patron": "Her kanalı görür",
+    "yazilim": "Yazılım ekibi",
+    "istoc-saha": "iStoc saha ekibi",
+    "istoc-destek": "iStoc CRM ve destek masası",
+    "segika-satis": "Segika pazarlama ve satış",
+    "segika-destek": "Segika satış sonrası destek"
+  },
+  "workspaces": [
+    {
+      "name": "Departmanlar",
+      "type": "Private",
+      "channels": [
+        {
+          "name": "dev",
+          "type": "Private",
+          "members": [
+            "yazilim",
+            "patron"
+          ]
+        },
+        {
+          "name": "devops",
+          "type": "Private",
+          "members": [
+            "yazilim",
+            "patron"
+          ]
+        },
+        {
+          "name": "thoptan marketing saha",
+          "type": "Private",
+          "members": [
+            "istoc-saha",
+            "patron"
+          ]
+        },
+        {
+          "name": "marketing digital",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Girişimler",
+      "type": "Private",
+      "channels": [
+        {
+          "name": "istoç thoptan",
+          "type": "Private",
+          "members": [
+            "istoc-saha",
+            "patron"
+          ]
+        },
+        {
+          "name": "jobiers",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        },
+        {
+          "name": "great doers",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Turksab",
+      "type": "Private",
+      "channels": [
+        {
+          "name": "geyik",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        },
+        {
+          "name": "toplantı planlama",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        },
+        {
+          "name": "genel",
+          "type": "Private",
+          "members": [
+            "patron"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sistem bildirimleri",
+      "type": "Private",
+      "channels": [
+        {
+          "name": "plane notify",
+          "type": "Private",
+          "members": [
+            "yazilim",
+            "patron"
+          ]
+        },
+        {
+          "name": "github notify",
+          "type": "Private",
+          "members": [
+            "yazilim",
+            "patron"
+          ]
+        },
+        {
+          "name": "uptime notify",
+          "type": "Private",
+          "members": [
+            "yazilim",
+            "patron"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Helpdesk",
+      "type": "Private",
+      "channels": [
+        {
+          "name": "segika crm",
+          "type": "Private",
+          "members": [
+            "segika-satis",
+            "segika-destek",
+            "patron"
+          ]
+        },
+        {
+          "name": "thoptan istoc crm",
+          "type": "Private",
+          "members": [
+            "istoc-destek",
+            "patron"
+          ]
+        }
+      ]
+    }
+  ]
+}

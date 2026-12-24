@@ -1,20 +1,18 @@
 import frappe
-from frappe.tests import IntegrationTestCase
-
 from cronbi_chat.ai import ticket_summary
+from cronbi_chat.ai.cekirdek.sinama import ag_kilidini_kur
+from cronbi_chat.ai.testing import AITestCase
 from cronbi_chat.bridge import receiver
 from cronbi_chat.bridge.test_receiver import KEY_A, channel_id, ensure_source, event, signed
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
 
+ag_kilidini_kur()
 
-class TestTicketSummary(IntegrationTestCase):
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.db.rollback()
 
+class TestTicketSummary(AITestCase):
 	def setUp(self):
-		frappe.set_user("Administrator")
+		super().setUp()
 		structure.apply(example_config())
 		self.channel = channel_id("a-sirketi-crm")
 		ensure_source("a-sirketi", KEY_A, "https://a-sirketi.example", "a-projesi", self.channel)
@@ -30,7 +28,9 @@ class TestTicketSummary(IntegrationTestCase):
 		frappe.set_user("destek1@ornek.test")
 		result = ticket_summary.summarize(self.root)
 
-		self.assertFalse(result["live"])
+		self.assertEqual(result["uretim"], "kural")
+		self.assertEqual(result["uretim_nedeni"]["kod"], "anahtar-yok")
+		self.assertNotIn("live", result)
 		self.assertEqual(result["label"], "Sample output")
 		self.assertEqual(result["provider"], "sample")
 		self.assertTrue(result["summary"].strip())

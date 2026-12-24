@@ -60,15 +60,21 @@ class Plan:
 	workspaces: list[WorkspacePlan]
 
 
-def validate_config(config: dict) -> list[str]:
-	"""Return a list of problems. An empty list means the config is usable."""
+def validate_config(config: dict, allow_empty: bool = False) -> list[str]:
+	"""Return a list of problems. An empty list means the config is usable.
+
+	Groups come from the people and from the optional `groups` part. With
+	`allow_empty`, a config without any person is fine: only the workspaces
+	and channels are created then.
+	"""
 	problems: list[str] = []
 	if not isinstance(config, dict):
 		return ["The config must be an object."]
 
 	people = config.get("people") or []
 	emails: list[str] = []
-	groups: set[str] = set()
+	declared = set(config.get("groups") or [])
+	groups: set[str] = set(declared)
 	for row in people:
 		email = (row.get("email") or "").strip().lower()
 		if not email or "@" not in email:
@@ -79,10 +85,13 @@ def validate_config(config: dict) -> list[str]:
 		emails.append(email)
 		if not (row.get("full_name") or "").strip():
 			problems.append(f"The person has no full name: {email}")
-		groups.update(row.get("groups") or [])
+		for group in row.get("groups") or []:
+			if declared and group not in declared:
+				problems.append(f"Unknown group for a person: {group}")
+			groups.add(group)
 
 	admins = [a.strip().lower() for a in config.get("admins") or []]
-	if not admins:
+	if not admins and not (allow_empty and not emails):
 		problems.append("At least one admin is required.")
 	for admin in admins:
 		if admin not in emails:
@@ -120,21 +129,21 @@ def validate_config(config: dict) -> list[str]:
 	return problems
 
 
-def build_plan(config: dict) -> Plan:
+def build_plan(config: dict, allow_empty: bool = False) -> Plan:
 	"""Resolve groups to people. Raises `ValueError` if the config is not valid."""
-	problems = validate_config(config)
+	problems = validate_config(config, allow_empty)
 	if problems:
 		raise ValueError("\n".join(problems))
 
 	people: dict[str, str] = {}
 	by_group: dict[str, list[str]] = {}
-	for row in config["people"]:
+	for row in config.get("people") or []:
 		email = row["email"].strip().lower()
 		people[email] = row["full_name"].strip()
 		for group in row.get("groups") or []:
 			by_group.setdefault(group, []).append(email)
 
-	admins = [a.strip().lower() for a in config["admins"]]
+	admins = [a.strip().lower() for a in config.get("admins") or []]
 	everyone = list(people)
 
 	def resolve(refs: list[str]) -> list[str]:
@@ -182,31 +191,54 @@ class _Report:
 	KINDS = ("users", "workspaces", "workspace_members", "channels", "channel_members")
 
 	def __init__(self) -> None:
-		self.data = {kind: {"created": 0, "existing": 0} for kind in self.KINDS}
+		self.data = {kind: {"created": 0, "existing": 0, "left_out": 0} for kind in self.KINDS}
 		self.data["extra"] = []
 
 	def count(self, kind: str, created: bool) -> None:
 		self.data[kind]["created" if created else "existing"] += 1
 
 
-def apply(config: dict, dry_run: bool = False) -> dict:
-	"""Create what is missing. Returns counts of created and existing records."""
+def apply(config: dict, dry_run: bool = False, allow_empty: bool = False, only_new: bool = False) -> dict:
+	"""Create what is missing. Returns counts of created and existing records.
+
+	With `only_new` the people list only opens new accounts and fills new channels.
+	A person who was taken out of a channel in Raven is not put back.
+	"""
 	frappe.only_for("System Manager")
-	plan = build_plan(config)
+	plan = build_plan(config, allow_empty)
 	report = _Report()
 
+	new_people = set()
 	for email, full_name in plan.people.items():
+		if only_new and frappe.db.exists("Raven User", {"user": email}):
+			report.count("users", False)
+			continue
+		new_people.add(email)
 		report.count("users", _ensure_user(email, full_name, email in plan.admins, dry_run))
 
+	def left_out(kind: str, doctype: str, filters: dict) -> None:
+		if frappe.db.exists(doctype, filters):
+			report.count(kind, False)
+		else:
+			report.data[kind]["left_out"] += 1
+
 	for ws in plan.workspaces:
-		report.count("workspaces", _ensure_workspace(ws, dry_run))
+		new_workspace = _ensure_workspace(ws, dry_run)
+		report.count("workspaces", new_workspace)
+		channels = [(ch, *_ensure_channel(ws.name, ch, dry_run)) for ch in ws.channels]
+		joining = {email for ch, _id, new_channel in channels if new_channel for email in ch.members}
 		for email in ws.members:
+			if only_new and not (new_workspace or email in new_people or email in joining):
+				left_out("workspace_members", "Raven Workspace Member", {"workspace": ws.name, "user": email})
+				continue
 			created = _ensure_workspace_member(ws.name, email, email in plan.admins, dry_run)
 			report.count("workspace_members", created)
-		for ch in ws.channels:
-			channel_id, created = _ensure_channel(ws.name, ch, dry_run)
-			report.count("channels", created)
+		for ch, channel_id, new_channel in channels:
+			report.count("channels", new_channel)
 			for email in ch.members:
+				if only_new and not (new_channel or email in new_people):
+					left_out("channel_members", "Raven Channel Member", {"channel_id": channel_id, "user_id": email})
+					continue
 				created = _ensure_channel_member(channel_id, email, email in plan.admins, dry_run)
 				report.count("channel_members", created)
 			report.data["extra"].extend(_extra_members(channel_id, ch.members))

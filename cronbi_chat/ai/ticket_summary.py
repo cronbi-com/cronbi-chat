@@ -85,7 +85,8 @@ def summarize(root_message: str) -> dict:
 	)
 	return {
 		"summary": response.text,
-		"live": response.live,
+		# `uretim` is `kural` or `model`. `uretim_nedeni` says why the rules answered, if a model was meant to.
+		**interface.production_label(response),
 		# The label is shown as it is, in the language of the person who asked.
 		"label": _(interface.output_label(response)),
 		"provider": response.provider,

@@ -1,0 +1,315 @@
+/*
+ * Sohbet modülünün temel stili. Telefon ekranı esas alınır.
+ * Bütün değerler bu dosyanın başındaki değişkenlerden gelir.
+ * Geniş ekran düzeni masaustu.css dosyasındadır ve yalnız geniş ekranda indirilir.
+ *
+ * Ev sahibi sayfa renkleri kendi kimliğine bağlayabilir. Bunun için modülün
+ * yerleştiği öğeye "--cronbi-sohbet-" ile başlayan değişkenleri yazar.
+ * Örnek: --cronbi-sohbet-zemin, --cronbi-sohbet-metin, --cronbi-sohbet-vurgu.
+ * Ev sahibi bir değişkeni yazmazsa modül kendi rengini kullanır.
+ */
+.cronbi-sohbet {
+  --cs-yazi: var(--cronbi-sohbet-yazi, Outfit, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --cs-zemin: var(--cronbi-sohbet-zemin, #ffffff);
+  --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #f3f5f7);
+  --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #e3efec);
+  --cs-metin: var(--cronbi-sohbet-metin, #1b1f24);
+  --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #4d5762);
+  --cs-vurgu: var(--cronbi-sohbet-vurgu, #0f6b5c);
+  --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #ffffff);
+  --cs-cizgi: var(--cronbi-sohbet-cizgi, #d5dbe1);
+  --cs-hata: var(--cronbi-sohbet-hata, #a12a2a);
+  --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #000);
+  --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #000);
+  --cs-boyut: 1rem;
+  --cs-boyut-kucuk: 0.875rem;
+  --cs-boyut-baslik: 1.125rem;
+  --cs-bosluk: 0.75rem;
+  --cs-bosluk-genis: 1rem;
+  --cs-hedef: 2.75rem; /* en küçük dokunma hedefi: 44 piksel */
+  --cs-satir: 3.5rem;
+  --cs-kose: 0.75rem;
+  --cs-sure: 160ms;
+  --cs-egri: cubic-bezier(0.65, 0, 0.35, 1);
+  --cs-odak: 3px;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--cs-zemin);
+  color: var(--cs-metin);
+  font-family: var(--cs-yazi);
+  font-size: max(var(--cs-boyut), 14px);
+  line-height: 1.45;
+  text-align: start;
+}
+/*
+ * Koyu tema. Panel temayı kendisi seçebilir: data-tema="koyu" ya da "acik".
+ * Seçmezse (data-tema="sistem") cihazın tercihi geçerlidir.
+ * Renkler iki yerde aynıdır: CSS, bir kuralı iki koşula birden bağlayamaz.
+ */
+.cronbi-sohbet[data-tema="koyu"] {
+  --cs-zemin: var(--cronbi-sohbet-zemin, #14171a);
+  --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #20252b);
+  --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #1f3a34);
+  --cs-metin: var(--cronbi-sohbet-metin, #eef1f4);
+  --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #aab3bd);
+  --cs-vurgu: var(--cronbi-sohbet-vurgu, #5fd0bb);
+  --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #0b1f1b);
+  --cs-cizgi: var(--cronbi-sohbet-cizgi, #3a424b);
+  --cs-hata: var(--cronbi-sohbet-hata, #ff9a9a);
+  --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
+  --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .cronbi-sohbet[data-tema="sistem"] {
+    --cs-zemin: var(--cronbi-sohbet-zemin, #14171a);
+    --cs-zemin-ikinci: var(--cronbi-sohbet-zemin-ikinci, #20252b);
+    --cs-zemin-secili: var(--cronbi-sohbet-zemin-secili, #1f3a34);
+    --cs-metin: var(--cronbi-sohbet-metin, #eef1f4);
+    --cs-metin-ikinci: var(--cronbi-sohbet-metin-ikinci, #aab3bd);
+    --cs-vurgu: var(--cronbi-sohbet-vurgu, #5fd0bb);
+    --cs-vurgu-ustu: var(--cronbi-sohbet-vurgu-ustu, #0b1f1b);
+    --cs-cizgi: var(--cronbi-sohbet-cizgi, #3a424b);
+    --cs-hata: var(--cronbi-sohbet-hata, #ff9a9a);
+    --cs-vurgu-gel: color-mix(in srgb, var(--cs-vurgu) 88%, #fff);
+    --cs-vurgu-bas: color-mix(in srgb, var(--cs-vurgu) 76%, #fff);
+    color-scheme: dark;
+  }
+}
+
+.cronbi-sohbet *,
+.cronbi-sohbet *::before,
+.cronbi-sohbet *::after { box-sizing: border-box; }
+/* Gizli öğe her zaman gizlidir. Aşağıdaki "display" kuralları bu kuralı ezemez. */
+.cronbi-sohbet[hidden],
+.cronbi-sohbet [hidden] { display: none !important; }
+/* Ev sahibi sayfa başlık ve paragraf rengini kendisi vermiş olabilir. Modülün yazısı modülün rengini kullanır. */
+.cronbi-sohbet :where(h1, h2, h3, h4, p, li, span, time) { color: inherit; }
+
+.cronbi-sohbet .cs-bolme { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cronbi-sohbet[data-gorunum="konusma"] .cs-liste { display: none; }
+
+/* Üst şerit */
+.cronbi-sohbet .cs-ust {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-bosluk);
+  min-height: var(--cs-satir);
+  padding: 0 var(--cs-bosluk-genis);
+  padding-top: env(safe-area-inset-top, 0);
+  border-bottom: 1px solid var(--cs-cizgi);
+}
+.cronbi-sohbet .cs-ust-metin { min-width: 0; }
+.cronbi-sohbet .cs-baslik {
+  margin: 0;
+  color: var(--cs-metin);
+  font-size: max(var(--cs-boyut-baslik), 14px);
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.cronbi-sohbet .cs-alt-baslik { margin: 0; color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); }
+
+/* Düğmelerin ortak tabanı */
+.cronbi-sohbet button {
+  min-height: var(--cs-hedef);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--cs-sure) var(--cs-egri), color var(--cs-sure) var(--cs-egri);
+}
+.cronbi-sohbet button:disabled { cursor: default; opacity: 0.6; }
+
+.cronbi-sohbet .cs-geri {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: var(--cs-hedef);
+  margin-inline-start: calc(var(--cs-bosluk) * -1);
+  padding: 0 var(--cs-bosluk);
+  border-radius: var(--cs-kose);
+  color: var(--cs-vurgu);
+  font-weight: 500;
+}
+.cronbi-sohbet .cs-geri:hover { background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-geri:active { background: var(--cs-zemin-secili); }
+
+/* Kanal listesi */
+.cronbi-sohbet .cs-kanallar { flex: 1; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.cronbi-sohbet .cs-satir {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-bosluk);
+  width: 100%;
+  min-height: var(--cs-satir);
+  padding: 0.5rem var(--cs-bosluk-genis);
+  text-align: start;
+}
+.cronbi-sohbet .cs-satir:hover { background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-satir:active,
+.cronbi-sohbet .cs-satir[aria-current="true"] { background: var(--cs-zemin-secili); }
+.cronbi-sohbet .cs-satir-metin { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cronbi-sohbet .cs-satir-ad { font-weight: 500; overflow-wrap: break-word; }
+.cronbi-sohbet .cs-satir-alt { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); }
+.cronbi-sohbet .cs-rozet {
+  min-width: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--cs-vurgu);
+  color: var(--cs-vurgu-ustu);
+  font-size: max(var(--cs-boyut-kucuk), 14px);
+  font-weight: 600;
+  text-align: center;
+}
+.cronbi-sohbet .cs-bos { margin: 0; padding: var(--cs-bosluk-genis); color: var(--cs-metin-ikinci); list-style: none; }
+
+/* Mesajlar */
+.cronbi-sohbet .cs-mesajlar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--cs-bosluk);
+  min-height: 0;
+  margin: 0;
+  padding: var(--cs-bosluk-genis);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  outline: none;
+}
+.cronbi-sohbet .cs-mesaj {
+  max-width: min(100%, 40rem);
+  padding: var(--cs-bosluk);
+  border-radius: var(--cs-kose);
+  background: var(--cs-zemin-ikinci);
+}
+.cronbi-sohbet .cs-mesaj-ust { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+.cronbi-sohbet .cs-mesaj-kim { font-weight: 600; }
+.cronbi-sohbet .cs-mesaj-saat { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); }
+.cronbi-sohbet .cs-mesaj-govde { overflow-wrap: break-word; }
+.cronbi-sohbet .cs-mesaj-govde p { margin: 0.25rem 0 0; }
+.cronbi-sohbet .cs-mesaj-govde a {
+  display: inline-block;
+  min-height: var(--cs-hedef);
+  padding-block: 0.6rem;
+  color: var(--cs-vurgu);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.cronbi-sohbet .cs-dizi {
+  margin-top: 0.25rem;
+  padding: 0 var(--cs-bosluk);
+  margin-inline-start: calc(var(--cs-bosluk) * -1);
+  border-radius: var(--cs-kose);
+  color: var(--cs-vurgu);
+  font-weight: 500;
+}
+.cronbi-sohbet .cs-dizi:hover { background: var(--cs-zemin); }
+
+/* Alıntı: yanıtlanan mesajın özeti. Ayrım yüzey tonuyla yapılır, renkli kenar çizgisi yoktur. */
+.cronbi-sohbet .cs-alinti,
+.cronbi-sohbet .cs-yanit-metin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.5rem var(--cs-bosluk);
+  border-radius: calc(var(--cs-kose) / 2);
+  background: var(--cs-zemin);
+  color: var(--cs-metin-ikinci);
+  font-size: max(var(--cs-boyut-kucuk), 14px);
+}
+.cronbi-sohbet .cs-alinti-kim { color: var(--cs-metin); font-weight: 600; }
+.cronbi-sohbet .cs-alinti-metin { overflow-wrap: break-word; }
+.cronbi-sohbet .cs-yanitla,
+.cronbi-sohbet .cs-vazgec {
+  padding: 0 var(--cs-bosluk);
+  border-radius: var(--cs-kose);
+  color: var(--cs-vurgu);
+  font-weight: 500;
+}
+.cronbi-sohbet .cs-yanitla { margin-inline-start: calc(var(--cs-bosluk) * -1); }
+.cronbi-sohbet .cs-yanitla:hover,
+.cronbi-sohbet .cs-vazgec:hover { background: var(--cs-zemin); }
+.cronbi-sohbet .cs-yanit-seridi {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-bosluk);
+  padding: var(--cs-bosluk) var(--cs-bosluk-genis) 0;
+}
+.cronbi-sohbet .cs-yanit-seridi .cs-yanit-metin { flex: 1; margin: 0; background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-vazgec:hover { background: var(--cs-zemin-ikinci); }
+
+/* Yazma alanı */
+.cronbi-sohbet .cs-uyari { margin: 0; padding: 0 var(--cs-bosluk-genis); color: var(--cs-hata); }
+.cronbi-sohbet .cs-uyari:empty { display: none; }
+.cronbi-sohbet .cs-yaz {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--cs-bosluk);
+  padding: var(--cs-bosluk) var(--cs-bosluk-genis);
+  padding-bottom: calc(var(--cs-bosluk) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--cs-cizgi);
+}
+/* Alanın köşesi düzdür: odak çizgisi alt kenara düz oturur. */
+.cronbi-sohbet .cs-kutu {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--cs-hedef);
+  max-height: 8rem;
+  padding: 0.6rem 0.25rem;
+  border: 0;
+  border-bottom: 1px solid var(--cs-metin-ikinci);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+.cronbi-sohbet .cs-kutu::placeholder { color: var(--cs-metin-ikinci); opacity: 1; }
+.cronbi-sohbet .cs-gonder {
+  min-width: 4.5rem;
+  padding: 0 var(--cs-bosluk-genis);
+  border-radius: var(--cs-kose);
+  background: var(--cs-vurgu);
+  color: var(--cs-vurgu-ustu);
+  font-weight: 600;
+}
+.cronbi-sohbet .cs-gonder:hover { background: var(--cs-vurgu-gel); }
+.cronbi-sohbet .cs-gonder:active { background: var(--cs-vurgu-bas); }
+
+/*
+ * Klavye odağı. Görünür odak yalnız Tab ile açılır.
+ * Öğeyi çevreleyen halka yoktur. İşaret, kalın alt çizgidir.
+ */
+.cronbi-sohbet[data-klavye="acik"] button:focus-visible,
+.cronbi-sohbet[data-klavye="acik"] button:focus-visible .cs-satir-ad,
+.cronbi-sohbet[data-klavye="acik"] button:focus-visible .cs-geri-yazi,
+.cronbi-sohbet[data-klavye="acik"] a:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--cs-odak);
+  text-underline-offset: 0.3em;
+}
+.cronbi-sohbet a:focus-visible { outline: none; }
+.cronbi-sohbet[data-klavye="acik"] .cs-kutu:focus-visible {
+  border-bottom-width: var(--cs-odak);
+  border-bottom-color: var(--cs-vurgu);
+  padding-bottom: calc(0.6rem - (var(--cs-odak) - 1px));
+}
+.cronbi-sohbet[data-klavye="acik"] .cs-mesajlar:focus-visible { border-top: var(--cs-odak) solid var(--cs-vurgu); }
+
+@media (forced-colors: active) {
+  .cronbi-sohbet[data-klavye="acik"] :focus-visible { outline: 2px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cronbi-sohbet button { transition: none; }
+}

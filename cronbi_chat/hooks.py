@@ -34,6 +34,9 @@ after_migrate = [
 
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.
-	"Raven Channel Member": {"validate": "cronbi_chat.sso.membership.only_managers_add_people"},
+	"Raven Channel Member": {
+		"validate": "cronbi_chat.sso.membership.only_managers_add_people",
+		"after_delete": "cronbi_chat.live.people.leave_conversations",
+	},
 	"User": {"on_update": "cronbi_chat.sso.exchange.revoke_tokens_of_disabled_user"},
 }

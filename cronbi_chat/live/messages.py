@@ -56,15 +56,17 @@ def is_note(html: str) -> bool:
 	"""Does this message start with "not:"? Then it stays inside the team.
 
 	Formatting, a mention, a quote or an invisible character in front of the word
-	does not turn a note into a message.
+	does not turn a note into a message. A quoted note counts as well: a reply
+	that quotes a note would show it to the visitor.
 	"""
 	soup = BeautifulSoup(html or "", "html.parser")
-	for node in soup.find_all(["blockquote", "span"]):
-		if node.name == "blockquote" or node.get("data-type") in ("userMention", "channelMention"):
-			node.extract()
-	text = unicodedata.normalize("NFKC", soup.get_text())
-	text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
-	return bool(NOTE.match(text))
+	for node in soup.find_all("span", attrs={"data-type": ["userMention", "channelMention"]}):
+		node.extract()
+	# From the innermost quote to the outermost, each one without the quotes in it.
+	for quote in reversed(soup.find_all("blockquote")):
+		if _starts_as_note(quote.extract()):
+			return True
+	return _starts_as_note(soup)
 
 
 def to_parts(html: str) -> list[dict]:
@@ -81,6 +83,11 @@ def first_name(full_name: str | None) -> str:
 	if not words or "@" in words[0] or words[0].lower() in SYSTEM_NAMES:
 		return ""
 	return words[0]
+
+
+def _starts_as_note(node) -> bool:
+	text = unicodedata.normalize("NFKC", node.get_text())
+	return bool(NOTE.match("".join(ch for ch in text if unicodedata.category(ch) != "Cf")))
 
 
 def _walk(node, parts: list[dict]) -> None:

@@ -43,12 +43,16 @@ class TestNoteRule(UnitTestCase):
 			"<ul><li><p>not: x</p></li></ul>",
 			'<p><span data-type="userMention" data-id="a@ornek.test">@Ada Geliştirici</span> not: bakar mısın</p>',
 			"<blockquote><p>alıntı</p></blockquote><p>not: x</p>",
+			"<blockquote><p>not: x</p></blockquote>",
+			"<blockquote><p>not: eski not</p></blockquote><p>Tamam, öyle yapalım</p>",
+			"<p>Buna bakın</p><blockquote><p>alıntı</p><blockquote><p>not: x</p></blockquote></blockquote>",
+			"<blockquote><blockquote><p>iç alıntı</p></blockquote><p>not: x</p></blockquote><p>Tamam</p>",
 			'<p><a href="https://ornek.test">not:</a> x</p>',
 		):
 			self.assertTrue(messages.is_note(html), html)
 
 	def test_messages_the_visitor_sees(self):
-		for html in ("<p>Notu aldım: teşekkürler</p>", "<p>notlar: x</p>", "<p>Merhaba, not: x</p>", "<p>not</p>"):
+		for html in ("<p>Notu aldım: teşekkürler</p>", "<p>notlar: x</p>", "<p>Merhaba, not: x</p>", "<p>not</p>", "<blockquote><p>Kargom nerede?</p></blockquote><p>Yolda</p>"):
 			self.assertFalse(messages.is_note(html), html)
 
 

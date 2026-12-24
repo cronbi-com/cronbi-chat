@@ -39,11 +39,14 @@ MAX_TEXT_CHARS = 2000
 MAX_NAME_CHARS = 60
 MAX_PAGE_CHARS = 300
 MAX_EXCERPT_CHARS = 140
-MAX_SHOWN_MESSAGES = 200
+# A longer conversation needs a new one. All of it is shown: nothing the visitor wrote drops out.
+MAX_VISITOR_MESSAGES = 300
+MAX_SHOWN_MESSAGES = 600
 MAX_THREAD_PEOPLE = 50
 TOKEN_LIFETIME = timedelta(hours=24)
 SEEN_STEP = timedelta(minutes=1)
 CURSOR_CACHE_SECONDS = 120
+TOKEN = re.compile(r"[A-Za-z0-9_-]{20,100}")
 CLIENT_ID = re.compile(r"[A-Za-z0-9-]{16,64}")
 UNIQUE_ERRORS = (frappe.DuplicateEntryError, frappe.UniqueValidationError)
 
@@ -59,16 +62,19 @@ class LiveError(Exception):
 
 
 def handle(action: str, origin: str, body: bytes, ip: str) -> dict:
-	_count(limits.REQUESTS_PER_IP, ip)
+	address = limits.address_of(ip)
+	if not address:
+		limits.warn_about_shared_address()
+	_count_address(limits.REQUESTS_PER_IP, address)
 	data = _parse(body)
 	site = _site_for(data.get("site"), origin)
-	return ACTIONS[action](site, data, ip)
+	return ACTIONS[action](site, data, address)
 
 
 # --- The five actions -------------------------------------------------------
 
 
-def _config(site, data: dict, ip: str) -> dict:
+def _config(site, data: dict, address: str) -> dict:
 	# The website speaks Turkish or it gets the English sentences. A missing
 	# sentence is empty: the website then uses its own ready sentence.
 	suffix = "" if data.get("lang") in (None, "tr") else "_en"
@@ -82,14 +88,15 @@ def _config(site, data: dict, ip: str) -> dict:
 	}
 
 
-def _start(site, data: dict, ip: str) -> dict:
+def _start(site, data: dict, address: str) -> dict:
 	text = _text_of(data)
 	name = data.get("name")
 	if name is not None and not isinstance(name, str):
 		raise LiveError(400, "invalid")
 	name = messages.clean_line(name or "", MAX_NAME_CHARS)
 	start_key = _hash(f"{site.name}:{_client_id(data)}")
-	_count(limits.STARTS_PER_IP, ip)
+	_count_address(limits.STARTS_PER_IP, address)
+	_count_address(limits.STARTS_PER_IP_AND_DAY, address)
 	_count(limits.STARTS_PER_SITE, site.name)
 
 	token = secrets.token_urlsafe(32)
@@ -107,27 +114,43 @@ def _start(site, data: dict, ip: str) -> dict:
 		).insert(ignore_permissions=True)
 	except UNIQUE_ERRORS:
 		frappe.db.rollback(save_point="cronbi_chat_live_start")
-		return _resume_start(site, start_key, token)
+		conversation = _resume_start(start_key, token)
+		return {"token": token, **_finish_start(site, conversation, text, data, name)}
 
 	bot = frappe.get_doc("Raven Bot", site.bot)
 	lang = _site_language()
 	root = bot.send_message(
 		channel_id=site.channel, text=_root_html(site, name, _page_of(site, data.get("page")), text, lang)
 	)
-	thread = _open_thread(root, site.channel, bot)
+	thread = _open_thread(root, bot)
 	bot.send_message(channel_id=thread, text=_notice_html(lang))
 	conversation.db_set("thread", thread, update_modified=False)
 	conversation.thread = thread
+	return {"token": token, **_finish_start(site, conversation, text, data, name)}
+
+
+def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
+	"""The part after the thread is open. A retry runs it again and adds only what is missing.
+
+	Adding a person can call the push server, so the channel is released before.
+	The people are in the thread before the first text, so everyone hears of it.
+	"""
+	_new_transaction()
+	_add_people(conversation.thread, site.channel)
+	_new_transaction()
 	_post_visitor_text(site, conversation, text, _client_id(data), name)
-	return {"token": token, **_state(conversation, None)}
+	_new_transaction()
+	return _state(conversation, None)
 
 
-def _resume_start(site, start_key: str, token: str) -> dict:
+def _resume_start(start_key: str, token: str):
 	"""The browser sent its first message again, because it never got the answer.
 
 	The key is a random value only that browser knows. The conversation gets a
 	new token, the lost one ends.
 	"""
+	# The other request may have finished a moment ago. Read what it wrote.
+	_new_transaction()
 	row = frappe.db.get_value(
 		CONVERSATION,
 		{"start_key": start_key, "status": ["!=", "Closed"], "creation": [">", now_datetime() - timedelta(minutes=10)]},
@@ -138,22 +161,28 @@ def _resume_start(site, start_key: str, token: str) -> dict:
 	if not row or not row.thread:
 		raise LiveError(410, "gone")
 	frappe.db.set_value(CONVERSATION, row.name, "token_hash", _hash(token), update_modified=False)
-	return {"token": token, **_state(row, None)}
+	return row
 
 
-def _send(site, data: dict, ip: str) -> dict:
+def _send(site, data: dict, address: str) -> dict:
 	conversation = _conversation_of(site, data)
 	text = _text_of(data)
 	client_id = _client_id(data)
+	_count_address(limits.MESSAGES_PER_IP, address)
 	_count(limits.MESSAGES_PER_CONVERSATION, conversation.name)
+	if frappe.db.count(LINK, {"conversation": conversation.name}) >= MAX_VISITOR_MESSAGES and not frappe.db.exists(
+		LINK, {"message_key": _message_key(conversation, client_id)}
+	):
+		raise LiveError(409, "full")
 	_post_visitor_text(site, conversation, text, client_id)
 	frappe.db.set_value(
 		CONVERSATION, conversation.name, {"status": "Open", "last_seen": now_datetime()}, update_modified=False
 	)
+	_new_transaction()
 	return _state(conversation, data.get("cursor"))
 
 
-def _poll(site, data: dict, ip: str) -> dict:
+def _poll(site, data: dict, address: str) -> dict:
 	conversation = _conversation_of(site, data)
 	_count(limits.POLLS_PER_CONVERSATION, conversation.name)
 	now = now_datetime()
@@ -162,7 +191,7 @@ def _poll(site, data: dict, ip: str) -> dict:
 	return _state(conversation, data.get("cursor"))
 
 
-def _close(site, data: dict, ip: str) -> dict:
+def _close(site, data: dict, address: str) -> dict:
 	conversation = _conversation_of(site, data)
 	frappe.db.set_value(
 		CONVERSATION, conversation.name, {"status": "Closed", "token_hash": None}, update_modified=False
@@ -197,7 +226,7 @@ def _site_for(site_key, origin: str):
 	if not frappe.db.exists(SITE, {"name": site_key, "enabled": 1}):
 		raise refused
 	site = frappe.get_cached_doc(SITE, site_key)
-	address = normalise_origin(origin)
+	address = _origin_of(origin)
 	if not address or address not in site.origins():
 		raise refused
 	# Checked on every request: a channel's own admin may have opened it to everybody since.
@@ -209,7 +238,7 @@ def _site_for(site_key, origin: str):
 def _conversation_of(site, data: dict):
 	token = data.get("token")
 	row = None
-	if isinstance(token, str) and 20 <= len(token) <= 100:
+	if isinstance(token, str) and TOKEN.fullmatch(token):
 		row = frappe.db.get_value(
 			CONVERSATION,
 			{
@@ -252,10 +281,23 @@ def _page_of(site, page) -> str:
 		parsed = urlparse(page)
 	except ValueError:
 		return ""
-	origin = normalise_origin(f"{parsed.scheme}://{parsed.netloc}")
+	origin = _origin_of(f"{parsed.scheme}://{parsed.netloc}")
 	if not origin or origin not in site.origins():
 		return ""
 	return (origin + messages.clean_line(parsed.path, MAX_PAGE_CHARS))[:MAX_PAGE_CHARS]
+
+
+def _origin_of(value: str) -> str:
+	try:
+		return normalise_origin(value)
+	except ValueError:
+		return ""
+
+
+def _count_address(limit: limits.Limit, address: str) -> None:
+	wait = limits.seconds_to_wait_for_address(limit, address)
+	if wait:
+		raise LiveError(429, "too-many", retry_after=wait)
 
 
 def _count(limit: limits.Limit, identity: str) -> None:
@@ -268,28 +310,51 @@ def _hash(value: str) -> str:
 	return hashlib.sha256(value.encode()).hexdigest()
 
 
+def _message_key(conversation, client_id: str) -> str:
+	return _hash(f"{conversation.name}:{client_id}")
+
+
+def _new_transaction() -> None:
+	"""Keep what is written, let go of every lock and see what others wrote since."""
+	frappe.db.commit()
+
+
 # --- Writing to Raven --------------------------------------------------------
 
 
-def _open_thread(root: str, channel: str, bot) -> str:
+def _open_thread(root: str, bot) -> str:
 	from raven.api.threads import make_thread
 
-	thread = make_thread(frappe.get_doc("Raven Message", root), creator=bot.raven_user, ignore_permissions=True)[
+	return make_thread(frappe.get_doc("Raven Message", root), creator=bot.raven_user, ignore_permissions=True)[
 		"thread_id"
 	]
-	# Raven tells only the people of a thread about a new reply. So the people of
-	# the channel are in the thread from the start and can answer at once.
+
+
+def _add_people(thread: str, channel: str) -> None:
+	"""Raven tells only the people of a thread about a new reply. So the people of
+	the channel are in the thread from the start and can answer at once.
+
+	This is not a queued job: with a stopped worker the thread would stay empty
+	and nobody would hear of the visitor's next messages.
+	"""
 	members = frappe.get_all(
 		"Raven Channel Member", {"channel_id": channel, "muted": 0}, pluck="user_id", limit=MAX_THREAD_PEOPLE
 	)
 	people = frappe.get_all(
 		"Raven User", {"name": ["in", members or [""]], "type": "User", "enabled": 1}, pluck="name"
 	)
+	present = set(frappe.get_all("Raven Channel Member", {"channel_id": thread}, pluck="user_id"))
 	for person in people:
+		if person in present:
+			continue
 		member = frappe.get_doc({"doctype": "Raven Channel Member", "channel_id": thread, "user_id": person})
 		member.flags.ignore_system_message = True
-		member.insert(ignore_permissions=True)
-	return thread
+		frappe.db.savepoint("cronbi_chat_live_member")
+		try:
+			member.insert(ignore_permissions=True)
+		except UNIQUE_ERRORS:
+			# The same first message was sent twice and the other request was faster.
+			frappe.db.rollback(save_point="cronbi_chat_live_member")
 
 
 def _post_visitor_text(site, conversation, text: str, client_id: str, name: str = "") -> None:
@@ -300,7 +365,7 @@ def _post_visitor_text(site, conversation, text: str, client_id: str, name: str 
 			{
 				"doctype": LINK,
 				"conversation": conversation.name,
-				"message_key": _hash(f"{conversation.name}:{client_id}"),
+				"message_key": _message_key(conversation, client_id),
 			}
 		).insert(ignore_permissions=True)
 	except UNIQUE_ERRORS:

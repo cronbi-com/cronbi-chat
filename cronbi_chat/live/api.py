@@ -36,6 +36,15 @@ def close():
 
 
 def _answer(action: str) -> dict:
+	try:
+		return _run(action)
+	finally:
+		# Frappe collects messages for its own screens, for example about a value that
+		# must be unique. They name internal fields, so none of them leaves the site.
+		frappe.clear_messages()
+
+
+def _run(action: str) -> dict:
 	request = frappe.request
 	try:
 		# A token in an address would end up in server logs.
@@ -59,7 +68,6 @@ def _answer(action: str) -> dict:
 		frappe.db.rollback()
 		# The file log only: Frappe's error record would also store the visitor's text and token.
 		frappe.logger("cronbi_chat").exception(f"live support request failed: {action}")
-		frappe.clear_messages()
 		frappe.local.response["http_status_code"] = 503
 		return {"ok": False, "code": "unavailable"}
 	request.after_response.add(cleanup.run_if_due)

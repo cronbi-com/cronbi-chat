@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -46,6 +47,8 @@ class LiveTestCase(IntegrationTestCase):
 		self.site = live_site("test-a", self.channel, ORIGIN)
 		live_site("test-b", channel_id("b-sirketi-crm"), OTHER_ORIGIN)
 		limits.forget_all()
+		# A test must not commit. The order of the commits is tested on its own.
+		self.commits = self.enterContext(patch.object(service, "_new_transaction"))
 		self.counter = 0
 		frappe.set_user("Guest")
 
@@ -126,6 +129,7 @@ class TestConfig(LiveTestCase):
 			{"origin": OTHER_ORIGIN},
 			{"origin": ""},
 			{"origin": "null"},
+			{"origin": "https://["},
 			{"origin": "https://a-sitesi.example.kotu.test"},
 			{"origin": "http://a-sitesi.example"},
 			{"site": "yok"},
@@ -185,7 +189,7 @@ class TestStart(LiveTestCase):
 		self.assertIn("ziyaretçi görür", self.thread_texts()[0])
 
 	def test_a_page_of_another_address_is_not_shown(self):
-		for page in ("https://kotu.example/x", "javascript:alert(1)", f"{ORIGIN}@kotu.example/", 5, "x" * 5000):
+		for page in ("https://kotu.example/x", "javascript:alert(1)", "https://[", f"{ORIGIN}@kotu.example/", 5, "x" * 5000):
 			self.start(page=page)
 			root = frappe.db.get_value("Raven Message", self.conversation().thread, "text")
 			self.assertNotIn("kotu", root)
@@ -214,6 +218,27 @@ class TestStart(LiveTestCase):
 		self.assertEqual(texts(second), [("visitor", "Merhaba")])
 		self.assert_refused(410, "gone", "poll", token=first["token"])
 		self.assertEqual(texts(self.call("poll", token=second["token"])), [("visitor", "Merhaba")])
+
+	def test_people_are_added_after_the_channel_is_released_and_before_the_first_text(self):
+		# Adding a person can call the push server. No row may be locked during that call.
+		steps = []
+		self.commits.side_effect = lambda: steps.append("commit")
+		add, post = service._add_people, service._post_visitor_text
+		with (
+			patch.object(service, "_add_people", side_effect=lambda *a: (steps.append("people"), add(*a))),
+			patch.object(service, "_post_visitor_text", side_effect=lambda *a: (steps.append("text"), post(*a))),
+		):
+			self.start()
+		self.assertEqual(steps, ["commit", "people", "commit", "text", "commit"])
+
+	def test_a_start_that_broke_half_way_is_finished_by_the_retry(self):
+		key = self.key()
+		with patch.object(service, "_add_people", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+			self.call("start", text="Merhaba", client_id=key)
+		state = self.call("start", text="Merhaba", client_id=key)
+		self.assertEqual(texts(state), [("visitor", "Merhaba")])
+		people = frappe.get_all("Raven Channel Member", {"channel_id": self.conversation().thread}, pluck="user_id")
+		self.assertIn(AGENT, people)
 
 	def test_bad_input_is_refused_before_anything_is_written(self):
 		for body in (
@@ -317,7 +342,7 @@ class TestConversation(LiveTestCase):
 
 	def test_every_wrong_token_gets_the_same_answer(self):
 		stored = self.conversation()
-		for token in ("", None, 5, "x" * 43, "x" * 5000, stored.name, stored.thread, stored.token_hash, "%"):
+		for token in ("", None, 5, "\ud800" * 43, "ş" * 43, "x" * 43, "x" * 5000, stored.name, stored.thread, stored.token_hash, "%"):
 			with self.subTest(token):
 				self.assert_refused(410, "gone", "poll", token=token)
 
@@ -361,6 +386,52 @@ class TestLimits(LiveTestCase):
 		self.assertEqual((caught.exception.status, caught.exception.code), (429, "too-many"))
 		self.assertGreater(caught.exception.retry_after, 0)
 		self.start(ip="203.0.113.8")
+
+	def test_new_conversations_per_address_and_day(self):
+		for number in range(limits.STARTS_PER_IP_AND_DAY.count):
+			if number % limits.STARTS_PER_IP.count == 0:
+				frappe.cache.delete(limits._key(limits.STARTS_PER_IP, "203.0.113.7"))
+			limits.seconds_to_wait(limits.STARTS_PER_IP_AND_DAY, "203.0.113.7")
+		self.assert_refused(429, "too-many", "start", text="x", client_id=self.key())
+
+	def test_a_few_addresses_cannot_close_a_site(self):
+		self.assertGreaterEqual(limits.STARTS_PER_SITE.count, 20 * limits.STARTS_PER_IP_AND_DAY.count)
+
+	def test_one_ipv6_network_is_one_address(self):
+		self.assertEqual(limits.address_of("2001:db8:1:2::1"), limits.address_of("2001:db8:1:2:ffff::9"))
+		self.assertNotEqual(limits.address_of("2001:db8:1:2::1"), limits.address_of("2001:db8:1:3::1"))
+		self.assertEqual(limits.address_of("::ffff:203.0.113.7"), "203.0.113.7")
+
+	def test_an_address_of_the_own_network_is_not_one_visitor(self):
+		for ip in ("", "unknown", "127.0.0.1", "::1", "10.0.0.5", "172.18.0.2", "192.168.1.4", "100.64.0.9", "fd00::1"):
+			self.assertEqual(limits.address_of(ip), "", ip)
+		with patch.object(limits.frappe, "logger") as logger:
+			for _count in range(limits.STARTS_PER_IP.count + 1):
+				self.start(ip="172.18.0.2")
+			self.assertEqual(logger.return_value.warning.call_count, 1)
+
+	def test_a_counter_without_an_end_gets_one(self):
+		key = limits._key(limits.STARTS_PER_IP, "203.0.113.7")
+		frappe.cache.set(key, 1000)
+		self.assertGreater(limits.seconds_to_wait(limits.STARTS_PER_IP, "203.0.113.7"), 0)
+		self.assertGreater(frappe.cache.ttl(key), 0)
+
+	def test_messages_per_address(self):
+		token = self.start()["token"]
+		for _count in range(limits.MESSAGES_PER_IP.count):
+			limits.seconds_to_wait(limits.MESSAGES_PER_IP, "203.0.113.7")
+		self.assert_refused(429, "too-many", "send", token=token, text="x", client_id=self.key())
+		self.send(token, "x", ip="203.0.113.8")
+
+	def test_a_conversation_has_an_end(self):
+		with patch.object(service, "MAX_VISITOR_MESSAGES", 2):
+			token = self.start()["token"]
+			key = self.key()
+			self.send(token, "son", client_id=key)
+			self.assert_refused(409, "full", "send", token=token, text="x", client_id=self.key())
+			# The answer to the last message was lost: asking again is not a new message.
+			self.assertEqual(texts(self.send(token, "son", client_id=key))[-1], ("visitor", "son"))
+			self.assertEqual(len(self.call("poll", token=token)["messages"]), 2)
 
 	def test_messages_per_conversation(self):
 		token = self.start()["token"]
@@ -415,3 +486,27 @@ class TestCleanup(LiveTestCase):
 	def test_it_runs_at_most_once_a_minute(self):
 		self.assertTrue(cleanup.is_due())
 		self.assertFalse(cleanup.is_due())
+
+
+class TestPeople(LiveTestCase):
+	def test_a_person_who_leaves_the_channel_leaves_its_conversations(self):
+		self.start("Bir")
+		first = self.conversation().thread
+		# The record is gone after the cleanup, the thread is not.
+		frappe.db.delete(CONVERSATION, {"thread": first})
+		self.start("İki", ip="203.0.113.8")
+		second = self.conversation().thread
+		self.call("start", site="test-b", origin=OTHER_ORIGIN, text="Üç", client_id=self.key())
+		other = frappe.db.get_value(CONVERSATION, {"site": "test-b"}, "thread")
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("Raven Channel Member", {"channel_id": other, "user_id": AGENT}):
+			frappe.get_doc({"doctype": "Raven Channel Member", "channel_id": other, "user_id": AGENT}).insert()
+
+		member = frappe.db.get_value("Raven Channel Member", {"channel_id": self.channel, "user_id": AGENT})
+		frappe.delete_doc("Raven Channel Member", member)
+		left = frappe.get_all(
+			"Raven Channel Member", {"user_id": AGENT, "channel_id": ["in", [first, second, other]]}, pluck="channel_id"
+		)
+		self.assertEqual(left, [other])
+		others = frappe.get_all("Raven Channel Member", {"channel_id": second}, pluck="user_id")
+		self.assertTrue(others)

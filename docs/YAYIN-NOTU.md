@@ -225,9 +225,9 @@ Her CRM sitesinde “SP Sohbet Ayarlari” kaydını doldurun. Alanları CRM dep
 2. “Bu sitenin sohbetteki kaynak adı” alanına kaynak kaydındaki kısa adı yazın.
 3. “Panelin adresleri” alanına kişinin tarayıcıda gördüğü adresi yazın.
 4. “İmza anahtarı” alanına kaynak kaydındaki anahtarı yazın.
-5. “Talep sayfasının adresi” alanına talep sayfasının adresini yazın. Örneğin `https://crm.ornek.com/crm/destek`.
+5. Sitenin `sp_on_yuz_adresi` ayarına panelin adresini yazın. Örneğin `https://crm.ornek.com`.
 
-Beşinci alan boşsa panelde sohbet çalışır. Destek bildirimleri ise sohbete gitmez.
+Beşinci adımdaki adres, kaynak kaydındaki “Base URL” değeriyle başlamalıdır. Yoksa destek bildirimi durur.
 
 CRM sitesinde `short` kuyruğunun işçisi çalışmalıdır. Bildirimleri bu işçi gönderir.
 

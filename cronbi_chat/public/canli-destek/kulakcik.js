@@ -25,8 +25,8 @@
   const GORUSME_OMRU = 24 * 60 * 60 * 1000;
   const SAGDAN_SOLA = ['ar', 'fa', 'he', 'ur'];
   const METIN = {
-    tr: { ad: 'Canlı destek', yeni: (n) => `${n} yeni mesaj`, geldi: 'Canlı destekten yeni mesaj geldi.' },
-    en: { ad: 'Live support', yeni: (n) => (n === 1 ? '1 new message' : `${n} new messages`), geldi: 'You have a new message from live support.' },
+    tr: { ad: 'Canlı destek', yeni: (n) => `${n} yeni mesaj`, geldi: 'Canlı destekten yeni mesaj geldi.', acilmadi: 'Canlı destek açılmadı. Yeniden deneyin.' },
+    en: { ad: 'Live support', yeni: (n) => (n === 1 ? '1 new message' : `${n} new messages`), geldi: 'You have a new message from live support.', acilmadi: 'Live support did not open. Try again.' },
   };
 
   // type="module" ile yüklenince currentScript boştur. O zaman etiket adresinden bulunur.
@@ -99,7 +99,19 @@
     duyuru.setAttribute('role', 'status');
     // Yalnız ekran okuyucu duyar. Stil dosyası inmeden de gizli kalmalıdır.
     Object.assign(duyuru.style, { position: 'fixed', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' });
-    kok.append(duyuru);
+    // Panel dosyası inmezse görünür. Stil dosyası da inmemiş olabilir, bu yüzden stili buradadır.
+    const acilmadi = document.createElement('div');
+    acilmadi.setAttribute('role', 'alert');
+    Object.assign(acilmadi.style, {
+      position: 'fixed', bottom: '16px', [solda ? 'left' : 'right']: '16px', maxWidth: 'min(320px, calc(100vw - 32px))', boxSizing: 'border-box',
+      padding: '12px 16px', borderRadius: 'var(--kd-kose, 12px)', background: 'var(--kd-metin, CanvasText)', color: 'var(--kd-zemin, Canvas)',
+      font: '16px/1.45 var(--cronbi-destek-yazi, Outfit, system-ui, sans-serif)', zIndex: 'var(--cronbi-destek-panel-katman, 1001)', display: 'none',
+    });
+    function acilmadiYaz(yazi) {
+      acilmadi.textContent = yazi;
+      acilmadi.style.display = yazi ? 'block' : 'none';
+    }
+    kok.append(duyuru, acilmadi);
     golge.append(kok);
 
     const stiller = {};
@@ -209,7 +221,8 @@
         if (!acik && okunmamis() > once) duyuru.textContent = metin.geldi;
       }
       okunduYap();
-      gorusmeyiYaz();
+      // Her yazış öteki pencereyi uyandırır. Bu yüzden yalnız gerekince yazılır.
+      if (sonuc.token || gorusme.s < Date.now() + GORUSME_OMRU - 60_000) gorusmeyiYaz();
       panel?.goster(goruntu());
       durumuBildir();
     }
@@ -303,10 +316,13 @@
       // Safari, fareyle tıklanan düğmeye odak vermez. O zaman tıklanan düğme hatırlanır.
       if (!donusOdagi || donusOdagi === document.body) donusOdagi = window.event?.target?.closest?.('button, a[href], [tabindex]');
       acik = true;
+      acilmadiYaz('');
       try {
         await panelYukle();
       } catch {
         acik = false;
+        durumuBildir();
+        acilmadiYaz(metin.acilmadi);
         return;
       }
       if (!acik || kapandi) return;
@@ -349,11 +365,12 @@
         const kayit = gorusmeyiOku();
         if (!kayit && gorusme) return bitti();
         if (!kayit) return;
-        if (kayit.t !== gorusme?.t) { mesajlar = []; imlec = null; }
+        const baskaGorusme = kayit.t !== gorusme?.t;
+        if (baskaGorusme) { mesajlar = []; imlec = null; }
         gorusme = kayit;
         panel?.goster(goruntu());
         durumuBildir();
-        planla(0);
+        if (baskaGorusme) planla(0);
       }],
     ];
     olaylar.forEach(([hedef, ad, is, yakala]) => hedef.addEventListener(ad, is, yakala));

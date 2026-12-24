@@ -71,8 +71,10 @@
 .govde { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--kd-bosluk); }
 .giris, .bitis { display: grid; justify-items: start; gap: var(--kd-bosluk-ic); }
 .bilgi { color: var(--kd-metin-ikinci); }
-.mesajlar { display: flex; flex-direction: column; gap: var(--kd-bosluk-ic); list-style: none; outline: none; }
-.mesajlar + .bilgi { margin-top: var(--kd-bosluk-ic); }
+.gunluk { outline: none; }
+.mesajlar { display: flex; flex-direction: column; gap: var(--kd-bosluk-ic); list-style: none; }
+.durum:not(:empty) { margin-top: var(--kd-bosluk-ic); }
+.bitis { margin-top: var(--kd-bosluk-ic); }
 .mesaj { max-width: 85%; }
 .benim { align-self: flex-end; }
 .ekibin { align-self: flex-start; }
@@ -107,7 +109,7 @@
 }
 textarea.alan { height: 68px; resize: none; }
 .kok[data-klavye="acik"] .alan:focus-visible { padding-bottom: calc(10px - var(--kd-odak) + 1px); border-bottom: var(--kd-odak) solid var(--kd-metin); }
-.kok[data-klavye="acik"] .mesajlar:focus-visible { border-bottom: var(--kd-odak) solid var(--kd-metin); }
+.kok[data-klavye="acik"] .gunluk:focus-visible { border-bottom: var(--kd-odak) solid var(--kd-metin); }
 .uyari { font-weight: 500; }
 .uyari:empty { display: none; }
 

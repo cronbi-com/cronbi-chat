@@ -426,7 +426,91 @@ async function soruSikligi() {
   await context.close();
 }
 
-const isler = { telefonYolculugu, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi };
+/** Zayıf bağlantı, iki pencere ve dolan görüşme. Sohbet sitesinin yanıtı yalnız burada yarıda kesilir. */
+async function aksakliklar() {
+  // İki görünen pencere birbirini art arda uyandırmaz.
+  const iki = await ac('/', 1280, 800);
+  let soru = 0;
+  iki.context.on('request', (r) => { if (r.url().includes('.poll')) soru += 1; });
+  await kulakcikBul(iki.page).click();
+  await yazmaYeri(iki.page).fill(`Pencere ${Date.now()}`);
+  await iki.page.keyboard.press('Enter');
+  await bekle(iki.page.getByText('Mesajınız ekibe ulaştı.'));
+  const ikinci = await iki.context.newPage();
+  await ikinci.goto(SITE + '/iki', { waitUntil: 'load' });
+  await kulakcikBul(ikinci).click();
+  await bekle(panelBul(ikinci));
+  soru = 0;
+  await ikinci.waitForTimeout(12000);
+  adim('iki pencere: 12 saniyede en çok 8 soru', soru >= 2 && soru <= 8, `${soru}`);
+  await iki.context.close();
+
+  // İlk mesaj ulaştı ama yanıtı kayboldu. Sonraki mesaj ikinci bir görüşme açmaz.
+  const { context, page } = await ac('/', 390, 844, { hasTouch: true });
+  const damga = `y${Date.now()}`;
+  const yol = '**/cronbi_chat.live.api.start';
+  let ilkIstek = true;
+  await context.route(yol, async (rota) => {
+    const istek = { headers: { ...rota.request().headers(), 'x-forwarded-for': `198.19.${ag}.1` } };
+    if (!ilkIstek) return rota.continue(istek);
+    ilkIstek = false;
+    await rota.fetch(istek);
+    return rota.abort();
+  });
+  const gonder = async (metin) => { await yazmaYeri(page).fill(metin); await page.getByRole('button', { name: 'Gönder', exact: true }).click(); };
+  await kulakcikBul(page).click();
+  await gonder(`Birinci ${damga}`);
+  await bekle(page.getByRole('button', { name: 'Yeniden gönder' }));
+  await gonder(`İkinci ${damga}`);
+  await bekle(page.getByText('Mesajınız ekibe ulaştı.'));
+  await page.waitForTimeout(500);
+  const acilan = await konular(damga);
+  const yazilan = acilan[0] ? (await oku(acilan[0])).filter((m) => m.text.includes(damga)).map((m) => m.text.match(/(Birinci|İkinci) y/)?.[1]) : [];
+  adim('kayıp yanıt: tek görüşme açıldı, iki mesaj sırayla ve birer kez gitti', acilan.length === 1 && yazilan.join() === 'Birinci,İkinci', `${acilan.length} görüşme: ${yazilan}`);
+  adim('kayıp yanıt: gönderilemedi yazısı kalmadı', (await page.getByRole('button', { name: 'Yeniden gönder' }).count()) === 0);
+
+  // Dolan görüşmede yazılan metin kaybolmaz.
+  const ret = (kod, durum) => (rota) => rota.fulfill({ status: durum, headers: { 'Access-Control-Allow-Origin': SITE }, contentType: 'application/json', body: JSON.stringify({ message: { ok: false, code: kod } }) });
+  await context.route('**/cronbi_chat.live.api.send', ret('full', 409));
+  await gonder('Uzun ve önemli soru');
+  await bekle(page.getByText('Bu görüşme doldu.'));
+  await page.getByRole('button', { name: 'Görüşmeyi bitir' }).click();
+  await page.getByRole('button', { name: 'Evet, bitir' }).click();
+  adim('görüşme bitti: ekran okuyucuya duyuruldu', await bekle(page.getByRole('status').filter({ hasText: 'Görüşme bitti.' })));
+  await page.getByRole('button', { name: 'Yeni görüşme başlat' }).click();
+  adim('dolan görüşme: gönderilmeyen metin yazma yerine döndü', (await yazmaYeri(page).inputValue()) === 'Uzun ve önemli soru', await yazmaYeri(page).inputValue());
+
+  // Süresi geçen ilk mesaj yeni anahtarla yeniden gider.
+  const anahtarlar = [];
+  await context.unroute(yol);
+  await context.route(yol, (rota) => {
+    anahtarlar.push(rota.request().postDataJSON().client_id);
+    return anahtarlar.length === 1 ? ret('gone', 410)(rota) : rota.continue({ headers: { ...rota.request().headers(), 'x-forwarded-for': `198.19.${ag}.2` } });
+  });
+  await page.getByRole('button', { name: 'Gönder', exact: true }).click();
+  await page.getByRole('button', { name: 'Yeniden gönder' }).click();
+  adim('süresi geçen ilk mesaj: ikinci denemede gitti', (await bekle(page.getByText('Mesajınız ekibe ulaştı.'))) && anahtarlar.length === 2 && anahtarlar[0] !== anahtarlar[1], anahtarlar.length + ' deneme');
+  const yapi = await page.evaluate(() => { const k = document.querySelector('cronbi-destek').shadowRoot; return [k.querySelector('ol').getAttribute('role'), k.querySelector('[role=log] > ol > li') !== null]; });
+  adim('mesaj listesi ekran okuyucuda liste olarak kaldı', yapi[0] === null && yapi[1], yapi.join());
+  await context.close();
+
+  // Panel dosyası inmezse ziyaretçi bunu öğrenir ve yeniden deneyebilir.
+  const eksik = await ac('/', 320, 568, { hasTouch: true });
+  await eksik.context.route('**/canli-destek/panel.js*', (rota) => rota.abort());
+  await bekle(kulakcikBul(eksik.page));
+  await kulakcikBul(eksik.page).click();
+  const yazi = eksik.page.getByText('Canlı destek açılmadı. Yeniden deneyin.');
+  await bekle(yazi);
+  const y = await yazi.evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { r: [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom, r.width].map(Math.round), boy: parseFloat(s.fontSize) }; }).catch(() => null);
+  adim('panel inmedi: görünen bir yazı var ve ekrana sığıyor', !!y && y.r.every((x) => x >= 0) && y.r[4] > 100 && y.boy >= 14, JSON.stringify(y));
+  adim('panel inmedi: kulakçık yerinde', await kulakcikBul(eksik.page).isVisible());
+  await eksik.context.unroute('**/canli-destek/panel.js*');
+  await kulakcikBul(eksik.page).click();
+  adim('panel inmedi: ikinci tıklamada açıldı ve yazı kalktı', (await bekle(panelBul(eksik.page))) && !(await yazi.isVisible()));
+  await eksik.context.close();
+}
+
+const isler = { telefonYolculugu, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

@@ -59,11 +59,13 @@
     const giris = oge('div', { class: 'giris' },
       oge('p', {}, ayar.welcome || m.karsilama),
       ayar.open ? null : oge('p', { class: 'bilgi' }, ayar.outside_hours || m.kapaliSaat));
-    const liste = oge('ol', { class: 'mesajlar', role: 'log', 'aria-label': m.gorusme, tabindex: '0' });
-    const bilgi = oge('p', { class: 'bilgi', hidden: true }, m.ulasti);
+    const liste = oge('ol', { class: 'mesajlar' });
+    const gunluk = oge('div', { class: 'gunluk', role: 'log', 'aria-label': m.gorusme, tabindex: '0' }, liste);
+    // Bu öğe hep durur, yalnız yazısı değişir. Ekran okuyucu değişen yazıyı böyle duyurur.
+    const bilgi = oge('p', { class: 'bilgi durum', role: 'status' });
     const yeniDugmesi = dugme('dolu', m.yeni, yeniGorusme);
-    const bitis = oge('div', { class: 'bitis', hidden: true }, oge('p', {}, m.bitti), yeniDugmesi);
-    const govde = oge('div', { class: 'govde' }, giris, liste, bilgi, bitirme, bitis);
+    const bitis = oge('div', { class: 'bitis', hidden: true }, yeniDugmesi);
+    const govde = oge('div', { class: 'govde' }, giris, gunluk, bilgi, bitirme, bitis);
 
     const ad = oge('input', { class: 'alan', id: 'ad', type: 'text', autocomplete: 'given-name', maxlength: '60', dir: 'auto' });
     const adSatiri = oge('div', { class: 'alan-satiri' }, oge('label', { for: 'ad' }, m.ad), ad);
@@ -134,8 +136,10 @@
 
       const basladi = son.gorusmeVar || bekleyenler.length > 0;
       giris.hidden = basladi || son.bitti;
-      liste.hidden = !basladi && !son.mesajlar.length;
-      bilgi.hidden = !son.gorusmeVar || !son.mesajlar.length || son.mesajlar.some((x) => x.from === 'agent');
+      gunluk.hidden = !basladi && !son.mesajlar.length;
+      const ulasti = son.gorusmeVar && son.mesajlar.length && !son.mesajlar.some((x) => x.from === 'agent');
+      const durum = son.bitti ? m.bitti : ulasti ? m.ulasti : '';
+      if (bilgi.textContent !== durum) bilgi.textContent = durum;
       bitis.hidden = !son.bitti;
       form.hidden = son.bitti;
       adSatiri.hidden = basladi;
@@ -166,14 +170,26 @@
       gonder(b);
     }
 
-    /** Mesajlar sırayla gider. İlk mesaj görüşmeyi açar, sonraki mesaj onu bekler. */
+    /**
+     * Mesajlar sırayla gider. İlk mesaj görüşmeyi açar, sonraki mesaj onu bekler.
+     * İlk mesajın yanıtı kaybolduysa görüşme açılmış olabilir. O mesaj önce aynı anahtarla yinelenir.
+     */
     function gonder(b) {
       gonderimZinciri = gonderimZinciri.then(async () => {
-        try {
-          await isler.gonder(b);
-          bekleyenler.splice(bekleyenler.indexOf(b), 1);
-        } catch (hata) {
-          b.hata = { 'too-many': m.hizli, full: m.dolu }[hata.kod] || m.gitmedi;
+        const sira = bekleyenler.indexOf(b);
+        if (sira < 0) return;
+        for (const giden of son.gorusmeVar ? [b] : bekleyenler.slice(0, sira + 1)) {
+          giden.hata = '';
+          ciz();
+          try {
+            await isler.gonder(giden);
+            bekleyenler.splice(bekleyenler.indexOf(giden), 1);
+          } catch (hata) {
+            // Süresi geçen anahtar bir daha kabul edilmez.
+            if (hata.kod === 'gone') giden.client_id = kimlik();
+            b.hata = giden.hata = { 'too-many': m.hizli, full: m.dolu }[hata.kod] || m.gitmedi;
+            break;
+          }
         }
         ciz();
       });
@@ -199,6 +215,8 @@
     }
     function yeniGorusme() {
       son = { gorusmeVar: false, mesajlar: [], kopuk: false, bitti: false };
+      // Gönderilemeyen yazı kaybolmaz, yazma yerine döner.
+      kutu.value = [...bekleyenler.map((b) => b.text), kutu.value].filter(Boolean).join('\n');
       bekleyenler.length = 0;
       ciz();
       kutu.focus();

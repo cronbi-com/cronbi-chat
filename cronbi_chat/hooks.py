@@ -22,10 +22,13 @@ after_install = "cronbi_chat.sso.exchange.ensure_oauth_client"
 after_migrate = [
 	"cronbi_chat.sso.exchange.ensure_oauth_client",
 	"cronbi_chat.setup.migrate.apply_on_migrate",
+	"cronbi_chat.setup.migrate.warn_about_closed_panels",
 ]
 
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.
 	"Raven Channel Member": {"validate": "cronbi_chat.sso.membership.only_managers_add_people"},
+	"Raven Channel": {"before_rename": "cronbi_chat.sso.membership.only_managers_rename"},
+	"Raven User": {"before_rename": "cronbi_chat.sso.membership.only_managers_rename"},
 	"User": {"on_update": "cronbi_chat.sso.exchange.revoke_tokens_of_disabled_user"},
 }

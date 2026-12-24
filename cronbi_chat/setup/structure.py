@@ -191,31 +191,54 @@ class _Report:
 	KINDS = ("users", "workspaces", "workspace_members", "channels", "channel_members")
 
 	def __init__(self) -> None:
-		self.data = {kind: {"created": 0, "existing": 0} for kind in self.KINDS}
+		self.data = {kind: {"created": 0, "existing": 0, "left_out": 0} for kind in self.KINDS}
 		self.data["extra"] = []
 
 	def count(self, kind: str, created: bool) -> None:
 		self.data[kind]["created" if created else "existing"] += 1
 
 
-def apply(config: dict, dry_run: bool = False, allow_empty: bool = False) -> dict:
-	"""Create what is missing. Returns counts of created and existing records."""
+def apply(config: dict, dry_run: bool = False, allow_empty: bool = False, only_new: bool = False) -> dict:
+	"""Create what is missing. Returns counts of created and existing records.
+
+	With `only_new` the people list only opens new accounts and fills new channels.
+	A person who was taken out of a channel in Raven is not put back.
+	"""
 	frappe.only_for("System Manager")
 	plan = build_plan(config, allow_empty)
 	report = _Report()
 
+	new_people = set()
 	for email, full_name in plan.people.items():
+		if only_new and frappe.db.exists("Raven User", {"user": email}):
+			report.count("users", False)
+			continue
+		new_people.add(email)
 		report.count("users", _ensure_user(email, full_name, email in plan.admins, dry_run))
 
+	def left_out(kind: str, doctype: str, filters: dict) -> None:
+		if frappe.db.exists(doctype, filters):
+			report.count(kind, False)
+		else:
+			report.data[kind]["left_out"] += 1
+
 	for ws in plan.workspaces:
-		report.count("workspaces", _ensure_workspace(ws, dry_run))
+		new_workspace = _ensure_workspace(ws, dry_run)
+		report.count("workspaces", new_workspace)
+		channels = [(ch, *_ensure_channel(ws.name, ch, dry_run)) for ch in ws.channels]
+		joining = {email for ch, _id, new_channel in channels if new_channel for email in ch.members}
 		for email in ws.members:
+			if only_new and not (new_workspace or email in new_people or email in joining):
+				left_out("workspace_members", "Raven Workspace Member", {"workspace": ws.name, "user": email})
+				continue
 			created = _ensure_workspace_member(ws.name, email, email in plan.admins, dry_run)
 			report.count("workspace_members", created)
-		for ch in ws.channels:
-			channel_id, created = _ensure_channel(ws.name, ch, dry_run)
-			report.count("channels", created)
+		for ch, channel_id, new_channel in channels:
+			report.count("channels", new_channel)
 			for email in ch.members:
+				if only_new and not (new_channel or email in new_people):
+					left_out("channel_members", "Raven Channel Member", {"channel_id": channel_id, "user_id": email})
+					continue
 				created = _ensure_channel_member(channel_id, email, email in plan.admins, dry_run)
 				report.count("channel_members", created)
 			report.data["extra"].extend(_extra_members(channel_id, ch.members))

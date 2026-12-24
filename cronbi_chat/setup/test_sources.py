@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from cronbi_chat.setup import sources, structure
+from cronbi_chat.setup import migrate, sources, structure
 from cronbi_chat.setup.test_structure import example_config
 
 GIVEN_KEY = "given-test-key-0123456789abcdefghij"  # noqa: S105 - made-up test value
@@ -128,3 +128,13 @@ class TestSources(IntegrationTestCase):
 		frappe.set_user("destek1@ornek.test")
 		with self.assertRaises(frappe.PermissionError):
 			sources.apply(source_config())
+
+	def test_a_source_that_opens_for_nobody_is_named_after_a_migration(self):
+		sources.apply(source_config())
+		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		source.update({"sso_enabled": 1, "sso_origins": "https://a-sirketi.example"})
+		source.save()
+		self.assertIn("a-sirketi", migrate.closed_panels())
+		source.append("sso_channels", {"channel": "test-helpdesk-a-sirketi-crm"})
+		source.save()
+		self.assertNotIn("a-sirketi", migrate.closed_panels())

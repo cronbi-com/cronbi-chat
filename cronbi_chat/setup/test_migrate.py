@@ -111,6 +111,25 @@ class TestApplyOnMigrate(IntegrationTestCase):
 		for kind in ("users", "workspaces", "workspace_members", "channels", "channel_members"):
 			self.assertEqual(result[kind]["created"], 0, kind)
 
+	def test_a_person_removed_in_raven_stays_removed(self):
+		# People are managed in Raven. The list in the repository only opens new accounts.
+		migrate.apply(STRUCTURE, people=PEOPLE)
+		frappe.db.delete("Raven Channel Member", {"channel_id": channel("destek"), "user_id": "goc.destek@ornek.test"})
+		frappe.get_doc("User", "goc.yonetici@ornek.test").remove_roles("Raven Admin")
+
+		result = migrate.apply(STRUCTURE, people=PEOPLE)
+		self.assertNotIn("goc.destek@ornek.test", members("destek"))
+		self.assertNotIn("Raven Admin", frappe.get_roles("goc.yonetici@ornek.test"))
+		self.assertEqual(result["channel_members"]["left_out"], 1)
+
+	def test_an_existing_account_joins_a_new_channel(self):
+		frappe.get_doc(
+			{"doctype": "User", "email": "goc.destek@ornek.test", "first_name": "Destek", "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
+		migrate.apply(STRUCTURE, people=PEOPLE)
+		self.assertIn("goc.destek@ornek.test", members("destek"))
+		self.assertIn("Raven User", frappe.get_roles("goc.destek@ornek.test"))
+
 	def test_no_account_gets_a_password_or_a_welcome_mail(self):
 		queued = frappe.db.count("Email Queue")
 		migrate.apply(STRUCTURE, people=PEOPLE)

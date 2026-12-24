@@ -5,12 +5,13 @@ from that panel. An ordinary member cannot bring a person of another project int
 """
 
 import frappe
+from frappe.model.rename_doc import update_document_title
 from frappe.tests import IntegrationTestCase
 
 from cronbi_chat.bridge.test_receiver import KEY_A, KEY_B, channel_id
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
-from cronbi_chat.sso import exchange, membership
+from cronbi_chat.sso import exchange, guard, membership
 from cronbi_chat.sso.test_exchange import (
 	ORIGIN_A,
 	ORIGIN_B,
@@ -30,6 +31,7 @@ FIELD_USER = "saha1@ornek.test"
 class TestMembership(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		frappe.local.cronbi_chat_sso_request = False
 		frappe.db.rollback()
 		for name in ("a-sirketi-crm", "b-sirketi-crm"):
 			frappe.clear_document_cache("Raven Channel", f"test-helpdesk-{name}")
@@ -45,6 +47,10 @@ class TestMembership(IntegrationTestCase):
 
 	def problem(self, user, source="a-sirketi"):
 		return exchange.eligibility_problem(source, user)
+
+	def assert_refused_by_the_rule(self):
+		"""Raven refuses some of these by itself. The test must see this app's own rule."""
+		return self.assertRaisesRegex(frappe.PermissionError, "opens a panel|bir paneli açıyor")
 
 	def add_as(self, actor, channel, user):
 		"""The way Raven's own screen adds a person."""
@@ -72,14 +78,14 @@ class TestMembership(IntegrationTestCase):
 
 	def test_ordinary_member_cannot_bring_a_person_into_a_sign_on_channel(self):
 		# Raven itself lets every member of a private channel add a workspace member.
-		with self.assertRaises(frappe.PermissionError):
+		with self.assert_refused_by_the_rule():
 			self.add_as(USER_A, self.channel_a, USER_B)
 		self.assertEqual(self.problem(USER_B), "not-allowed")
 
 	def test_channel_admin_without_the_manager_role_cannot_add_either(self):
 		member = frappe.db.get_value("Raven Channel Member", {"channel_id": self.channel_a, "user_id": USER_A})
 		frappe.db.set_value("Raven Channel Member", member, "is_admin", 1)
-		with self.assertRaises(frappe.PermissionError):
+		with self.assert_refused_by_the_rule():
 			self.add_as(USER_A, self.channel_a, USER_B)
 
 	def test_a_membership_cannot_be_handed_to_another_person(self):
@@ -88,15 +94,16 @@ class TestMembership(IntegrationTestCase):
 		member.db_set("is_admin", 1)
 		frappe.set_user(USER_A)
 		member.user_id = USER_B
-		with self.assertRaises(frappe.PermissionError):
+		with self.assert_refused_by_the_rule():
 			member.save()
 
 	def test_a_membership_cannot_be_moved_into_a_sign_on_channel(self):
 		dev = frappe.db.get_value("Raven Channel", {"workspace": "Test Departmanlar", "channel_name": "dev"}, "name")
 		member = frappe.get_doc("Raven Channel Member", {"channel_id": dev, "user_id": "gelistirici1@ornek.test"})
+		member.db_set("is_admin", 1)
 		frappe.set_user("gelistirici1@ornek.test")
 		member.channel_id = self.channel_a
-		with self.assertRaises(frappe.PermissionError):
+		with self.assert_refused_by_the_rule():
 			member.save()
 
 	def test_a_member_may_still_mute_and_leave(self):
@@ -135,8 +142,10 @@ class TestMembership(IntegrationTestCase):
 		self.assertEqual(self.problem(USER_B), "not-allowed")
 
 	def test_source_accepts_only_private_channels(self):
-		frappe.db.set_value("Raven Channel", self.channel_a, "type", "Open")
+		dev = frappe.db.get_value("Raven Channel", {"workspace": "Test Departmanlar", "channel_name": "dev"}, "name")
+		frappe.db.set_value("Raven Channel", dev, "type", "Open")
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		source.append("sso_channels", {"channel": dev})
 		with self.assertRaises(frappe.ValidationError):
 			source.save(ignore_permissions=True)
 
@@ -164,3 +173,52 @@ class TestMembership(IntegrationTestCase):
 	def test_sign_on_channels_are_read_from_the_sources(self):
 		self.assertTrue(membership.is_sign_on_channel(self.channel_a))
 		self.assertFalse(membership.is_sign_on_channel("yok-boyle-kanal"))
+
+	def test_a_panel_session_of_the_manager_cannot_add_people(self):
+		# A broken panel could sign in as the manager and then invite a person of another project.
+		headers, raw = issue_request(MANAGER, "u-yonetici")
+		token = exchange.redeem(exchange.issue(headers, raw)["code"], ORIGIN_A)["access_token"]
+		self.assertEqual(guard.verdict("/api/method/raven.api.raven_channel_member.add_channel_members", token), "allow")
+		with self.assert_refused_by_the_rule():
+			self.add_as(MANAGER, self.channel_a, USER_B)
+		self.assertEqual(self.problem(USER_B), "not-allowed")
+
+	def test_merging_a_channel_cannot_bring_people_in(self):
+		join_workspace(USER_A, "Test Departmanlar")
+		dev = frappe.db.get_value("Raven Channel", {"workspace": "Test Departmanlar", "channel_name": "dev"}, "name")
+		for channel in (dev, self.channel_a):
+			if not frappe.db.exists("Raven Channel Member", {"channel_id": channel, "user_id": USER_A}):
+				add_member(channel, USER_A)
+			frappe.db.set_value("Raven Channel Member", {"channel_id": channel, "user_id": USER_A}, "is_admin", 1)
+		frappe.set_user(USER_A)
+		with self.assertRaisesRegex(frappe.PermissionError, "Only a chat manager can rename|yalnız sohbet yöneticisi"):
+			update_document_title(doctype="Raven Channel", docname=dev, name=self.channel_a, merge=True)
+
+	def test_a_person_cannot_become_another_person_by_renaming_the_profile(self):
+		frappe.set_user(USER_A)
+		for new, merge in ((USER_B, True), ("bos-ad@ornek.test", False)):
+			with self.assertRaisesRegex(frappe.PermissionError, "Only a chat manager can rename|yalnız sohbet yöneticisi"):
+				update_document_title(doctype="Raven User", docname=USER_A, name=new, merge=merge)
+
+	def test_a_person_marked_as_a_bot_is_still_guarded(self):
+		frappe.db.set_value("Raven User", USER_B, "type", "Bot")
+		with self.assert_refused_by_the_rule():
+			self.add_as(USER_A, self.channel_a, USER_B)
+
+	def test_a_channel_opened_to_everybody_does_not_lock_the_source_record(self):
+		# The source must stay editable: the administrator may want to change the key or switch it off.
+		frappe.db.set_value("Raven Channel", self.channel_a, "type", "Public")
+		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
+		source.sso_enabled = 0
+		source.save(ignore_permissions=True)
+
+	def test_naming_a_sign_on_channel_shows_who_can_enter(self):
+		frappe.clear_messages()
+		source = frappe.get_doc("Cronbi Chat Source", "b-sirketi")
+		source.sso_channels = []
+		source.save(ignore_permissions=True)
+		source.append("sso_channels", {"channel": self.channel_b})
+		source.save(ignore_permissions=True)
+		shown = frappe.as_json(frappe.get_message_log())
+		for user in frappe.get_all("Raven Channel Member", {"channel_id": self.channel_b}, pluck="user_id"):
+			self.assertIn(user, shown)

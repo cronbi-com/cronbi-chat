@@ -10,8 +10,9 @@ Two sources, on purpose:
   list) or `cronbi_chat_people_file` (the path of a JSON file with a `people`
   list). No password, phone number or key ever belongs in these lists.
 
-Each run only adds what is missing. Nothing is deleted and nobody gets a
-password or an e-mail. Without a people list only the workspaces and channels
+People are managed in Raven. The list only opens new accounts and fills new
+channels: a person who was taken out of a channel in Raven stays out. Nothing
+is deleted and nobody gets a password or an e-mail. Without a people list only the workspaces and channels
 are created. A broken people list changes nothing and never stops a migration.
 
 Site settings:
@@ -61,7 +62,7 @@ def apply(structure: dict, people: list | None) -> dict:
 
 	frappe.db.savepoint("cronbi_chat_structure")
 	try:
-		report = structure_setup.apply(config, allow_empty=True)
+		report = structure_setup.apply(config, allow_empty=True, only_new=True)
 	except Exception:
 		frappe.db.rollback(save_point="cronbi_chat_structure")
 		raise
@@ -165,6 +166,24 @@ def _as_config(structure, people: list) -> dict:
 		"people": rows,
 		"workspaces": structure.get("workspaces") or [],
 	}
+
+
+def closed_panels() -> list[str]:
+	"""Sources with sign-on switched on but no channel: nobody can enter from their panels.
+
+	A site that still had the older list of people is in this state after the upgrade.
+	"""
+	return [
+		key
+		for key in frappe.get_all("Cronbi Chat Source", {"sso_enabled": 1}, pluck="name", order_by="name")
+		if not frappe.db.exists("Cronbi Chat SSO Channel", {"parent": key, "parenttype": "Cronbi Chat Source"})
+	]
+
+
+def warn_about_closed_panels() -> None:
+	"""`after_migrate` hook."""
+	for key in closed_panels():
+		print(f"cronbi_chat: nobody can enter from the panel of {key}. Fill in its Sign-On Channels.")
 
 
 def _summary(result: dict) -> str:

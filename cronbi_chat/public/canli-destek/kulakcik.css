@@ -1,0 +1,52 @@
+/*
+ * Canlı destek kulakçığı. Değişkenler ortak.css, panelin stili panel.css dosyasındadır.
+ *
+ * Site şu değişkenleri :root üzerinde yazabilir:
+ *   --cronbi-destek-vurgu, --cronbi-destek-vurgu-ustu, --cronbi-destek-zemin, --cronbi-destek-metin,
+ *   --cronbi-destek-yazi, --cronbi-destek-yaricap, --cronbi-destek-dikey, --cronbi-destek-alt-bosluk,
+ *   --cronbi-destek-katman, --cronbi-destek-panel-katman
+ */
+
+.kulakcik {
+  position: fixed;
+  /* Orta noktası istenen yüksekliktedir. Alt boşluğun içine girmez. */
+  top: max(76px, min(var(--cronbi-destek-dikey, 60%), calc(100% - var(--cronbi-destek-alt-bosluk, 0px) - 76px)));
+  z-index: var(--cronbi-destek-katman, 1000);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 136px;
+  max-height: 152px;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  background: var(--kd-vurgu);
+  color: var(--kd-vurgu-ustu);
+  box-shadow: var(--kd-golge);
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transform: translateY(-50%);
+  transition: background-color var(--kd-sure) var(--kd-egri);
+  -webkit-tap-highlight-color: transparent;
+}
+/* Ekran kenarına değen köşeler düzdür. */
+.kok[data-kenar="sag"] .kulakcik { right: 0; width: calc(var(--kd-hedef) + env(safe-area-inset-right, 0px)); padding-right: env(safe-area-inset-right, 0px); border-radius: var(--kd-kose) 0 0 var(--kd-kose); }
+.kok[data-kenar="sol"] .kulakcik { left: 0; width: calc(var(--kd-hedef) + env(safe-area-inset-left, 0px)); padding-left: env(safe-area-inset-left, 0px); border-radius: 0 var(--kd-kose) var(--kd-kose) 0; }
+.kulakcik:hover { background: var(--kd-vurgu-gel); }
+.kulakcik:active { background: var(--kd-vurgu-bas); }
+.kulakcik-yazi { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--kd-boyut); line-height: 1.2; }
+.sayac {
+  min-width: 24px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--kd-vurgu-ustu);
+  color: var(--kd-vurgu);
+  font-size: var(--kd-boyut-kucuk);
+  line-height: 24px;
+  text-align: center;
+}

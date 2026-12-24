@@ -1,0 +1,138 @@
+/* Canlı destek paneli. Önce telefon: panel tam ekrandır. Geniş ekran kuralı en alttadır. */
+
+.panel {
+  position: fixed;
+  top: var(--kd-ust, 0);
+  left: 0;
+  right: 0;
+  z-index: var(--cronbi-destek-panel-katman, var(--cronbi-destek-katman, 1000));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: var(--kd-yukseklik, 100dvh);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--kd-zemin);
+  color: var(--kd-metin);
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity var(--kd-sure-panel) var(--kd-egri), transform var(--kd-sure-panel) var(--kd-egri);
+}
+.panel[data-acik] { opacity: 1; transform: none; }
+.panel *, .panel *::after { box-sizing: border-box; }
+/* :where, sınıf kurallarının bu sıfırlamayı ezmesini sağlar. */
+:where(.panel) :where(p, ol, h2) { margin: 0; padding: 0; }
+.panel a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; outline: none; }
+.gorunmez { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ust {
+  display: flex;
+  align-items: center;
+  gap: var(--kd-bosluk-dar);
+  flex: none;
+  min-height: 56px;
+  padding: 0 var(--kd-bosluk-dar) 0 var(--kd-bosluk);
+  border-bottom: 1px solid var(--kd-ayrac);
+}
+.baslik { flex: 1; min-width: 0; font-size: var(--kd-boyut-baslik); font-weight: 600; outline: none; }
+
+.dugme {
+  position: relative;
+  flex: none;
+  min-width: var(--kd-hedef);
+  min-height: var(--kd-hedef);
+  margin: 0;
+  padding: 0 var(--kd-bosluk-ic);
+  border: 0;
+  border-radius: var(--kd-kose);
+  background: transparent;
+  color: inherit;
+  font-size: var(--kd-boyut);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--kd-sure) var(--kd-egri), opacity var(--kd-sure) var(--kd-egri);
+  -webkit-tap-highlight-color: transparent;
+}
+.sade:hover { background: var(--kd-zemin-ikinci); }
+.sade:active { background: var(--kd-ayrac); }
+/* Sınır, düğmeyi yanındaki mesaj balonlarından ayırır. */
+.cizgili { border: 1px solid var(--kd-cizgi); }
+.cizgili:hover { background: var(--kd-zemin-ikinci); }
+.dolu { padding: 0 var(--kd-bosluk); background: var(--kd-vurgu); color: var(--kd-vurgu-ustu); }
+.dolu:hover { background: var(--kd-vurgu-gel); }
+.dolu:active { background: var(--kd-vurgu-bas); }
+.dugme:disabled { opacity: 0.6; cursor: default; }
+
+.bitirme { margin-top: var(--kd-bosluk); }
+.satir { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--kd-bosluk-dar); }
+.soru .satir { margin-top: var(--kd-bosluk-dar); }
+
+.govde { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--kd-bosluk); }
+.giris, .bitis { display: grid; justify-items: start; gap: var(--kd-bosluk-ic); }
+.bilgi { color: var(--kd-metin-ikinci); }
+.mesajlar { display: flex; flex-direction: column; gap: var(--kd-bosluk-ic); list-style: none; outline: none; }
+.mesajlar + .bilgi { margin-top: var(--kd-bosluk-ic); }
+.mesaj { max-width: 85%; }
+.benim { align-self: flex-end; }
+.ekibin { align-self: flex-start; }
+.metin { padding: var(--kd-bosluk-dar) var(--kd-bosluk-ic); border-radius: var(--kd-kose); background: var(--kd-zemin-ikinci); white-space: pre-wrap; overflow-wrap: anywhere; }
+.benim .metin { background: var(--kd-vurgu); color: var(--kd-vurgu-ustu); }
+.kim { margin: 0 0 4px; color: var(--kd-metin-ikinci); font-size: var(--kd-boyut-kucuk); }
+.benim .kim { text-align: right; }
+.metin + .kim { margin: 4px 0 0; }
+
+.yaz { display: grid; flex: none; gap: var(--kd-bosluk-dar); padding: var(--kd-bosluk-ic) var(--kd-bosluk); border-top: 1px solid var(--kd-ayrac); }
+.alan-satiri { display: grid; gap: 4px; }
+.alan-satiri label, .gizlilik { color: var(--kd-metin-ikinci); font-size: var(--kd-boyut-kucuk); }
+.yazma { flex-wrap: nowrap; }
+/* Alt köşeler düzdür. Alanın sınırı ve odak işareti alt kenarda düz oturur. */
+.alan {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--kd-hedef);
+  margin: 0;
+  padding: 10px var(--kd-bosluk-ic);
+  border: 0;
+  border-bottom: 1px solid var(--kd-cizgi);
+  border-radius: 0;
+  background: var(--kd-zemin-ikinci);
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--kd-boyut);
+  line-height: 1.45;
+  outline: none;
+  appearance: none;
+}
+textarea.alan { height: 68px; resize: none; }
+.kok[data-klavye="acik"] .alan:focus-visible { padding-bottom: calc(10px - var(--kd-odak) + 1px); border-bottom: var(--kd-odak) solid var(--kd-metin); }
+.kok[data-klavye="acik"] .mesajlar:focus-visible { border-bottom: var(--kd-odak) solid var(--kd-metin); }
+.uyari { font-weight: 500; }
+.uyari:empty { display: none; }
+
+/* Kısa ekran: yatay telefon ya da açık ekran klavyesi. Boşluk azalır, yazı küçülmez. */
+@media (max-height: 479.98px) {
+  .ust { min-height: 48px; }
+  .govde { padding-block: var(--kd-bosluk-dar); }
+  .yaz { padding-block: var(--kd-bosluk-dar); }
+  textarea.alan { height: 46px; }
+}
+/* Ad alanı ve gizlilik satırı yer bulamayınca form kendi içinde kayar. */
+.yaz { max-height: 70%; overflow-y: auto; }
+
+/* Geniş ekran: sayfa açık kalır, panel alt köşede durur. */
+@media (min-width: 600px) and (min-height: 480px) {
+  .panel {
+    top: auto;
+    bottom: calc(24px + var(--cronbi-destek-alt-bosluk, 0px));
+    width: 380px;
+    height: min(600px, calc(100dvh - 48px - var(--cronbi-destek-alt-bosluk, 0px)));
+    padding: 0;
+    border-radius: var(--kd-kose);
+    box-shadow: var(--kd-golge-panel);
+    overflow: hidden;
+  }
+  .kok[data-kenar="sag"] .panel { left: auto; right: 24px; }
+  .kok[data-kenar="sol"] .panel { left: 24px; right: auto; }
+}

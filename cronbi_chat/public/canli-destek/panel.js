@@ -1,0 +1,277 @@
+/* Canlı destek paneli. Bu dosyayı kulakcik.js ilk açılışta yükler. Kendi başına çalışmaz. */
+(() => {
+  'use strict';
+  const METIN = {
+    tr: {
+      baslik: 'Canlı destek', kapat: 'Kapat', karsilama: 'Merhaba. Sorunuzu yazın, ekibimiz size buradan yanıt verir.',
+      kapaliSaat: 'Şu anda çalışma saatleri dışındayız. Mesajınızı yazabilirsiniz.',
+      ad: 'Adınız (isteğe bağlı)', mesaj: 'Mesajınız', gonder: 'Gönder', gizlilikOnce: 'Ekibimiz yazdıklarınızı okur ve saklar.', gizlilik: 'Gizlilik metnini okuyun',
+      yeniSekme: '(yeni sekmede açılır)', bos: 'Önce mesajınızı yazın.', siz: 'Siz', ekip: 'Destek ekibi', gorusme: 'Görüşme',
+      ulasti: 'Mesajınız ekibe ulaştı. Yanıt burada görünür.', gonderiliyor: 'Gönderiliyor…', gitmedi: 'Mesaj gönderilemedi.', yeniden: 'Yeniden gönder',
+      hizli: 'Çok sık mesaj yazdınız. Biraz bekleyin ve yeniden gönderin.', kopuk: 'Bağlantı kesildi. Yeniden bağlanmayı deniyoruz.',
+      bitir: 'Görüşmeyi bitir', dolu: 'Bu görüşme doldu. Önce görüşmeyi bitirin. Sonra yeni bir görüşme başlatın.', soru: 'Görüşme bitsin mi? Mesajlar bu ekrandan silinir.', evet: 'Evet, bitir', vazgec: 'Vazgeç',
+      bitmedi: 'Görüşme bitirilemedi. Yeniden deneyin.', bitti: 'Görüşme bitti.', yeni: 'Yeni görüşme başlat',
+    },
+    en: {
+      baslik: 'Live support', kapat: 'Close', karsilama: 'Hello. Write your question and our team will answer you here.',
+      kapaliSaat: 'We are closed right now. You can still leave your message.',
+      ad: 'Your name (optional)', mesaj: 'Your message', gonder: 'Send', gizlilikOnce: 'Our team reads and stores what you write.', gizlilik: 'Read the privacy notice',
+      yeniSekme: '(opens in a new tab)', bos: 'Write your message first.', siz: 'You', ekip: 'Support team', gorusme: 'Conversation',
+      ulasti: 'Our team has your message. The answer will appear here.', gonderiliyor: 'Sending…', gitmedi: 'The message was not sent.', yeniden: 'Send again',
+      hizli: 'You are writing too fast. Wait a moment and send it again.', kopuk: 'The connection was lost. We are trying to reconnect.',
+      bitir: 'End the conversation', dolu: 'This conversation is full. End it first. Then start a new one.', soru: 'End the conversation? The messages will leave this screen.', evet: 'Yes, end it', vazgec: 'Keep it',
+      bitmedi: 'The conversation could not be ended. Try again.', bitti: 'The conversation has ended.', yeni: 'Start a new conversation',
+    },
+  };
+  // Dar ya da kısa ekranda panel tam ekrandır. Aynı sınır panel.css dosyasında da vardır.
+  const TAM_EKRAN = '(max-width: 599.98px), (max-height: 479.98px)';
+
+  /** Öğe kurar. Metin her zaman yazı olarak eklenir, HTML olarak okunmaz. */
+  function oge(ad, ozellik = {}, ...cocuklar) {
+    const e = document.createElement(ad);
+    for (const [k, v] of Object.entries(ozellik)) {
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    e.append(...cocuklar.filter((c) => c != null));
+    return e;
+  }
+  const dugme = (sinif, yazi, onclick, ek = {}) => oge('button', { type: 'button', class: `dugme ${sinif}`, onclick, ...ek }, oge('span', { class: 'dugme-yazi' }, yazi));
+  const kimlik = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  function panelKur({ kok, dil, ayar, isler }) {
+    const m = METIN[dil];
+    const saat = new Intl.DateTimeFormat(dil, { hour: '2-digit', minute: '2-digit' });
+    const bekleyenler = []; // Henüz sohbet sitesine ulaşmamış mesajlar
+    let son = { gorusmeVar: false, mesajlar: [], kopuk: false, bitti: false };
+    let acik = false;
+    let gonderimZinciri = Promise.resolve();
+
+    const baslik = oge('h2', { class: 'baslik', id: 'baslik', tabindex: '-1' }, m.baslik);
+    const bitirDugmesi = dugme('cizgili', m.bitir, () => soruyuGoster(true));
+    const kapatDugmesi = dugme('sade', m.kapat, isler.kapat);
+    const evet = dugme('dolu', m.evet, bitir);
+    const soru = oge('div', { class: 'soru', role: 'group', 'aria-label': m.bitir, hidden: true },
+      oge('p', {}, m.soru), oge('div', { class: 'satir' }, evet, dugme('cizgili', m.vazgec, () => { soruyuGoster(false); bitirDugmesi.focus(); })));
+    const bitirme = oge('div', { class: 'bitirme', hidden: true }, bitirDugmesi, soru);
+
+    const giris = oge('div', { class: 'giris' },
+      oge('p', {}, ayar.welcome || m.karsilama),
+      ayar.open ? null : oge('p', { class: 'bilgi' }, ayar.outside_hours || m.kapaliSaat));
+    const liste = oge('ol', { class: 'mesajlar', role: 'log', 'aria-label': m.gorusme, tabindex: '0' });
+    const bilgi = oge('p', { class: 'bilgi', hidden: true }, m.ulasti);
+    const yeniDugmesi = dugme('dolu', m.yeni, yeniGorusme);
+    const bitis = oge('div', { class: 'bitis', hidden: true }, oge('p', {}, m.bitti), yeniDugmesi);
+    const govde = oge('div', { class: 'govde' }, giris, liste, bilgi, bitirme, bitis);
+
+    const ad = oge('input', { class: 'alan', id: 'ad', type: 'text', autocomplete: 'given-name', maxlength: '60', dir: 'auto' });
+    const adSatiri = oge('div', { class: 'alan-satiri' }, oge('label', { for: 'ad' }, m.ad), ad);
+    const kutu = oge('textarea', { class: 'alan', id: 'mesaj', rows: '2', maxlength: String(ayar.max_text), dir: 'auto', 'aria-describedby': 'uyari' });
+    const uyari = oge('p', { class: 'uyari', id: 'uyari', role: 'alert' });
+    const gizlilik = oge('p', { class: 'gizlilik' }, `${m.gizlilikOnce} `,
+      oge('a', { href: ayar.privacy_url, target: '_blank', rel: 'noopener noreferrer' }, m.gizlilik, oge('span', { class: 'gorunmez' }, ` ${m.yeniSekme}`)));
+    const form = oge('form', { class: 'yaz', novalidate: true, onsubmit: (o) => { o.preventDefault(); yolla(); } },
+      adSatiri,
+      oge('div', { class: 'alan-satiri' }, oge('label', { for: 'mesaj' }, m.mesaj),
+        oge('div', { class: 'satir yazma' }, kutu, oge('button', { type: 'submit', class: 'dugme dolu gonder' }, oge('span', { class: 'dugme-yazi' }, m.gonder)))),
+      uyari, gizlilik);
+
+    const panel = oge('section', { class: 'panel', role: 'dialog', 'aria-labelledby': 'baslik', hidden: true },
+      oge('header', { class: 'ust' }, baslik, kapatDugmesi), govde, form);
+    kok.append(panel);
+
+    kutu.addEventListener('keydown', (o) => {
+      // Dokunmatik klavyede Enter yeni satır açar. Orada gönder düğmesi kullanılır.
+      if (o.key !== 'Enter' || o.shiftKey || o.isComposing || matchMedia('(pointer: coarse)').matches) return;
+      o.preventDefault();
+      form.requestSubmit();
+    });
+    kutu.addEventListener('input', () => { uyari.textContent = ''; });
+    panel.addEventListener('keydown', (o) => {
+      if (o.key !== 'Escape' || o.isComposing) return;
+      o.stopPropagation();
+      isler.kapat();
+    });
+
+    // --- Mesajlar --------------------------------------------------------------------------
+    function mesajOgesi(mesaj) {
+      const benim = mesaj.from === 'visitor';
+      const metin = oge('p', { class: 'metin', dir: 'auto' }, ...mesaj.parts.map((p) => (p.href
+        ? oge('a', { href: p.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, p.text)
+        : p.text)));
+      const kim = oge('p', { class: 'kim' }, benim ? m.siz : mesaj.name || m.ekip, mesaj.at ? ` ${saat.format(mesaj.at)}` : '');
+      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, metin);
+    }
+
+    function bekleyenOgesi(b) {
+      const e = mesajOgesi({ from: 'visitor', parts: [{ text: b.text }] });
+      e.append(oge('p', { class: 'kim' }, b.hata ? b.hata : m.gonderiliyor));
+      if (b.hata) e.append(dugme('cizgili', m.yeniden, () => { b.hata = ''; ciz(); kutu.focus(); gonder(b); }));
+      return e;
+    }
+
+    const ogeler = new Map();
+    function ciz() {
+      const altta = govde.scrollHeight - govde.scrollTop - govde.clientHeight < 60;
+      const satirlar = [
+        ...son.mesajlar.map((x) => [x.id, JSON.stringify(x), () => mesajOgesi(x)]),
+        ...bekleyenler.map((b) => [b.client_id, JSON.stringify(b), () => bekleyenOgesi(b)]),
+      ];
+      // Değişmeyen satıra dokunulmaz. Yoksa ekran okuyucu bütün mesajları yeniden okur.
+      const kalan = new Set(satirlar.map(([id]) => id));
+      for (const [id, eski] of ogeler) if (!kalan.has(id)) { eski.e.remove(); ogeler.delete(id); }
+      satirlar.forEach(([id, iz, yap], sira) => {
+        let kayit = ogeler.get(id);
+        if (!kayit || kayit.iz !== iz) {
+          const e = yap();
+          kayit?.e.replaceWith(e);
+          kayit = { iz, e };
+          ogeler.set(id, kayit);
+        }
+        if (liste.children[sira] !== kayit.e) liste.insertBefore(kayit.e, liste.children[sira] || null);
+      });
+
+      const basladi = son.gorusmeVar || bekleyenler.length > 0;
+      giris.hidden = basladi || son.bitti;
+      liste.hidden = !basladi && !son.mesajlar.length;
+      bilgi.hidden = !son.gorusmeVar || !son.mesajlar.length || son.mesajlar.some((x) => x.from === 'agent');
+      bitis.hidden = !son.bitti;
+      form.hidden = son.bitti;
+      adSatiri.hidden = basladi;
+      gizlilik.hidden = basladi;
+      bitirme.hidden = !son.gorusmeVar;
+      if (!son.gorusmeVar) soruyuGoster(false);
+      if (son.kopuk) uyari.textContent = m.kopuk;
+      else if (uyari.textContent === m.kopuk) uyari.textContent = '';
+      if (altta) govde.scrollTop = govde.scrollHeight;
+      // Odaklı öğe gizlendiyse odak sayfaya düşmez, panelde kalır.
+      if (acik && kok.getRootNode().activeElement?.closest('[hidden]')) (son.bitti ? yeniDugmesi : baslik).focus();
+    }
+
+    function yolla() {
+      const text = kutu.value.trim();
+      if (!text) {
+        uyari.textContent = m.bos;
+        kutu.focus();
+        return;
+      }
+      uyari.textContent = '';
+      const b = { text, name: ad.value.trim(), client_id: kimlik(), hata: '' };
+      bekleyenler.push(b);
+      kutu.value = '';
+      ciz();
+      govde.scrollTop = govde.scrollHeight;
+      kutu.focus({ preventScroll: true });
+      gonder(b);
+    }
+
+    /** Mesajlar sırayla gider. İlk mesaj görüşmeyi açar, sonraki mesaj onu bekler. */
+    function gonder(b) {
+      gonderimZinciri = gonderimZinciri.then(async () => {
+        try {
+          await isler.gonder(b);
+          bekleyenler.splice(bekleyenler.indexOf(b), 1);
+        } catch (hata) {
+          b.hata = { 'too-many': m.hizli, full: m.dolu }[hata.kod] || m.gitmedi;
+        }
+        ciz();
+      });
+    }
+
+    // --- Görüşmeyi bitirme -----------------------------------------------------------------
+    function soruyuGoster(gorunsun) {
+      if (soru.hidden === !gorunsun) return;
+      soru.hidden = !gorunsun;
+      bitirDugmesi.hidden = gorunsun;
+      if (gorunsun) evet.focus();
+    }
+    async function bitir() {
+      evet.disabled = true;
+      try {
+        await isler.bitir();
+      } catch {
+        uyari.textContent = m.bitmedi;
+      } finally {
+        evet.disabled = false;
+        soruyuGoster(false);
+      }
+    }
+    function yeniGorusme() {
+      son = { gorusmeVar: false, mesajlar: [], kopuk: false, bitti: false };
+      bekleyenler.length = 0;
+      ciz();
+      kutu.focus();
+    }
+
+    // --- Ekrana yerleşme -------------------------------------------------------------------
+    const dar = matchMedia(TAM_EKRAN);
+    const eskiBody = { inert: false, tasma: '' };
+    let sayfaKapali = false;
+    function sayfayiAyarla() {
+      const kapali = acik && dar.matches;
+      panel.setAttribute('aria-modal', String(kapali));
+      if (kapali !== sayfaKapali) {
+        const html = document.documentElement;
+        if (kapali) {
+          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow });
+          document.body.inert = true;
+          html.style.overflow = 'hidden';
+        } else {
+          document.body.inert = eskiBody.inert;
+          html.style.overflow = eskiBody.tasma;
+        }
+        sayfaKapali = kapali;
+      }
+      // Ekran klavyesi açılınca panel, klavyenin üstünde kalan alana sığar.
+      const gorunen = window.visualViewport;
+      if (kapali && gorunen && gorunen.scale === 1) {
+        panel.style.setProperty('--kd-yukseklik', `${gorunen.height}px`);
+        panel.style.setProperty('--kd-ust', `${gorunen.offsetTop}px`);
+      } else {
+        panel.style.removeProperty('--kd-yukseklik');
+        panel.style.removeProperty('--kd-ust');
+      }
+    }
+    dar.addEventListener('change', sayfayiAyarla);
+    window.visualViewport?.addEventListener('resize', sayfayiAyarla);
+    window.visualViewport?.addEventListener('scroll', sayfayiAyarla);
+
+    return {
+      goster(yeni) {
+        // Bitiş ekranı, ziyaretçi yeni görüşme başlatana kadar kalır.
+        son = { ...yeni, bitti: yeni.bitti || (son.bitti && !yeni.gorusmeVar) };
+        ciz();
+      },
+      ac() {
+        acik = true;
+        panel.hidden = false;
+        panel.inert = false;
+        panel.getBoundingClientRect(); // Geçiş kapalı durumdan başlasın.
+        panel.dataset.acik = '';
+        sayfayiAyarla();
+        govde.scrollTop = govde.scrollHeight;
+        // Dokunmatik ekranda klavye kendiliğinden açılmaz. Ziyaretçi önce metni okur.
+        (matchMedia('(pointer: coarse)').matches || form.hidden ? baslik : kutu).focus({ preventScroll: true });
+      },
+      kapat() {
+        acik = false;
+        delete panel.dataset.acik;
+        panel.inert = true;
+        sayfayiAyarla();
+        // Panel, kapanma hareketi bitince gizlenir. Hareket yoksa hemen gizlenir.
+        Promise.allSettled(panel.getAnimations().map((a) => a.finished)).then(() => { if (!acik) panel.hidden = true; });
+      },
+      kaldir() {
+        acik = false;
+        sayfayiAyarla();
+        dar.removeEventListener('change', sayfayiAyarla);
+        window.visualViewport?.removeEventListener('resize', sayfayiAyarla);
+        window.visualViewport?.removeEventListener('scroll', sayfayiAyarla);
+        panel.remove();
+      },
+    };
+  }
+
+  if (window.CronbiDestek) window.CronbiDestek.panelKur = panelKur;
+})();

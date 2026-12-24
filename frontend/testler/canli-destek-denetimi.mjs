@@ -1,0 +1,436 @@
+// Canlı destek kulakçığının uçtan uca denetimi. Gerçek sohbet sitesiyle konuşur.
+// Çalıştırma: node frontend/testler/canli-destek-denetimi.mjs [chromium|webkit]
+//
+// Ortam değişkenleri:
+//   Sohbet sitesinin değişkenleri canli-destek-ortak.mjs dosyasında yazılıdır.
+//   PLAYWRIGHT_KOK  @playwright/test paketinin durduğu klasördeki bir dosya.
+//   KANIT           Ekran görüntülerinin klasörü. Boşsa görüntü alınmaz.
+// Sohbet sitesinde "deneme" adlı açık ve "kapali" adlı kapalı site kaydı olmalıdır.
+// Bu sayfaların adresi, kayıttaki izinli adreslerden biri olmalıdır. PORT adresi değiştirir.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { SOHBET, ekipYaz, konular, oku, raven } from './canli-destek-ortak.mjs';
+const require = createRequire(process.env.PLAYWRIGHT_KOK || import.meta.url);
+const { chromium, webkit } = require('@playwright/test');
+
+const motorAdi = process.argv[2] === 'webkit' ? 'webkit' : 'chromium';
+const KANIT = process.env.KANIT;
+const PORT = Number(process.env.PORT || 8582);
+const SITE = `http://localhost:${PORT}`;
+const KLASOR = new URL('../../cronbi_chat/public/canli-destek/', import.meta.url);
+const CSP = `default-src 'none'; script-src 'self'; style-src 'self'; connect-src ${SOHBET}`;
+
+let gecen = 0, kalan = 0;
+const adim = (ad, ok, not = '') => { ok ? gecen++ : kalan++; console.log(`${ok ? 'GECTI' : 'KALDI'} | ${ad}${not ? ' | ' + not : ''}`); };
+const bekle = (kosul, ms = 9000) => kosul.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
+
+// --- Deneme sitesi: sıkı CSP ile yayınlanır, dosyaları kendi adresinden verir -----------------
+const TUR = { js: 'text/javascript', css: 'text/css' };
+const sayfa = (govde, html = 'lang="tr"') => `<!doctype html><html ${html}><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Deneme</title><link rel="stylesheet" href="/site.css"></head>
+<body><header>Site başlığı</header><main><h1>Örnek sayfa</h1><p><a href="/iki">İkinci sayfa</a></p>
+<button id="kendi">Kendi düğmem</button><p class="uzun">Metin</p></main>${govde}</body></html>`;
+const etiket = (ek) => `<script async src="/canli-destek/kulakcik.js" data-sohbet="${SOHBET}" ${ek}></script>`;
+const SAYFALAR = {
+  '/': sayfa(etiket('data-site="deneme"')),
+  '/iki': sayfa(etiket('data-site="deneme"')),
+  '/modul': sayfa(`<script type="module" src="/canli-destek/kulakcik.js" data-site="deneme" data-sohbet="${SOHBET}"></script>`),
+  '/kapali': sayfa(etiket('data-site="kapali"')),
+  '/yok': sayfa(etiket('data-site="yok"')),
+  '/ulasilmaz': sayfa('<script async src="/canli-destek/kulakcik.js" data-site="deneme" data-sohbet="http://127.0.0.1:8599"></script>'),
+  '/kendi': sayfa('<script src="/kendi.js"></script>'),
+  '/koyu': sayfa(etiket('data-site="deneme" data-tema="koyu"')),
+  '/ar': sayfa(etiket('data-site="deneme" data-dil="ar"'), 'lang="ar" dir="rtl"'),
+  '/degisken': sayfa(etiket('data-site="deneme" data-tema="acik"'), 'lang="tr" class="marka"'),
+};
+const DOSYALAR = {
+  '/site.css': 'html{font-size:62.5%}body{margin:0;font:16px sans-serif}header{position:sticky;top:0;z-index:50;background:#eee;padding:16px}.uzun{height:2000px}*{box-sizing:border-box}button{outline:3px solid red}'
+    + '.marka{--cronbi-destek-vurgu:rgb(120,20,60);--cronbi-destek-vurgu-ustu:rgb(255,255,255);--cronbi-destek-katman:40;--cronbi-destek-panel-katman:900;--cronbi-destek-dikey:30%;--cronbi-destek-alt-bosluk:80px;--cronbi-destek-yaricap:4px;--cronbi-destek-yazi:Georgia,serif}',
+  '/kendi.js': `window.olaylar=[];addEventListener('cronbi-destek:durum',(o)=>olaylar.push(o.detail));
+    const b=document.createElement('script');b.src='/canli-destek/kulakcik.js';b.onload=()=>CronbiDestek.baslat({site:'deneme',sohbet:'${SOHBET}',dil:'en',kulakcik:false});document.head.append(b);
+    document.getElementById('kendi').addEventListener('click',()=>CronbiDestek.ac());`,
+};
+const sunucu = createServer(async (istek, yanit) => {
+  const yol = new URL(istek.url, SITE).pathname;
+  const tur = TUR[yol.split('.').pop()] || 'text/html';
+  let govde = SAYFALAR[yol] ?? DOSYALAR[yol];
+  if (yol.startsWith('/canli-destek/')) govde = await readFile(new URL(yol.slice(14), KLASOR)).catch(() => null);
+  yanit.writeHead(govde ? 200 : 404, { 'Content-Type': `${tur}; charset=utf-8`, 'Content-Security-Policy': yol === '/ulasilmaz' ? CSP.replace(SOHBET, 'http://127.0.0.1:8599') : CSP });
+  yanit.end(govde || '');
+});
+await new Promise((tamam) => sunucu.listen(PORT, tamam));
+
+const browser = await (motorAdi === 'webkit' ? webkit : chromium).launch();
+console.log('tarayici', motorAdi, browser.version());
+let ziyaretci = 10;
+const ag = 1 + Math.floor(Math.random() * 250);
+async function ac(yol, genislik, yukseklik, { dogrudan = false, ...ayar } = {}) {
+  const context = await browser.newContext({ viewport: { width: genislik, height: yukseklik }, locale: 'tr-TR', ...ayar });
+  // Her deneme başka bir ziyaretçidir. Yoksa adres başına sınır testi durdurur.
+  const adres = `198.18.${ag}.${ziyaretci++}`;
+  if (!dogrudan) await context.route(`${SOHBET}/**`, (rota) => rota.continue({ headers: { ...rota.request().headers(), 'x-forwarded-for': adres } }));
+  const page = await context.newPage();
+  const istekler = [], hatalar = [];
+  page.on('request', (r) => istekler.push({ url: r.url(), an: Date.now() }));
+  page.on('pageerror', (e) => hatalar.push(String(e).slice(0, 200)));
+  // Playwright, WebKit'te görüntü alırken sayfaya kendi stilini ekler ve CSP bunu geri çevirir.
+  // Görüntüsüz çalıştırmada bu uyarı yoktur ve hiçbir uyarı atlanmaz.
+  const kendiUyarisi = (metin) => KANIT && motorAdi === 'webkit' && metin.startsWith('Refused to apply a stylesheet because its hash');
+  page.on('console', (m) => { if (!kendiUyarisi(m.text()) && ['error', 'warning'].includes(m.type())) hatalar.push(m.text().slice(0, 200)); });
+  await page.goto(SITE + yol, { waitUntil: 'load' });
+  return { context, page, istekler, hatalar };
+}
+const kulakcikBul = (page) => page.getByRole('button', { name: /^Canlı destek/ });
+const panelBul = (page) => page.getByRole('dialog', { name: 'Canlı destek' });
+const goruntu = (page, ad) => KANIT ? page.screenshot({ path: `${KANIT}/${motorAdi}-${ad}.png` }) : null;
+const yazmaYeri = (page) => page.getByRole('textbox', { name: 'Mesajınız' });
+
+// Gölge ağacının içinde ölçüm. Kimlik, küçük yazı, küçük hedef, taşma ve karşıtlık.
+const OLCUM = `(() => {
+  const kok = document.querySelector('cronbi-destek').shadowRoot, panel = kok.querySelector('.panel');
+  const ayir = (r) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = r; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+  const isik = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const zemin = (e) => { for (let x = e; x; x = x.parentElement) { const p = ayir(getComputedStyle(x).backgroundColor); if (p[3] === 255) return p; } return [255, 255, 255]; };
+  const gorunen = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility());
+  const yazilar = gorunen.filter((e) => e.matches('input, textarea') || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+  const oran = (e) => { const a = isik(ayir(getComputedStyle(e).color)), b = isik(zemin(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  const hedefler = gorunen.filter((e) => e.matches('button, input, textarea')).map((e) => e.getBoundingClientRect());
+  const p = panel.getBoundingClientRect(), yaz = kok.querySelector('textarea').getBoundingClientRect(), gonder = kok.querySelector('.gonder').getBoundingClientRect();
+  return {
+    yazi: Math.min(...yazilar.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    alan: Math.min(...[...panel.querySelectorAll('input, textarea')].map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    hedef: Math.min(...hedefler.map((r) => Math.min(r.width, r.height))),
+    karsitlik: Math.min(...yazilar.map(oran)),
+    tasma: document.documentElement.scrollWidth - innerWidth,
+    icTasma: Math.max(...gorunen.map((e) => e.getBoundingClientRect().right)) - p.right,
+    panel: [p.left, p.top, p.right, p.bottom].map(Math.round), ekran: [innerWidth, innerHeight],
+    yazAlt: Math.round(Math.max(yaz.bottom, gonder.bottom)), modal: panel.getAttribute('aria-modal'),
+    ailesi: getComputedStyle(panel).fontFamily,
+  };
+})()`;
+const olcuDenetle = (ad, o) => {
+  adim(`${ad}: yazı en az 14, alan yazısı en az 16 piksel`, o.yazi >= 14 && o.alan >= 16, `${o.yazi} / ${o.alan}`);
+  adim(`${ad}: dokunma hedefi en az 44 piksel`, o.hedef >= 44, `${o.hedef}`);
+  adim(`${ad}: karşıtlık en az 4,5`, o.karsitlik >= 4.5, o.karsitlik.toFixed(2));
+  adim(`${ad}: taşma yok`, o.tasma <= 0 && o.icTasma <= 0.5, `${o.tasma} / ${o.icTasma}`);
+  adim(`${ad}: yazma yeri ve gönder düğmesi ekranda`, o.yazAlt <= o.ekran[1], `${o.yazAlt} / ${o.ekran[1]}`);
+};
+
+async function telefonYolculugu() {
+  const { context, page, istekler, hatalar } = await ac('/', 320, 568, { hasTouch: true, reducedMotion: 'no-preference' });
+  const kulakcik = kulakcikBul(page);
+  adim('320: kulakçık göründü', await bekle(kulakcik));
+  const k = await kulakcik.evaluate((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { r: [r.width, r.height, innerWidth - r.right, r.top + r.height / 2], ic: [s.borderTopLeftRadius, s.borderBottomLeftRadius], kenar: [s.borderTopRightRadius, s.borderBottomRightRadius], golge: s.boxShadow, cerceve: s.outlineStyle, yazi: parseFloat(getComputedStyle(e.querySelector('.kulakcik-yazi')).fontSize) }; });
+  adim('320: kulakçık sağ kenarda, en az 44 piksel ve yüksekliğin yüzde 60\'ında', k.r[0] >= 44 && k.r[1] >= 44 && k.r[2] === 0 && Math.abs(k.r[3] - 568 * 0.6) < 2, k.r.join(', '));
+  adim('320: kenara değen köşeler düz, diğer köşeler yuvarlak', k.kenar.every((x) => x === '0px') && k.ic.every((x) => parseFloat(x) > 0));
+  adim('320: sitenin düğme stili kulakçığa bulaşmadı', k.cerceve === 'none' && k.yazi >= 14, `${k.cerceve} ${k.yazi}`);
+  adim('320: panel dosyaları ilk açılıştan önce inmedi', !istekler.some((i) => /panel\.(js|css)/.test(i.url)));
+  adim('320: görüşme yokken yeni mesaj sorulmadı', !istekler.some((i) => i.url.includes('.poll')));
+  await goruntu(page, '320-kulakcik');
+
+  await kulakcik.click();
+  const panel = panelBul(page);
+  adim('320: panel açıldı', await bekle(panel));
+  await page.waitForTimeout(350);
+  const o = await page.evaluate(OLCUM);
+  olcuDenetle('320 ilk ekran', o);
+  adim('320: panel tam ekran', o.panel.join() === '0,0,320,568' && o.modal === 'true', o.panel.join());
+  adim('320: arkadaki sayfa kapalı', await page.evaluate(() => document.body.inert));
+  const gizlilik = page.getByRole('link', { name: /Gizlilik metni/ });
+  adim('320: gizlilik bağlantısı ilk mesajdan önce var', (await gizlilik.getAttribute('href')).endsWith('/gizlilik') && (await gizlilik.getAttribute('rel')).includes('noopener'));
+  adim('320: telefonda klavye kendiliğinden açılmaz', await page.evaluate(() => !document.querySelector('cronbi-destek').shadowRoot.activeElement?.matches('input, textarea')));
+  await goruntu(page, '320-ilk-ekran');
+
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  adim('320: boş mesaj gönderilmedi', !istekler.some((i) => i.url.includes('.start')) && (await page.getByText('Önce mesajınızı yazın.').isVisible()));
+
+  const damga = `d${Date.now()}`;
+  const ilk = `Merhaba ${damga} <img src=x onerror="window.__kotu=1">`;
+  await page.getByRole('textbox', { name: /Adınız/ }).fill('Ayşe <b>');
+  await yazmaYeri(page).fill(ilk);
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  adim('320: ilk mesaj ekibe ulaştı', (await bekle(page.getByText('Mesajınız ekibe ulaştı.'))) && (await page.getByText(ilk, { exact: true }).count()) === 1);
+  const konu = (await konular(damga))[0];
+  adim('320: kanalda konu açıldı', !!konu);
+  const satirlar = await oku(konu);
+  adim('320: konunun ilk mesajı ekibi uyarıyor', /ziyaretçi görür/.test(satirlar[0].text) && /not:/.test(satirlar[0].text));
+  adim('320: ziyaretçinin HTML metni Raven\'de yazı olarak duruyor', satirlar.some((s) => s.text.includes('&lt;img')) && !satirlar.some((s) => s.text.includes('<img')));
+
+  await ekipYaz(konu, '<p>not: iç bilgi ' + damga + '</p>');
+  await ekipYaz(konu, `<p>Selam, <a href="https://ornek.test/yardim">yardım sayfası</a> <a href="javascript:window.__kotu=1">kötü</a></p>`);
+  adim('320: ekibin yanıtı geldi', await bekle(page.getByText('Selam,')));
+  const icerik = await panel.innerText();
+  adim('320: "not:" mesajı ziyaretçide yok', !icerik.includes('iç bilgi'));
+  adim('320: yalnız ilk ad görünüyor', icerik.includes('Cem') && !icerik.includes('Destek1') && !icerik.includes('Cem Destek'));
+  const baglantilar = await page.evaluate(() => [...document.querySelector('cronbi-destek').shadowRoot.querySelectorAll('.mesaj a')].map((a) => [a.href, a.target, a.rel]));
+  adim('320: yalnız güvenli bağlantı kaldı', baglantilar.length === 1 && baglantilar[0][0] === 'https://ornek.test/yardim' && baglantilar[0][1] === '_blank' && baglantilar[0][2].includes('noopener'), JSON.stringify(baglantilar));
+
+  await yazmaYeri(page).fill('Teşekkürler');
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  adim('320: ikinci mesaj ekranda', await bekle(page.getByText('Teşekkürler', { exact: true })));
+  adim('320: mesaj kutusu boşaldı', (await yazmaYeri(page).inputValue()) === '');
+  await page.waitForTimeout(300);
+  adim('320: ikinci mesaj aynı konuya düştü', (await oku(konu)).some((s) => s.text.includes('Teşekkürler')));
+  olcuDenetle('320 görüşme', await page.evaluate(OLCUM));
+  adim('320: mesaj balonunun iç boşluğu var', await page.getByText('Teşekkürler', { exact: true }).evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft) >= 12));
+  await goruntu(page, '320-gorusme');
+
+  // Sayfa değişir, görüşme sürer.
+  await page.goto(SITE + '/iki', { waitUntil: 'load' });
+  await bekle(kulakcikBul(page));
+  await ekipYaz(konu, '<p>Kapalıyken yazdım</p>');
+  adim('320: panel kapalıyken okunmamış sayısı göründü', await bekle(page.getByRole('button', { name: /1 yeni mesaj/ }), 26000));
+  await goruntu(page, '320-okunmamis');
+  await kulakcikBul(page).click();
+  adim('320: başka sayfada görüşme sürdü', (await bekle(page.getByText('Kapalıyken yazdım'))) && (await page.getByText(ilk, { exact: true }).isVisible()));
+  const belirtec = await page.evaluate(() => JSON.parse(localStorage.getItem('cronbi-destek:deneme')));
+  adim('320: depoda mesaj metni yok', !JSON.stringify(await page.evaluate(() => ({ ...localStorage, ...sessionStorage }))).includes('Teşekkürler') && !!belirtec);
+  adim('320: anahtar hiçbir adreste yok', !istekler.some((i) => i.url.includes(belirtec.t)));
+
+  // Görüşmeyi bitirme.
+  await page.getByRole('button', { name: 'Görüşmeyi bitir' }).click();
+  await page.getByRole('button', { name: 'Evet, bitir' }).click();
+  adim('320: görüşme bitti', await bekle(page.getByText('Görüşme bitti.')));
+  adim('320: anahtar silindi', (await page.evaluate(() => localStorage.length)) === 0);
+  adim('320: ekip görüşmenin bittiğini gördü', (await oku(konu)).at(-1).text.includes('Ziyaretçi görüşmeyi bitirdi.'));
+  adim('320: HTML çalışmadı', await page.evaluate(() => !window.__kotu && !document.querySelector('cronbi-destek').shadowRoot.querySelector('img')));
+  adim('320: konsolda hata ve CSP uyarısı yok', hatalar.length === 0, hatalar.slice(0, 3).join(' || '));
+  await context.close();
+}
+
+async function digerTelefonlar() {
+  for (const [ad, g, y] of [['360', 360, 640], ['375', 375, 667], ['390', 390, 844], ['yatay', 568, 320], ['yatay 667', 667, 375]]) {
+    const { context, page, hatalar } = await ac('/', g, y, { hasTouch: true });
+    await kulakcikBul(page).click();
+    await bekle(panelBul(page));
+    await page.waitForTimeout(350);
+    const o = await page.evaluate(OLCUM);
+    olcuDenetle(ad, o);
+    adim(`${ad}: tam ekran`, o.panel.join() === `0,0,${g},${y}`, o.panel.join());
+    adim(`${ad}: konsolda hata yok`, hatalar.length === 0, hatalar[0]);
+    if (ad === '375' || ad === 'yatay') await goruntu(page, `${ad}-ilk-ekran`);
+    if (ad === '375') {
+      // Telefon döner: yazılan metin ve açık panel korunur.
+      await yazmaYeri(page).fill('Yarım kalan mesaj');
+      await page.setViewportSize({ width: 667, height: 375 });
+      adim('375: yön değişince metin ve odak korundu', (await yazmaYeri(page).inputValue()) === 'Yarım kalan mesaj' && await page.evaluate(() => document.querySelector('cronbi-destek').shadowRoot.activeElement?.tagName === 'TEXTAREA'));
+      // Ekran klavyesi yerine geçen kısa görünüm.
+      await page.setViewportSize({ width: 375, height: 300 });
+      await page.waitForTimeout(150);
+      const k = await page.evaluate(OLCUM);
+      adim('375: klavye açıkken yazma yeri görünür', k.yazAlt <= 300, `${k.yazAlt}`);
+    }
+    await context.close();
+  }
+}
+
+async function genisEkran() {
+  const { context, page, hatalar } = await ac('/', 1280, 800);
+  const kulakcik = kulakcikBul(page);
+  await bekle(kulakcik);
+  await kulakcik.click();
+  await bekle(panelBul(page));
+  await page.waitForTimeout(350);
+  const o = await page.evaluate(OLCUM);
+  olcuDenetle('1280', o);
+  adim('1280: panel sağ altta ve sayfa açık', o.panel[2] < 1280 && o.panel[2] > 1230 && o.panel[3] < 800 && o.panel[0] > 800 && o.modal !== 'true' && !(await page.evaluate(() => document.body.inert)), o.panel.join());
+  adim('1280: odak yazma yerinde', await page.evaluate(() => document.querySelector('cronbi-destek').shadowRoot.activeElement?.tagName === 'TEXTAREA'));
+  await goruntu(page, '1280-ilk-ekran');
+  const damga = `g${Date.now()}`;
+  await yazmaYeri(page).fill(`Soru ${damga}`);
+  await page.keyboard.press('Enter');
+  adim('1280: Enter gönderdi', (await bekle(page.getByText('Mesajınız ekibe ulaştı.'))) && (await page.getByText(`Soru ${damga}`, { exact: true }).count()) === 1);
+  const konu = (await konular(damga))[0];
+  const { name } = await ekipYaz(konu, '<p>Yanlış bilgi</p>');
+  await bekle(page.getByText('Yanlış bilgi'));
+  await goruntu(page, '1280-gorusme');
+  await raven('frappe.client.set_value', { doctype: 'Raven Message', name, fieldname: 'text', value: '<p>not: yanlış bilgi</p>' });
+  adim('1280: nota çevrilen mesaj ziyaretçiden kalktı', await page.getByText('Yanlış bilgi').waitFor({ state: 'hidden', timeout: 9000 }).then(() => true, () => false));
+
+  // İkinci sekme aynı görüşmeyi sürdürür.
+  const ikinci = await context.newPage();
+  await ikinci.goto(SITE + '/iki', { waitUntil: 'load' });
+  await kulakcikBul(ikinci).click();
+  adim('1280: ikinci sekme aynı görüşmeyi gösterdi', await bekle(ikinci.getByText(`Soru ${damga}`, { exact: true })));
+  await ikinci.close();
+  adim('1280: konsolda hata yok', hatalar.length === 0, hatalar[0]);
+  await context.close();
+
+  const tablet = await ac('/', 768, 1024, { hasTouch: true });
+  await kulakcikBul(tablet.page).click();
+  await bekle(panelBul(tablet.page));
+  await tablet.page.waitForTimeout(350);
+  const t = await tablet.page.evaluate(OLCUM);
+  olcuDenetle('768', t);
+  adim('768: panel tam ekran değil', t.panel[0] > 0 && t.modal !== 'true', t.panel.join());
+  await goruntu(tablet.page, '768-ilk-ekran');
+  // Sınır: 599 tam ekran, 600 ve 601 yan panel.
+  for (const [g, tam] of [[599, true], [600, false], [601, false]]) {
+    await tablet.page.setViewportSize({ width: g, height: 1024 });
+    await tablet.page.waitForTimeout(50);
+    adim(`${g}: ${tam ? 'tam ekran' : 'yan panel'}`, (await tablet.page.evaluate(OLCUM)).modal === String(tam));
+  }
+  await tablet.context.close();
+}
+
+async function klavyeVeHareket() {
+  const { context, page } = await ac('/', 1280, 800);
+  const kulakcik = kulakcikBul(page);
+  await bekle(kulakcik);
+  // Safari ailesi düğmeye Tab ile gitmez, Option+Tab ile gider. Bu, macOS'in kendi ayarıdır.
+  const TAB = motorAdi === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const odak = () => page.evaluate(() => {
+    const e = document.querySelector('cronbi-destek').shadowRoot.activeElement;
+    if (!e) return null;
+    const s = getComputedStyle(e), a = getComputedStyle(e, '::after');
+    return { ad: e.getAttribute('aria-label') || e.innerText || e.tagName, cevre: s.outlineStyle !== 'none' || /inset|0px 0px 0px [1-9]/.test(s.boxShadow), cizgi: (a.content !== 'none' && a.content !== 'normal' && parseFloat(a.height) >= 3) || parseFloat(s.borderBottomWidth) >= 3 || (s.textDecorationLine.includes('underline') && parseFloat(s.textDecorationThickness) >= 3) };
+  });
+  await kulakcik.focus();
+  adim('klavye: Tab olmadan işaret yok', !(await odak()).cizgi);
+  for (let i = 0; i < 12 && !(await odak())?.ad.startsWith('Canlı'); i++) await page.keyboard.press(TAB);
+  await page.keyboard.press('Shift+' + TAB); await page.keyboard.press(TAB);
+  let d = await odak();
+  adim('klavye: kulakçıkta çevrelemeyen işaret var', d?.cizgi && !d.cevre, JSON.stringify(d));
+  await page.keyboard.press('Enter');
+  await bekle(panelBul(page));
+  await page.waitForTimeout(350);
+  const durak = [];
+  for (let i = 0; i < 3 && !(await odak())?.ad.startsWith('Kapat'); i++) await page.keyboard.press('Shift+' + TAB);
+  for (let i = 0; i < 6; i++) { const x = await odak(); if (x) durak.push(x); await page.keyboard.press(TAB); }
+  adim('klavye: panelde her durakta işaret var, çevre halkası yok', durak.length >= 4 && durak.every((x) => x.cizgi && !x.cevre), durak.filter((x) => !x.cizgi || x.cevre).map((x) => x.ad).join() || `${durak.length} durak`);
+  await page.getByRole('button', { name: 'Kapat' }).focus();
+  await goruntu(page, '1280-klavye-dugme');
+  await yazmaYeri(page).focus();
+  await goruntu(page, '1280-klavye-alan');
+  await page.keyboard.press('Escape');
+  adim('klavye: Escape kapattı ve odak kulakçığa döndü', await panelBul(page).waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false) && (await odak())?.ad.startsWith('Canlı'));
+  await page.mouse.click(300, 400);
+  adim('klavye: işaretçi göstergeyi kapattı', await page.evaluate(() => !document.querySelector('cronbi-destek').shadowRoot.querySelector('[data-klavye]')));
+  const h = await page.evaluate(() => ['.kulakcik', '.panel'].map((s) => { const x = getComputedStyle(document.querySelector('cronbi-destek').shadowRoot.querySelector(s)); return [x.transitionDuration, x.transitionTimingFunction, x.transitionProperty, x.transitionDelay]; }));
+  adim('hareket: süre pozitif, eğri onaylı', h.every((x) => x[0].split(',').every((v) => parseFloat(v) > 0) && x[1].split(/,(?=\s*[a-z])/).every((e) => e.trim() === 'cubic-bezier(0.65, 0, 0.35, 1)') && !x[2].includes('all') && x[3].split(',').every((v) => parseFloat(v) === 0)), JSON.stringify(h));
+  // Hızlı aç-kapa: son istek geçerli olur.
+  await page.evaluate(() => { CronbiDestek.ac(); CronbiDestek.kapat(); CronbiDestek.ac(); });
+  await page.waitForTimeout(500);
+  adim('hareket: hızlı aç ve kapa son durumu korudu', await panelBul(page).isVisible());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  adim('hareket: az hareket tercihinde geçiş yok', await page.evaluate(() => getComputedStyle(document.querySelector('cronbi-destek').shadowRoot.querySelector('.panel')).transitionDuration.split(',').every((v) => parseFloat(v) === 0)));
+  await page.evaluate(() => CronbiDestek.kapat());
+  adim('hareket: az hareket tercihinde kapanma çalıştı', await panelBul(page).waitFor({ state: 'hidden', timeout: 2000 }).then(() => true, () => false));
+  if (motorAdi === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await kulakcik.focus();
+    const halka = () => kulakcik.evaluate((e) => getComputedStyle(e).outlineStyle + ' ' + getComputedStyle(e).outlineWidth);
+    const once = await halka();
+    await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+    adim('yüksek karşıtlık: halka yalnız klavye modunda var', once.startsWith('none') && (await halka()) === 'solid 2px', `${once} -> ${await halka()}`);
+  }
+  await context.close();
+}
+
+async function siteBaglantisi() {
+  // İşletim sistemi koyu tema ister, "koyu" kendisi seçilir, site değişkenleri uygulanır.
+  for (const [ad, yol, renk, koyu] of [['sistem koyu', '/', 'dark', true], ['data-tema koyu', '/koyu', 'light', true], ['data-tema acik', '/degisken', 'dark', false]]) {
+    const { context, page } = await ac(yol, 375, 667, { colorScheme: renk });
+    await bekle(kulakcikBul(page));
+    const yer = await kulakcikBul(page).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+    await kulakcikBul(page).click();
+    await bekle(panelBul(page));
+    await page.waitForTimeout(350);
+    const isik = await page.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.querySelector('cronbi-destek').shadowRoot.querySelector('.panel')).backgroundColor; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return (d[0] + d[1] + d[2]) / 3; });
+    adim(`${ad}: zemin doğru`, koyu ? isik < 80 : isik > 200, `${isik}`);
+    olcuDenetle(ad, await page.evaluate(OLCUM));
+    await goruntu(page, `375-${ad.replace(/ /g, '-')}`);
+    if (yol === '/degisken') {
+      const s = await page.evaluate(() => { const k = document.querySelector('cronbi-destek').shadowRoot, t = getComputedStyle(k.querySelector('.kulakcik')), p = getComputedStyle(k.querySelector('.panel')); return { renk: t.backgroundColor, katman: t.zIndex, panel: p.zIndex, kose: t.borderTopLeftRadius, yazi: p.fontFamily }; });
+      adim('site değişkenleri: renk, iki katman, yer, köşe ve yazı', s.renk === 'rgb(120, 20, 60)' && s.katman === '40' && s.panel === '900' && Math.abs(yer - 667 * 0.3) < 2 && s.kose === '4px' && s.yazi.startsWith('Georgia'), JSON.stringify(s));
+      await page.setViewportSize({ width: 320, height: 300 });
+      await page.evaluate(() => { CronbiDestek.kapat(); document.documentElement.style.setProperty('--cronbi-destek-dikey', '95%'); });
+      await panelBul(page).waitFor({ state: 'hidden' });
+      adim('site değişkenleri: alt boşluk korunur', await kulakcikBul(page).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight - 80 + 1));
+    }
+    await context.close();
+  }
+
+  const kendi = await ac('/kendi', 1280, 800);
+  await kendi.page.waitForFunction(() => window.olaylar?.some((o) => o.hazir), null, { timeout: 9000 }).catch(() => {});
+  adim('kendi düğmesi: hazır olayı geldi, kulakçık yok', (await kendi.page.evaluate(() => JSON.stringify(olaylar.at(-1)))) === '{"hazir":true,"acik":false,"okunmamis":0}' && (await kendi.page.getByRole('button', { name: /Live support/ }).count()) === 0);
+  await kendi.page.locator('#kendi').click();
+  adim('kendi düğmesi: panel İngilizce açıldı', await bekle(kendi.page.getByRole('dialog', { name: 'Live support' })));
+  adim('kendi düğmesi: açık olayı geldi', await kendi.page.evaluate(() => olaylar.at(-1).acik));
+  await kendi.page.keyboard.press('Escape');
+  adim('kendi düğmesi: odak sitenin düğmesine döndü', await kendi.page.evaluate(() => document.activeElement.id === 'kendi' && !olaylar.at(-1).acik));
+  await kendi.page.evaluate(() => CronbiDestek.kaldir());
+  adim('kaldir: iz bırakmadı', await kendi.page.evaluate(() => !document.querySelector('cronbi-destek') && !olaylar.at(-1).hazir));
+  adim('kendi düğmesi: konsolda hata yok', kendi.hatalar.length === 0, kendi.hatalar[0]);
+  await kendi.context.close();
+
+  const ar = await ac('/ar', 375, 667);
+  const arTus = ar.page.getByRole('button', { name: /^Live support/ });
+  adim('Arapça: İngilizce metin, kulakçık sol kenarda', (await bekle(arTus)) && await arTus.evaluate((e) => { const s = getComputedStyle(e); return e.getBoundingClientRect().left === 0 && s.borderTopLeftRadius === '0px' && parseFloat(s.borderTopRightRadius) > 0; }));
+  await goruntu(ar.page, '375-arapca-kulakcik');
+  await ar.context.close();
+
+  // Bu sayfada istekler yakalanmaz. Tarayıcı kendi CORS ön isteğini gerçekten yapar.
+  const modul = await ac('/modul', 375, 667, { dogrudan: true });
+  await kulakcikBul(modul.page).click();
+  adim('type=module: panel açıldı', await bekle(panelBul(modul.page)));
+  await yazmaYeri(modul.page).fill('Modül denemesi');
+  await modul.page.getByRole('button', { name: 'Gönder' }).click();
+  adim('type=module: gerçek CORS ile mesaj ulaştı', (await bekle(modul.page.getByText('Mesajınız ekibe ulaştı.'))) && modul.hatalar.length === 0, modul.hatalar[0]);
+  await modul.context.close();
+
+  for (const yol of ['/kapali', '/yok', '/ulasilmaz']) {
+    const { context, page, hatalar } = await ac(yol, 375, 667);
+    await page.waitForTimeout(1200);
+    // Ulaşılamayan adreste tarayıcı kendi ağ hatasını yazar. Bunu hiçbir betik susturamaz.
+    const bizim = hatalar.filter((h) => yol !== '/ulasilmaz' || !/ERR_|Failed to load|Could not connect|access control|due to|Fetch API/i.test(h));
+    adim(`${yol}: hiçbir şey görünmedi ve hata yok`, (await page.evaluate(() => { const e = document.querySelector('cronbi-destek'); return !e || !e.shadowRoot.querySelector('button')?.checkVisibility(); })) && bizim.length === 0, bizim[0]);
+    await context.close();
+  }
+}
+
+async function soruSikligi() {
+  const sira = `s${Date.now()}`;
+  const { context, page, istekler } = await ac('/', 1280, 800);
+  await kulakcikBul(page).click();
+  await yazmaYeri(page).fill(`Sıklık ${sira}`);
+  await page.keyboard.press('Enter');
+  await bekle(page.getByText('Mesajınız ekibe ulaştı.'));
+  const say = async (ms) => { const bas = Date.now(); await page.waitForTimeout(ms); return istekler.filter((i) => i.url.includes('.poll') && i.an >= bas).length; };
+  const acik = await say(13000);
+  adim('sıklık: açık panel yaklaşık 4 saniyede bir sorar', acik >= 2 && acik <= 4, `13 saniyede ${acik}`);
+  await page.keyboard.press('Escape');
+  const kapali = await say(13000);
+  adim('sıklık: kapalı panel daha seyrek sorar', kapali <= 1, `13 saniyede ${kapali}`);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.evaluate(() => CronbiDestek.ac());
+  const gizli = await say(6000);
+  adim('sıklık: sayfa gizliyken sormaz', gizli === 0, `${gizli}`);
+
+  // Bağlantı kesilir: mesaj kaybolmaz, ziyaretçi yeniden dener, mesaj bir kez gider.
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(500);
+  await context.setOffline(true);
+  const damga = `k${Date.now()}`;
+  const konu = (await konular(sira))[0];
+  await yazmaYeri(page).fill(damga);
+  await page.keyboard.press('Enter');
+  adim('kesinti: gönderilemedi yazısı ve yeniden dene düğmesi var', await bekle(page.getByRole('button', { name: 'Yeniden gönder' }), 14000));
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Yeniden gönder' }).click();
+  await page.getByText('Gönderiliyor…').waitFor({ state: 'hidden', timeout: 9000 }).catch(() => {});
+  const giden = konu ? (await oku(konu)).filter((m) => m.text.includes(damga)).length : -1;
+  const ekranda = await page.getByText(damga, { exact: true }).count();
+  adim('kesinti: mesaj bir kez gitti', giden === 1 && ekranda === 1, `Raven ${giden}, ekran ${ekranda}`);
+  await context.close();
+}
+
+const isler = { telefonYolculugu, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi };
+const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
+// Bölümler birbirinden bağımsızdır ve birlikte çalışır.
+await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));
+await browser.close();
+sunucu.close();
+console.log(`SONUC ${motorAdi}: ${gecen} geçti, ${kalan} kaldı`);
+process.exit(kalan ? 1 : 0);

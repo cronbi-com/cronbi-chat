@@ -9,8 +9,8 @@ Two steps:
    that lives one hour. The code cannot be used again.
 
 A person is matched by e-mail address. The e-mail must already be a user of
-this site and must be on the source's own list. No account is ever created
-here. Site administrators are never signed in this way.
+this site and must be a member of one of the source's sign-on channels in Raven
+(`membership.py`). No account is ever created here. Site administrators are never signed in this way.
 
 The code travels only in request and response bodies, never in an address. The
 session token then travels in the `Authorization` header. Both are stored here
@@ -36,6 +36,7 @@ from frappe.utils import get_datetime, now_datetime
 from cronbi_chat.bridge import auth
 from cronbi_chat.bridge.receiver import EVENT_ID
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
+from cronbi_chat.sso import membership
 
 PURPOSE = "sso.issue"
 MAX_BODY_BYTES = 4 * 1024
@@ -304,13 +305,11 @@ def _parse(body: bytes, request_id: str) -> dict:
 
 def _allowed_user(source, email: str) -> str | None:
 	"""The user name behind the e-mail, if this source may sign that person in."""
-	listed = {row.user.lower(): row.user for row in source.sso_users}
-	user = listed.get(email.lower())
-	if not user or not frappe.db.exists("User", user):
+	# The stored spelling of the name. The comparison in the database ignores letter case.
+	user = frappe.db.get_value("User", email, "name")
+	if not user or user == "Administrator" or set(BLOCKED_ROLES) & set(frappe.get_roles(user)):
 		return None
-	if user == "Administrator" or set(BLOCKED_ROLES) & set(frappe.get_roles(user)):
-		return None
-	return user
+	return user if membership.may_sign_in(source.name, user) else None
 
 
 def _is_active(user: str) -> bool:

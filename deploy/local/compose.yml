@@ -39,9 +39,11 @@ services:
     volumes:
       - db-data:/var/lib/mysql
 
+  # Önbellek diske yazılmaz. Yazılsaydı disk dolunca Redis yazmayı keser ve site 500 verirdi.
   redis-cache:
     image: redis:7.4-alpine
     restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
 
   redis-queue:
     image: redis:7.4-alpine

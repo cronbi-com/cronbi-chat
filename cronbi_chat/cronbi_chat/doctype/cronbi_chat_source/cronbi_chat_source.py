@@ -64,11 +64,7 @@ class CronbiChatSource(Document):
 		self._validate_keys()
 		self._validate_origins()
 
-		listed = set()
-		for row in list(self.sso_users):
-			if row.user in listed:
-				self.remove(row)
-			listed.add(row.user)
+		self._validate_sign_on_channels()
 
 		projects = []
 		for row in self.routes:
@@ -136,6 +132,27 @@ class CronbiChatSource(Document):
 			if origin not in origins:
 				origins.append(origin)
 		self.allowed_origins = "\n".join(origins)
+
+	def _validate_sign_on_channels(self):
+		listed = set()
+		for row in list(self.sso_channels):
+			if row.channel in listed:
+				self.remove(row)
+				continue
+			listed.add(row.channel)
+			channel = frappe.db.get_value(
+				"Raven Channel", row.channel, ["type", "is_thread", "is_direct_message"], as_dict=True
+			)
+			# People can join any other kind of channel by themselves.
+			if not channel or channel.type != "Private" or channel.is_thread or channel.is_direct_message:
+				frappe.throw(_("Sign-on channel {0} must be a private channel").format(row.channel))
+			other = frappe.db.get_value(
+				"Cronbi Chat SSO Channel",
+				{"channel": row.channel, "parenttype": self.doctype, "parent": ["!=", self.name or ""]},
+				"parent",
+			)
+			if other:
+				frappe.throw(_("Channel {0} already opens the panel of {1}").format(row.channel, other))
 
 	def _is_placeholder(self, value: str | None) -> bool:
 		# Frappe shows a saved password as asterisks. On a saved record that

@@ -6,8 +6,8 @@ was opened from a panel must not be that strong. So for those tokens:
 
 - only the chat methods and chat files can be reached, everything else is
   refused, and
-- on every request the person must still be allowed: still on the source's
-  list, still active, the source still on, and not a site administrator.
+- on every request the person must still be allowed: still a member
+  of a sign-on channel, still active, the source still on, and not a site administrator.
 
 Tokens of other clients, such as the Raven mobile app, are not touched.
 """

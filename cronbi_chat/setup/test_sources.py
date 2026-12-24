@@ -88,35 +88,33 @@ class TestSources(IntegrationTestCase):
 			sources.apply(source_config(signing_key="kisa"))
 
 	def test_new_source_can_be_set_up_for_single_sign_on(self):
-		config = source_config(
-			sso={
-				"enabled": 1,
-				"allowed_origins": ["https://panel.a-sirketi.example"],
-				"users": ["destek1@ornek.test", "Destek1@Ornek.TEST"],
-			}
+		channel = {"workspace": "Test Helpdesk", "channel": "a sirketi crm"}
+		sources.apply(
+			source_config(
+				sso={"enabled": 1, "allowed_origins": ["https://panel.a-sirketi.example"], "channels": [channel, channel]}
+			)
 		)
-		sources.apply(config)
 
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
 		self.assertEqual(source.sso_enabled, 1)
 		self.assertEqual(source.origins(), ["https://panel.a-sirketi.example"])
-		self.assertEqual([row.user for row in source.sso_users], ["destek1@ornek.test"])
+		self.assertEqual([row.channel for row in source.sso_channels], ["test-helpdesk-a-sirketi-crm"])
 
-	def test_person_without_an_account_cannot_be_listed_for_single_sign_on(self):
-		config = source_config(sso={"enabled": 1, "allowed_origins": [], "users": ["yok@ornek.test"]})
-		with self.assertRaises(frappe.ValidationError) as caught:
-			sources.apply(config)
-		self.assertIn("yok@ornek.test", str(caught.exception))
-		self.assertFalse(frappe.db.exists("User", "yok@ornek.test"))
+	def test_an_old_person_list_stops_with_a_clear_error(self):
+		with self.assertRaises(frappe.ValidationError):
+			sources.apply(source_config(sso={"enabled": 1, "allowed_origins": [], "users": ["destek1@ornek.test"]}))
+		self.assertFalse(frappe.db.exists("Cronbi Chat Source", "a-sirketi"))
 
-	def test_changed_sign_on_list_is_reported_for_an_existing_source(self):
-		sources.apply(source_config(sso={"enabled": 1, "allowed_origins": [], "users": ["destek1@ornek.test"]}))
-		report = sources.apply(
-			source_config(sso={"enabled": 1, "allowed_origins": [], "users": ["destek1@ornek.test", "saha1@ornek.test"]})
-		)
+	def test_changed_sign_on_channels_are_reported_for_an_existing_source(self):
+		def with_channels(*names):
+			channels = [{"workspace": "Test Helpdesk", "channel": name} for name in names]
+			return source_config(sso={"enabled": 1, "allowed_origins": [], "channels": channels})
+
+		sources.apply(with_channels("a sirketi crm"))
+		report = sources.apply(with_channels("a sirketi crm", "b sirketi crm"))
 		self.assertIn({"source": "a-sirketi", "field": "sso"}, report["differs"])
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		self.assertEqual([row.user for row in source.sso_users], ["destek1@ornek.test"])
+		self.assertEqual([row.channel for row in source.sso_channels], ["test-helpdesk-a-sirketi-crm"])
 
 	def test_unknown_channel_stops_with_a_clear_error(self):
 		config = source_config()

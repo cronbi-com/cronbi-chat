@@ -1,7 +1,7 @@
 import json
 import time
-from unittest.mock import patch
 from datetime import timedelta
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -9,6 +9,7 @@ from frappe.utils import add_to_date, get_datetime, now_datetime
 
 from cronbi_chat.bridge import signature
 from cronbi_chat.bridge.test_receiver import BOT, KEY_A, KEY_B, channel_id
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import stored_key
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
 from cronbi_chat.sso import exchange
@@ -285,7 +286,7 @@ class TestExchange(IntegrationTestCase):
 		frappe.set_user("Guest")
 
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		self.assertEqual(source.get_password("previous_signing_key"), KEY_A)
+		self.assertEqual(stored_key(source.name, "previous_signing_key"), KEY_A)
 		self.assertGreater(get_datetime(source.previous_key_valid_until), now_datetime())
 		self.assertIn("code", self.issue(request_id="r-old-1", key=KEY_A))
 		self.assertIn("code", self.issue(request_id="r-new-1", key=new_key))
@@ -309,7 +310,7 @@ class TestExchange(IntegrationTestCase):
 		source.save(ignore_permissions=True)
 
 		source = frappe.get_doc("Cronbi Chat Source", "a-sirketi")
-		self.assertFalse(source.get_password("previous_signing_key", raise_exception=False))
+		self.assertFalse(stored_key(source.name, "previous_signing_key"))
 		frappe.set_user("Guest")
 		self.assert_issue_refused(401, "unauthorized", request_id="r-old-3", key=KEY_A)
 

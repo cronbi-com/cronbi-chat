@@ -36,6 +36,13 @@ after_migrate = [
 	"cronbi_chat.setup.live_sites.apply_on_migrate",
 ]
 
+# The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.
+website_redirects = [{"source": "/", "target": "/raven", "redirect_http_status": 302}]
+# After signing in as well. A manager opens /desk by typing it.
+role_home_page = {"Raven User": "raven"}
+# Raven's "add people" window works for a chat manager too.
+override_whitelisted_methods = {"raven.api.raven_users.invite_user": "cronbi_chat.people.invite_user"}
+
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.
 	"Raven Channel Member": {

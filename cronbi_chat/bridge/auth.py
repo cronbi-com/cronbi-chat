@@ -9,6 +9,7 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from cronbi_chat.bridge import signature
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import stored_key
 
 
 def load_source(source_key: str):
@@ -26,13 +27,11 @@ def signing_keys(source) -> list[str]:
 	with an end time, change the key on the other site, then let the old one
 	run out.
 	"""
-	keys = [source.get_password("signing_key")]
+	keys = [stored_key(source.name, "signing_key")]
 	until = source.previous_key_valid_until
 	if until and get_datetime(until) > now_datetime():
-		previous = source.get_password("previous_signing_key", raise_exception=False)
-		if previous:
-			keys.append(previous)
-	return keys
+		keys.append(stored_key(source.name, "previous_signing_key"))
+	return [key for key in keys if key]
 
 
 def authenticate(headers: Mapping[str, str], body: bytes, now: float | None = None):

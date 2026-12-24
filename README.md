@@ -11,6 +11,7 @@ Raven açık kaynak bir ekip sohbeti uygulamasıdır. Cronbi Chat, Raven'in yan�
 3. Bir paneldeki kişiyi ikinci parola sormadan sohbete sokar. Buna tek oturum denir.
 4. Sohbete AI yardımı ekler. Örneğin bir destek talebini özetler.
 5. Mesaj yazarken “/” ile bağlı sitedeki ürünü mesaja ekler.
+6. Sitenin kök adresini Raven'e yönlendirir. Bu yüzden uygulamayı yalnız sohbet sitesine kurun.
 
 Uygulama Raven'i değiştirmez. Raven ayrı kurulur ve ayrı güncellenir.
 
@@ -51,7 +52,7 @@ Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 | `docs/CANLI-DESTEK.md` | Web sitesindeki canlı destek nasıl açılır ve çalışır? |
 | `docs/URUN-SECIMI.md` | Mesaja “/” ile ürün nasıl eklenir? |
 | `docs/AI-ONERI.md` | AI özellikleri ve kuralları |
-| `docs/YAYIN-NOTU.md` | Canlıya alma adımları ve zamanlayıcının hazır işleri |
+| `docs/YAYIN-NOTU.md` | “Kurulum sabahı” listesi, canlıya alma adımları ve zamanlayıcının hazır işleri |
 | `docs/DEVIR.md` | İşin durumu: biten, kalan ve test sonuçları |
 | `frontend/README.md` | Panele gömülen sohbet modülü |
 | `docs/PLAN-48-SAAT.md` | Sohbet tarafının 48 saatlik planı ve ölçütleri |

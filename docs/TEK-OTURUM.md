@@ -41,11 +41,13 @@ Kişi e-posta adresiyle eşleşir. Ayrı bir kimlik numarası yoktur.
 
 Kişi ve yetki tek yerden yönetilir. O yer Raven'deki kanal üyeliğidir.
 
-Her kaynak kaydında bir “Sign-On Channels” tablosu vardır. Bu tablodaki kanallara giriş kanalı denir.
+Her kaynak kaydında bir “Giriş kanalları” tablosu vardır. İngilizce adı “Sign-On Channels” adıdır. Bu tablodaki kanallara giriş kanalı denir.
 
 - Giriş kanalına üye olan kişi o panelden sohbete girer.
 - Kanaldan çıkarılan kişi artık o panelden giremez.
-- Giriş kanalı “Private” türünde olmalıdır. Bir kanal yalnız bir kaynağın giriş kanalı olur.
+- Giriş kanalı “Private” türünde olmalıdır.
+- Bir kanal normalde yalnız bir kaynağın giriş kanalı olur.
+- Sistem yöneticisi bir kanalı iki panele birden açabilir. Bunun için satırdaki “Başka panelle ortak” kutusunu işaretler. Sohbet yöneticisi bu kutuyu değiştiremez.
 - Giriş kanalına kişiyi yalnız sohbet yöneticisi ekler. Yönetici bunu sohbet sitesinde yapar.
 - Panelden açılan oturum giriş kanalına kişi ekleyemez.
 - Kanal bir kaynağa bağlanınca ekran o anda kimlerin girebildiğini yazar. Yönetici bu adları okumalıdır.
@@ -130,17 +132,19 @@ Kayıt türünün adı “Cronbi Chat SSO Code” adıdır.
 
 ## Anahtar değiştirme adımları
 
+Bu işi sistem yöneticisi yapar. Sohbet yöneticisi anahtar alanını görmez. Kayıtlı anahtarı ekrandan kimse okuyamaz.
+
 1. Yönetici sohbet sitesinde kaynak kaydını açar.
-2. Yönetici yeni anahtarı “Signing Key” alanına yazar ve kaydı kaydeder.
+2. Yönetici yeni anahtarı “İmza anahtarı” alanına yazar ve kaydı kaydeder.
 3. Sohbet sitesi eski anahtarı kendiliğinden 1 saat daha geçerli tutar.
 4. CRM sitesinin yöneticisi bu 1 saat içinde yeni anahtarı CRM sitesine yazar.
 5. Süre bitince eski anahtar geçersiz olur. Sohbet sitesi eski anahtarı sonraki kayıtta siler.
 
-Yönetici süreyi “Previous Key Valid Until” alanından uzatabilir. Süre en çok 7 gün olabilir.
+Yönetici süreyi “Önceki anahtarın son geçerlilik zamanı” alanından uzatabilir. Süre en çok 7 gün olabilir.
 
 ## Sohbet sitesinin kendi adresi
 
-Bu adreste Raven doğrudan çalışır. Bu adreste giriş yapan kişi Raven'e de giriş yapmış olur.
+Bu adreste Raven doğrudan çalışır. Kök adres ve giriş ekranı kişiyi Raven'e götürür. Bu adreste giriş yapan kişi Raven'e de giriş yapmış olur.
 
 ## Yazılan ve yazılmayan parçalar
 

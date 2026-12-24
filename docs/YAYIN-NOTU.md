@@ -4,12 +4,122 @@ Bu not, sohbet sitesini canlıya alacak ekip içindir. Bu depodan hiçbir şey c
 
 Notta kişi adı yoktur. Görevler rol adıyla yazılmıştır.
 
+## Kurulum sabahı
+
+Adımları sırayla yapın. Bir adımın sonucu farklıysa sonraki adıma geçmeyin.
+
+Komutları yayın sorumlusu sunucudaki bench klasöründe çalıştırır. Başka bir rolün işi adımda yazar.
+
+**1. Depodaki dalı denetleyin.** Bu not `main` dalında duruyorsa dal hazırdır. Durmuyorsa önce dal birleştirilir.
+
+**2. Press'te site açın.** Site adı `chat.cronbi.com` olsun. Frappe sürümü en az 16.68.0 olsun. Ayrıntılar “Kurulum adımları” bölümündedir.
+
+**3. Siteye yalnız iki uygulama kurun.** Önce `raven`, sonra `cronbi_chat` kurun. Sonra listeyi okuyun.
+
+```bash
+bench --site chat.cronbi.com list-apps
+```
+
+Listede yalnız `frappe`, `raven` ve `cronbi_chat` görünmelidir.
+
+**4. Kanalları ve kişileri kurun.**
+
+```bash
+bench --site chat.cronbi.com migrate
+```
+
+Çıktıda “Cronbi Chat channel structure: applied for 12 people” satırı görünmelidir. Komut kimseye e-posta göndermez.
+
+**5. Kurulum sihirbazlarını bitirin.**
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.structure.complete_site_setup --kwargs '{"site": {}}'
+```
+
+Son satırda `"frappe": "completed"` ve `"raven": "completed"` yazmalıdır.
+
+**6. Sitenin adresini denetleyin.**
+
+```bash
+bench --site chat.cronbi.com execute frappe.utils.get_url
+```
+
+Komut `https://chat.cronbi.com` yazmalıdır. Başka adres yazarsa Press'te sitenin ana adresini düzeltin.
+
+**7. Panellerin kaynaklarını kurun.** Komut üç kaynak açar: `segika`, `istoc` ve `thoptan`. iStoc ve Thoptan ayrı sitelerdir. Bu yüzden her birinin kaynağı ve anahtarı ayrıdır.
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.sources.prepare --kwargs '{"folder": "/home/frappe/anahtar"}'
+```
+
+`created` listesinde kaynak adları görünmelidir. Her kaynağın anahtarı `/home/frappe/anahtar` klasöründe ayrı bir dosyadadır. Anahtar ekrana yazılmaz.
+
+**8. CRM sitelerinin ayarını girin.** Bu adımı her CRM sitesinin sistem yöneticisi yapar.
+
+1. O sitenin anahtar dosyasını açın. Örneğin Segika'nın dosyası `segika.txt` dosyasıdır.
+2. CRM sitesinde “SP Sohbet Ayarlari” kaydını açın.
+3. Dosyadaki değerleri aynı adlı alanlara yazın ve kaydı kaydedin.
+4. CRM sitesinin `sp_on_yuz_adresi` ayarını denetleyin. Değer, dosyadaki ilk panel adresi olmalıdır.
+
+Bu adımdan sonra giriş kanalının üyesi panelde sohbeti görmelidir.
+
+**9. Anahtar dosyalarını silin.** Önce bütün CRM sitelerinde sekizinci adımı bitirin. Press yeni sürümde kabı değiştirirse dosyalar kaybolur. Anahtar kaybolursa “Anahtar değiştirme adımları” bölümünü uygulayın. O bölüm `docs/TEK-OTURUM.md` dosyasındadır.
+
+```bash
+rm -r /home/frappe/anahtar
+```
+
+**10. Kişilerin girişini hazırlayın.** İlk 12 hesabın parolası yoktur. Panelden giren kişi parola istemez. `chat.cronbi.com` adresinden giren kişi parola ister. Bunun için iki yol vardır:
+
+- Sistem yöneticisi sitede giden e-posta hesabı açar. Kişi giriş ekranında “Şifrenizi mi unuttunuz?” bağlantısına basar.
+- Sistem yöneticisi kişinin kullanıcı kaydını açar ve parola yazar.
+
+**11. Siteyi deneyin.**
+
+| Deneme | Beklenen sonuç |
+|---|---|
+| Girişsiz kişi `https://chat.cronbi.com` adresini açar. | Giriş ekranı açılır. |
+| Kişi giriş yapar. | Raven açılır. `/desk` açılmaz. |
+| Kişi bir kanala mesaj yazar. | Mesaj kanalda görünür. |
+| Kişi panelde sohbeti açar. | Aynı kanal ve aynı mesaj görünür. |
+| CRM'de bir deneme talebi açılır. | Bildirim ilgili Helpdesk kanalına düşer. |
+
+## Bu sitede ne var?
+
+Sitede yalnız Raven ve Cronbi Chat uygulamaları vardır. Frappe bu iki uygulamanın temelidir. Bu siteye CRM, ERPNext ya da başka uygulama kurmayın.
+
+- Sitenin kök adresi Raven'i açar.
+- Girişten sonra da Raven açılır.
+- Sohbet yöneticisi yönetim ekranını elle açar. Adres `https://chat.cronbi.com/desk/cronbi-chat-source` adresidir.
+
+## Test siteleri
+
+Test sitesinin veritabanı ayrıdır. Bu yüzden test sitesine ayrı kaynak ve ayrı anahtar verin. Test adresini canlı kaynağa eklemeyin.
+
+| Test sitesi | Kaynak adı |
+|---|---|
+| `https://alpha.istoc.com` | `istoc-test` |
+| `https://alpha.thoptan.com` | `thoptan-test` |
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.sources.prepare --kwargs '{"folder": "/home/frappe/anahtar", "names": ["istoc-test", "thoptan-test"]}'
+```
+
+- Test kaynakları yalnız Helpdesk alanındaki “panel deneme” kanalını açar. Canlı kanallar test panelinden girişe izin vermez.
+- Test edecek kişiyi sohbet yöneticisi “panel deneme” kanalına ekler.
+- Kişi test panelinden girince kendi bütün kanallarını görür. Bu yüzden kanala yalnız ekipten kişi ekleyin.
+- Test bitince kaynak kaydında “Etkin” kutusunu kapatın.
+
+Panel adresleri `cronbi_chat/setup/data/sources.json` dosyasındadır. Yeni bir panel için bu dosyaya kayıt ekleyin. Dosyaya anahtar yazmayın.
+
+Kaynak komutunu yeniden çalıştırabilirsiniz. Komut var olan kaynağın anahtarını ve ayarını değiştirmez.
+
 ## Durum
 
 - Bu uygulama yalnız yerel ortamda denendi.
 - Frappe Press üzerinde kurulum denenmedi. Aşağıdaki Press adımları tasarımdır.
 - CRM sitelerindeki gönderici ve paneldeki sohbet ekranı yazıldı. İkisi de CRM deposundadır ve yalnız yerelde denendi.
-- `chat.cronbi.com` adresinde site yoktu. Bu, 24 Aralık 2026 Perşembe günü denetlendi.
+- `chat.cronbi.com` adresinin DNS kaydı ve sertifikası çalışıyor. Press'te site henüz yok. Bu, 24 Aralık 2026 Perşembe günü ölçüldü.
 
 ## Roller
 
@@ -17,9 +127,40 @@ Notta kişi adı yoktur. Görevler rol adıyla yazılmıştır.
 |---|---|
 | Yayın sorumlusu | Siteyi Frappe Press ve Jenkins ile kurar ve günceller. |
 | DevOps mühendisi | Sunucuyu, ağ ayarını ve güvenliği hazırlar. Sonucu doğrular. |
-| Alan adı sorumlusu | DNS kaydını alan adı sağlayıcısında açar. |
-| Sohbet yöneticisi | Kişileri Raven'de kanallara ekler ve kanallardan çıkarır. |
-| Sistem yöneticisi | Kaynak kayıtlarını sohbet sitesinde, bağlantı ayarlarını CRM sitelerinde girer. |
+| Alan adı sorumlusu | DNS kaydını gerekirse alan adı sağlayıcısında açar. |
+| Sohbet yöneticisi | Kişileri, grupları ve kanalları yönetir. Bildirimin gideceği kanalı ve panelin giriş kanalını seçer. |
+| Sistem yöneticisi | Kaynağı kurar, imza anahtarını girer ve CRM ayarlarını yazar. |
+
+### Sohbet yöneticisi neleri yapabilir?
+
+Sohbet yöneticisinin rolü “Raven Admin” rolüdür. Bu kişiye “System Manager” rolü vermeyin. O rolü taşıyan kişi panelden sohbete giremez.
+
+Bu rolü yalnız güvendiğiniz kişiye verin. Raven bu role bildirim şablonu yazma izni verir. Şablon sitedeki başka kayıtları okuyabilir.
+
+| İş | Sohbet yöneticisi | Sistem yöneticisi |
+|---|---|---|
+| Yeni kişi eklemek | Yapar | Yapar |
+| Kişiyi alana ve kanala eklemek ya da çıkarmak | Yapar | Yapar |
+| Projenin bildirim kanalını seçmek | Yapar | Yapar |
+| Panelin giriş kanalını seçmek | Yapar | Yapar |
+| Kaynağı kapatmak ve açmak | Yapar | Yapar |
+| Panelin adreslerini değiştirmek | Yalnız okur | Yapar |
+| İmza anahtarını değiştirmek | Yapamaz | Yapar |
+| İmza anahtarını okumak | Okuyamaz | Ekrandan okuyamaz |
+| Bir kanalı iki panele birden açmak | Yapamaz | Yapar |
+| Yeni kaynak açmak ya da kaynak silmek | Yapamaz | Yapar |
+| Hesabı bütünüyle kapatmak | Yapamaz | Yapar |
+
+Yeni kişi eklemek için sohbet yöneticisi şunları yapar:
+
+1. `https://chat.cronbi.com/desk/cronbi-chat-source` adresini açın.
+2. “Kişi ekleyin” düğmesine basın. Telefonda bu düğme üç noktalı menüdedir.
+3. Kişinin e-posta adresini ve adını yazın.
+4. Kişinin gireceği çalışma alanlarını işaretleyin.
+5. “Kişiyi ekleyin” düğmesine basın.
+6. Raven içinde kanalı açın ve kişiyi kanala ekleyin.
+
+Raven'in kendi “Kullanıcı Ekle” düğmesi yalnız sistem yöneticisine görünür. Bu yüzden uygulamaya ayrı bir düğme kondu.
 
 ## Gereken sürümler
 
@@ -41,8 +182,8 @@ Yayın sorumlusu yine de deneme ortamında iki uygulamanın ayrı klasörde durd
 
 ## Sıra
 
-1. DevOps mühendisi sunucu gereksinimlerini ve DNS kaydının değerini hazırlar.
-2. Alan adı sorumlusu DNS kaydını açar.
+1. DevOps mühendisi sunucu gereksinimlerini hazırlar ve DNS sonucunu doğrular.
+2. Alan adı sorumlusu yalnız DevOps mühendisi isterse DNS kaydı açar.
 3. Yayın sorumlusu siteyi kurar.
 4. Sistem yöneticisi kaynak kayıtlarını ve CRM ayarlarını girer.
 5. Sohbet yöneticisi kanallardaki kişileri denetler.
@@ -50,7 +191,14 @@ Yayın sorumlusu yine de deneme ortamında iki uygulamanın ayrı klasörde durd
 
 ## DNS kaydı
 
-Alan adı sorumlusu şu kaydı açar. Değerleri DevOps mühendisi verir.
+Ayrı bir DNS kaydı gerekli görünmüyor. Şunlar 24 Aralık 2026 Perşembe günü ölçüldü:
+
+- `cronbi.com` alan adında bütün alt adları karşılayan bir kayıt var.
+- `chat.cronbi.com` bugün `46.225.233.132` adresine gidiyor.
+- Adresin sertifikası çalışıyor.
+- Adres, Press'in “yeni site” sayfasına yönleniyor. Eksik olan tek şey Press'teki sitedir.
+
+Site başka bir sunucuya kurulursa ayrı kayıt gerekir. O zaman alan adı sorumlusu şu kaydı açar. Değerleri DevOps mühendisi verir.
 
 | Alan | Değer |
 |---|---|
@@ -195,18 +343,24 @@ Bilmeniz gerekenler:
 
 ## Kaynak kayıtları (sistem yöneticisi)
 
-Her CRM sitesi için bir “Cronbi Chat Source” kaydı açın.
+Kaynakları “Kurulum sabahı” bölümündeki yedinci adım kurar. Bu bölüm elle kurulum içindir.
 
-1. “Source Key” alanına sitenin kısa adını yazın.
-2. “Base URL” alanına sitenin adresini yazın.
-3. “Signing Key” alanına en az 32 karakterlik rastgele bir anahtar yazın. Aynı anahtarı CRM sitesine de yazın.
-4. “Routes” tablosuna her proje için bir kanal yazın.
-5. Tek oturum için “Single Sign-On Enabled” kutusunu işaretleyin.
-6. “Allowed Origins” alanına panelin adresini yazın. Örneğin `https://panel.ornek.com`.
-7. “Sign-On Channels” tablosuna o sitenin giriş kanallarını yazın.
-8. Kaydedince ekrandaki kişi adlarını okuyun. Bu kişiler o panelden sohbete girebilir. Yabancı bir ad varsa kişiyi kanaldan çıkarın.
+Ekran Türkçe ise alan adları şöyledir:
 
-Önerilen giriş kanalları şunlardır. Son karar proje sahibindedir.
+| Türkçe ad | İngilizce ad | Değer |
+|---|---|---|
+| Kaynak adı | Source Key | Sitenin kısa adı |
+| Panelin ana adresi | Base URL | Panelin adresi |
+| İmza anahtarı | Signing Key | En az 32 karakterlik rastgele anahtar |
+| Bildirim yolları | Routes | Her proje için bir kanal |
+| Panelden giriş açık | Single Sign-On Enabled | İşaretli |
+| İzinli adresler | Allowed Origins | Her satırda bir panel adresi |
+| Giriş kanalları | Sign-On Channels | Panele girişi açan özel kanallar |
+| Başka panelle ortak | Shared With Another Panel | Kanal iki panele açılıyorsa işaretli |
+
+Kaydedince ekrandaki kişi adlarını okuyun. Bu kişiler o panelden sohbete girebilir. Yabancı bir ad varsa kişiyi kanaldan çıkarın.
+
+Komutun kurduğu giriş kanalları şunlardır. Son karar proje sahibindedir.
 
 | Panel | Giriş kanalı |
 |---|---|
@@ -229,7 +383,7 @@ Her CRM sitesinde “SP Sohbet Ayarlari” kaydını doldurun. Alanları CRM dep
 4. “İmza anahtarı” alanına kaynak kaydındaki anahtarı yazın.
 5. Sitenin `sp_on_yuz_adresi` ayarına panelin adresini yazın. Örneğin `https://crm.ornek.com`.
 
-Beşinci adımdaki adres, kaynak kaydındaki “Base URL” değeriyle başlamalıdır. Yoksa destek bildirimi durur.
+Beşinci adımdaki adres, kaynak kaydındaki “Panelin ana adresi” değeriyle başlamalıdır. Yoksa destek bildirimi durur.
 
 CRM sitesinde `short` kuyruğunun işçisi çalışmalıdır. Bildirimleri bu işçi gönderir.
 
@@ -239,13 +393,14 @@ Eski sürümde her kaynağın ayrı bir kişi listesi vardı. O liste kalktı.
 
 1. Yayın sorumlusu `bench migrate` komutunu çalıştırır.
 2. Komut, giriş kanalı olmayan panelin adını yazar. O panelden kimse giremez.
-3. Sistem yöneticisi o kaynağın “Sign-On Channels” tablosunu doldurur.
+3. Sohbet yöneticisi o kaynağın “Giriş kanalları” tablosunu doldurur.
 
 ## Doğrulama (DevOps mühendisi)
 
 | Denetim | Beklenen sonuç |
 |---|---|
 | Sohbet sitesinin `/api/method/ping` adresi | `pong` yanıtı gelir. |
+| Sohbet sitesinin kök adresi | Site 302 ile `/raven` adresine yönlenir. |
 | Sohbet sitesinin `/raven` adresi | Giriş ekranı ya da sohbet açılır. |
 | `scripts/send_test_event.py` ile deneme olayı | Bildirim doğru kanala düşer. |
 | Aynı deneme olayı ikinci kez | Yanıt `duplicate` olur. Kanala ikinci mesaj düşmez. |
@@ -259,8 +414,8 @@ Deneme betikleri anahtarı özel bir dosyadan okur. Bu dosyayı sunucuda bırakm
 
 ## Geri alma
 
-1. Sorun yalnız köprüdeyse sohbet yöneticisi ilgili kaynak kaydında “Enabled” kutusunu kapatır. Bildirimler durur, sohbet çalışmaya devam eder.
-2. Sorun yalnız tek oturumdaysa sohbet yöneticisi “Single Sign-On Enabled” kutusunu kapatır. Açık oturumlar sonraki istekte biter.
+1. Sorun yalnız köprüdeyse sohbet yöneticisi ilgili kaynak kaydında “Etkin” kutusunu kapatır. Bildirimler durur, sohbet çalışmaya devam eder.
+2. Sorun yalnız tek oturumdaysa sohbet yöneticisi “Panelden giriş açık” kutusunu kapatır. Açık oturumlar sonraki istekte biter.
 3. Sorun uygulamanın kendisindeyse yayın sorumlusu uygulamayı önceki sürüme döndürür.
 4. Uygulamayı siteden kaldırmak Raven'i ve mesajları silmez. Bu davranışı canlıda denemedim. Önce yedek alın.
 

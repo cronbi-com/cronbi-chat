@@ -4,7 +4,7 @@ from frappe.tests import IntegrationTestCase
 from cronbi_chat.bridge.test_receiver import KEY_A, channel_id
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
-from cronbi_chat.sso import cors, exchange, guard
+from cronbi_chat.sso import cors, exchange, guard, membership
 from cronbi_chat.sso.test_exchange import ORIGIN_A, USER_A, issue_request, remove_member, sso_source
 
 REDEEM = "/api/method/cronbi_chat.sso.exchange.redeem_code"
@@ -14,6 +14,7 @@ RAVEN = "/api/method/raven.api.raven_channel.get_all_channels"
 class TestGuard(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		setattr(frappe.local, membership.SSO_REQUEST, False)
 		frappe.db.rollback()
 
 	def setUp(self):
@@ -53,6 +54,17 @@ class TestGuard(IntegrationTestCase):
 			"/raven",
 		):
 			self.assertEqual(guard.verdict(path, self.token), "deny", path)
+
+	def test_no_other_function_hides_behind_an_allowed_path(self):
+		"""Frappe runs `cmd` before it looks at the path, and `upload_file` runs the `method` it is given."""
+		upload = "/api/method/upload_file"
+		for path, form, answer in (
+			(RAVEN, {"cmd": "frappe.client.get_list"}, "deny"),
+			(upload, {"method": "frappe.client.get_list"}, "deny"),
+			(upload, {"is_private": "1"}, "allow"),
+			(RAVEN, {}, "allow"),
+		):
+			self.assertEqual(guard.verdict(path, self.token, form), answer, (path, form))
 
 	def test_other_tokens_are_not_touched(self):
 		other_client = frappe.db.get_value("OAuth Client", {"app_name": ["!=", exchange.OAUTH_CLIENT_NAME]}, "name")
@@ -100,6 +112,7 @@ class TestGuard(IntegrationTestCase):
 class TestCors(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		setattr(frappe.local, membership.SSO_REQUEST, False)
 		frappe.db.rollback()
 		frappe.cache.delete_value(cors.ORIGINS_CACHE_KEY)
 

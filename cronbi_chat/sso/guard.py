@@ -37,16 +37,20 @@ def restrict_sso_token() -> None:
 	scheme, _separator, token = (request.headers.get("Authorization") or "").partition(" ")
 	if scheme.lower() != "bearer" or not token.strip():
 		return
-	if verdict(request.path, token.strip()) == "deny":
+	if verdict(request.path, token.strip(), frappe.form_dict) == "deny":
 		raise frappe.PermissionError
 
 
-def verdict(path: str, access_token: str) -> str:
+def verdict(path: str, access_token: str, form: dict | None = None) -> str:
 	"""`pass` for a token this guard does not own, else `allow` or `deny`."""
 	client = frappe.db.get_value("OAuth Client", {"app_name": exchange.OAUTH_CLIENT_NAME}, "name")
 	if not client or frappe.db.get_value("OAuth Bearer Token", access_token, "client") != client:
 		return "pass"
 	if ".." in path or not ALLOWED_PATH.fullmatch(path):
+		return "deny"
+	# Frappe runs the function named in `cmd` whatever the path is. `upload_file` runs the one in `method`.
+	form = form or {}
+	if form.get("cmd") or (path.endswith("/upload_file") and form.get("method")):
 		return "deny"
 	row = frappe.db.get_value(
 		exchange.LOG,

@@ -72,6 +72,14 @@ class TestPrepareSources(IntegrationTestCase):
 		# The first route names the project whose stock and storefront are used.
 		self.assertEqual([found[name].routes[0].project for name in LIVE], LIVE)
 
+	def test_a_search_that_is_off_is_reported_and_stays_off(self):
+		sources.prepare(self.folder)
+		frappe.db.set_value("Cronbi Chat Source", "istoc", "product_search_enabled", 0)
+		frappe.clear_document_cache("Cronbi Chat Source", "istoc")
+		report = sources.prepare(self.folder)
+		self.assertEqual(report["differs"], [{"source": "istoc", "field": "product_search_enabled"}])
+		self.assertEqual(frappe.db.get_value("Cronbi Chat Source", "istoc", "product_search_enabled"), 0)
+
 	def test_second_run_changes_nothing(self):
 		sources.prepare(self.folder)
 		keys = [self.key(name) for name in LIVE]

@@ -220,7 +220,7 @@ class TestStart(LiveTestCase):
 		self.assertEqual(texts(self.call("poll", token=second["token"])), [("visitor", "Merhaba")])
 
 	def test_people_are_added_after_the_channel_is_released_and_before_the_first_text(self):
-		# Adding a person can call the push server. No row may be locked during that call.
+		# Adding a person can call the push server. The channel may not be locked during that call.
 		steps = []
 		self.commits.side_effect = lambda: steps.append("commit")
 		add, post = service._add_people, service._post_visitor_text
@@ -229,7 +229,9 @@ class TestStart(LiveTestCase):
 			patch.object(service, "_post_visitor_text", side_effect=lambda *a: (steps.append("text"), post(*a))),
 		):
 			self.start()
-		self.assertEqual(steps, ["commit", "people", "commit", "text", "commit"])
+		# Each person has an own transaction, so a retry never waits for the whole list.
+		self.assertEqual(steps[:2] + steps[-3:], ["commit", "people", "commit", "text", "commit"])
+		self.assertGreaterEqual(steps.count("commit"), 4)
 
 	def test_a_start_that_broke_half_way_is_finished_by_the_retry(self):
 		key = self.key()
@@ -278,6 +280,18 @@ class TestConversation(LiveTestCase):
 			texts(self.poll()),
 			[("visitor", "Merhaba"), ("agent", "Selam, bakıyorum."), ("visitor", "Teşekkürler")],
 		)
+
+	def test_a_message_that_meets_the_end_of_the_conversation_does_not_open_it_again(self):
+		look_up = service._conversation_of
+
+		def closed_right_after(site, data):
+			row = look_up(site, data)
+			frappe.db.set_value(CONVERSATION, row.name, {"status": "Closed", "token_hash": None})
+			return row
+
+		with patch.object(service, "_conversation_of", side_effect=closed_right_after):
+			self.assert_refused(410, "gone", "send", token=self.token, text="Geç kaldı", client_id=self.key())
+		self.assertEqual(self.conversation().status, "Closed")
 
 	def test_an_agent_is_shown_with_the_first_name_only(self):
 		self.agent_writes("<p>Selam</p>")

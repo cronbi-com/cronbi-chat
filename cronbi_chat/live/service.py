@@ -138,8 +138,7 @@ def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
 	The people are in the thread before the first text, so everyone hears of it.
 	"""
 	_new_transaction()
-	_wait_for_other_request(conversation.name)
-	_add_people(conversation.thread, site.channel)
+	_add_people(conversation, site.channel)
 	_new_transaction()
 	_wait_for_other_request(conversation.name)
 	_post_visitor_text(site, conversation, text, _client_id(data), name)
@@ -147,12 +146,12 @@ def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
 	return _state(conversation, None)
 
 
-def _wait_for_other_request(name: str) -> None:
-	"""The same first message can arrive twice at once. Side by side, the two requests lock each other out.
+def _wait_for_other_request(name: str) -> bool:
+	"""Lock the conversation. Two requests for it side by side would lock each other out.
 
-	The lock is the first read of the transaction, so what the other request wrote is seen after it.
+	A locking read sees the newest state. The answer is False if the conversation was closed meanwhile.
 	"""
-	frappe.db.get_value(CONVERSATION, name, "name", for_update=True)
+	return frappe.db.get_value(CONVERSATION, name, "status", for_update=True) not in (None, "Closed")
 
 
 def _resume_start(start_key: str, token: str):
@@ -186,6 +185,9 @@ def _send(site, data: dict, address: str) -> dict:
 		LINK, {"message_key": _message_key(conversation, client_id)}
 	):
 		raise LiveError(409, "full")
+	# `close` and the clean-up lock the conversation first too. The other order could lock both out.
+	if not _wait_for_other_request(conversation.name):
+		raise LiveError(410, "gone")
 	_post_visitor_text(site, conversation, text, client_id)
 	frappe.db.set_value(
 		CONVERSATION, conversation.name, {"status": "Open", "last_seen": now_datetime()}, update_modified=False
@@ -342,7 +344,7 @@ def _open_thread(root: str, bot) -> str:
 	]
 
 
-def _add_people(thread: str, channel: str) -> None:
+def _add_people(conversation, channel: str) -> None:
 	"""Raven tells only the people of a thread about a new reply. So the people of
 	the channel are in the thread from the start and can answer at once.
 
@@ -355,9 +357,12 @@ def _add_people(thread: str, channel: str) -> None:
 	people = frappe.get_all(
 		"Raven User", {"name": ["in", members or [""]], "type": "User", "enabled": 1}, pluck="name"
 	)
-	present = set(frappe.get_all("Raven Channel Member", {"channel_id": thread}, pluck="user_id"))
+	thread = conversation.thread
 	for person in people:
-		if person in present:
+		# One transaction for each person: a slow push server holds up one step, not the whole list.
+		_new_transaction()
+		_wait_for_other_request(conversation.name)
+		if frappe.db.exists("Raven Channel Member", {"channel_id": thread, "user_id": person}):
 			continue
 		member = frappe.get_doc({"doctype": "Raven Channel Member", "channel_id": thread, "user_id": person})
 		member.flags.ignore_system_message = True

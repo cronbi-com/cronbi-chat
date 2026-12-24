@@ -207,6 +207,8 @@ def _differences(source, row: dict, routes: list[dict], stored: dict) -> list[di
 		found.append({"source": source.name, "field": "base_url"})
 	if row["bot"] != source.bot:
 		found.append({"source": source.name, "field": "bot"})
+	if row.get("product_search") is not None and bool(row["product_search"]) != bool(source.product_search_enabled):
+		found.append({"source": source.name, "field": "product_search_enabled"})
 	for route in routes:
 		if route["project"] in stored and stored[route["project"]] != route["channel"]:
 			found.append({"source": source.name, "field": f"route:{route['project']}"})

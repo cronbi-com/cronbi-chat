@@ -16,7 +16,7 @@ import time
 import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain, zip_longest
 from urllib.parse import urlparse
 
@@ -53,7 +53,8 @@ class Question:
 
 	source: str
 	site: str
-	keys: list[str]
+	# Never in a repr: Frappe's error record stores local variables.
+	keys: list[str] = field(repr=False)
 	origins: set[str]
 	project: str | None
 	text: str
@@ -169,16 +170,20 @@ def _ask(questions: list[Question]) -> tuple[list[dict], bool]:
 
 
 def _answer_of(question: Question) -> list[dict] | SearchFailed:
+	"""Never raises: a fault with one site must not take the products of the other one."""
 	try:
-		answer = _signed_answer(question)
+		cleaned = [_clean(product, question.origins) for product in _signed_answer(question)]
 	except SearchFailed as failure:
 		return failure
-	cleaned = (_clean(product, question.origins) for product in answer)
+	except Exception as error:
+		return SearchFailed(type(error).__name__)
 	return [product for product in cleaned if product][:MAX_PRODUCTS]
 
 
 def _signed_answer(question: Question) -> list:
 	"""Asks with the current key. While keys change, the site may still know only the previous one."""
+	if not question.keys:
+		raise SearchFailed("the source has no key")
 	for key in question.keys[:-1]:
 		try:
 			return _ask_with(key, question)

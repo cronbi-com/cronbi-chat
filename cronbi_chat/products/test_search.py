@@ -326,6 +326,20 @@ class TestSearch(IntegrationTestCase):
 		result, _post = self.ask_two(FakeResponse(body={"products": []}), FakeResponse())
 		self.assertEqual(result, {"available": True, "products": [], "error": "unavailable"})
 
+	def test_a_broken_letter_or_a_missing_key_never_shows_the_keys(self):
+		"""An error in a site's thread must not reach Frappe's error record: it stores local variables."""
+		self.two_sites()
+		result, post = self.ask_two(FakeResponse(), FakeResponse())
+		self.assertEqual(len(result["products"]), 1)
+		with patch.object(search.requests, "post", side_effect=AssertionError("not asked")):
+			result = search.search(self.channel, "kalem\ud83d")
+		self.assertEqual(result, {"available": True, "products": [], "error": "unavailable"})
+		question = search._question(frappe.get_doc("Cronbi Chat Source", "a-sirketi"), None, "kalem")
+		self.assertNotIn(KEY_A, repr(question))
+		with patch.object(search.auth, "signing_keys", side_effect=lambda source: [] if source.name == "b-sirketi" else [KEY_A]):
+			result, _post = self.ask_two(FakeResponse(), FakeResponse())
+		self.assertEqual([product["code"] for product in result["products"]], ["LST-1"])
+
 	def test_two_slow_sites_are_asked_at_the_same_time(self):
 		self.two_sites()
 

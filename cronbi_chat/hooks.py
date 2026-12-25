@@ -31,6 +31,7 @@ after_install = [
 	"cronbi_chat.owner.ensure_role",
 	"cronbi_chat.sso.exchange.ensure_oauth_client",
 	"cronbi_chat.push.subscriptions.ensure_keys",
+	"cronbi_chat.setup.brand.apply_on_migrate",
 ]
 # The channel structure in this repository is applied on every migrate. People come
 # from the site's private setting, never from the repository.
@@ -43,6 +44,7 @@ after_migrate = [
 	"cronbi_chat.setup.live_sites.apply_on_migrate",
 	"cronbi_chat.live.retention.apply_on_migrate",
 	"cronbi_chat.antivirus.tell_state",
+	"cronbi_chat.setup.brand.apply_on_migrate",
 ]
 
 # The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.

@@ -8,7 +8,8 @@ Two steps:
 2. The browser sends the code from the panel address and gets a session token
    that lives one hour. The code cannot be used again.
 
-A person is matched by e-mail address. The e-mail must already be a user of
+A person is matched by e-mail address. A panel may still send the `former_email` of the
+people list (`setup/migrate.py`). The e-mail must already be a user of
 this site and must be a member of one of the source's sign-on channels in Raven
 (`membership.py`). No account is ever created here. Site administrators are never signed in this way.
 
@@ -36,6 +37,7 @@ from frappe.utils import get_datetime, now_datetime
 from cronbi_chat.bridge import auth
 from cronbi_chat.bridge.receiver import EVENT_ID
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
+from cronbi_chat.setup import migrate
 from cronbi_chat.sso import membership
 
 PURPOSE = "sso.issue"
@@ -119,7 +121,7 @@ def issue(headers: Mapping[str, str], body: bytes, now: float | None = None, ip:
 	if not origin or origin not in source.origins():
 		refuse(422, "bad-origin")
 
-	user = _allowed_user(source, email)
+	user = _allowed_user(source, _account_address(email))
 	if not user:
 		refuse(403, "not-allowed")
 	if not _is_active(user):
@@ -301,6 +303,14 @@ def _parse(body: bytes, request_id: str) -> dict:
 	if not valid:
 		raise SSOError(400, "invalid")
 	return data
+
+
+def _account_address(email: str) -> str:
+	"""The address of the person's account here. It moved if the people list says so and
+	nobody has an account with the old address."""
+	if frappe.db.exists("User", email):
+		return email
+	return migrate.present_address(email) or email
 
 
 def _allowed_user(source, email: str) -> str | None:

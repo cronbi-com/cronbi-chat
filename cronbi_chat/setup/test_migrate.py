@@ -66,6 +66,12 @@ class TestCommittedStructure(UnitTestCase):
 			self.assertIsNone(re.search(r"\d{7,}", json.dumps(row)), "a phone-like number is in the people file")
 			self.assertIsInstance(row["groups"], list)
 
+	def test_a_former_address_on_the_committed_list_points_to_one_person(self):
+		people = migrate.committed_people()
+		former = [row["former_email"].lower() for row in people if row.get("former_email")]
+		self.assertEqual(len(former), len(set(former)))
+		self.assertFalse(set(former) & {row["email"].lower() for row in people})
+
 	def test_nobody_on_the_committed_list_is_left_without_a_channel(self):
 		plan = migrate.structure_setup.build_plan(
 			migrate._as_config(migrate.committed_structure(), migrate.committed_people())

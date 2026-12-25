@@ -121,6 +121,27 @@ def people_for_site() -> list | None:
 	return committed_people() or None
 
 
+def present_address(former: str) -> str | None:
+	"""The address a person of the list has now, or None.
+
+	A panel can go on sending the old one after `_move_accounts`. It counts only while exactly
+	one row names it and nobody on the list has it now: two people never share an account.
+	"""
+	try:
+		rows = [row for row in people_for_site() or [] if isinstance(row, dict)]
+	except (OSError, TypeError, ValueError):
+		return None
+
+	def address(row: dict, field: str) -> str:
+		return str(row.get(field) or "").strip().lower()
+
+	former = former.strip().lower()
+	if any(address(row, "email") == former for row in rows):
+		return None
+	found = [address(row, "email") for row in rows if address(row, "former_email") == former]
+	return found[0] if len(found) == 1 else None
+
+
 def _is_off(value) -> bool:
 	return str(value) in ("0", "False", "false")
 

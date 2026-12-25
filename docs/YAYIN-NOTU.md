@@ -443,7 +443,9 @@ Listede kişinin `email` alanına yeni adresi yazın. Eski adresi `former_email`
 - `bench migrate` komutu hesabı yeni adrese taşır. Parola, kanallar ve yazışmalar hesapla birlikte taşınır.
 - Kişi bundan sonra yalnız yeni adresiyle giriş yapar.
 - Yeni adresle açılmış bir hesap zaten varsa komut iki hesaba da dokunmaz.
-- Panelden sohbete geçen kişinin panel hesabı da aynı adresi kullanmalıdır.
+- Panel hesabı eski adresle kalabilir. Kişi panelden sohbete yine girer. Sohbet, eski adresi yeni hesaba bağlar.
+- Panel hesapları yeni adrese geçene kadar `former_email` alanını silmeyin. Silerseniz kişi panelden sohbete giremez.
+- Eski adresi başka bir kişiye verirseniz önce `former_email` alanını silin. Silmezseniz ve yeni kişi listede yoksa, yeni kişi panelden eski kişinin hesabına girebilir.
 
 ### E-postaların görünüşü
 

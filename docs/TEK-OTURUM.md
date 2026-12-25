@@ -34,8 +34,10 @@ Tarayıcı bir çerezi yalnız kendi alan adına gönderir. Bu adreslerin alan a
 Kişi e-posta adresiyle eşleşir. Ayrı bir kimlik numarası yoktur.
 
 - Bütün sitelerde aynı e-posta aynı kişidir. Büyük ve küçük harf fark etmez.
-- Bir kişi iki sitede farklı e-posta kullanıyorsa sohbette iki ayrı kişi olur.
-- Bir sitede e-posta değişirse o kişinin sohbet girişi durur. Yönetici adresi sohbet sitesinde de değiştirmelidir.
+- Bir kişi iki sitede farklı e-posta kullanıyorsa sohbette iki ayrı kişi olur. Tek istisna kişi listesindeki eski adrestir.
+- Panel eski adresi gönderebilir. Kişi listesinde bu adres `former_email` alanında yazıyorsa kişi yeni adresli hesabına girer.
+- Eski adresin sohbette kendi hesabı varsa bu eşleme çalışmaz. Eski adres listede başka bir kişiye yazıldıysa da çalışmaz.
+- Panelde e-posta değişirse ve sohbet yeni adresi bilmiyorsa kişinin sohbet girişi durur. Yönetici adresi sohbet sitesinde de değiştirmelidir.
 
 ## Panele kim girebilir?
 

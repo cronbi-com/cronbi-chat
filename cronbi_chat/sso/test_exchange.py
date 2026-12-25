@@ -12,7 +12,7 @@ from cronbi_chat.bridge.test_receiver import BOT, KEY_A, KEY_B, channel_id
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import stored_key
 from cronbi_chat.setup import structure
 from cronbi_chat.setup.test_structure import example_config
-from cronbi_chat.sso import exchange
+from cronbi_chat.sso import exchange, guard, membership
 
 OLD_KEY = "old-test-key-for-company-a-0123456789abcd"  # noqa: S105 - made-up test value
 ORIGIN_A = "https://panel.a-sirketi.example"
@@ -243,6 +243,66 @@ class TestExchange(IntegrationTestCase):
 	def test_email_match_ignores_letter_case(self):
 		issued = self.issue(email="Destek1@Ornek.TEST")
 		self.assertEqual(exchange.redeem(issued["code"], ORIGIN_A)["user"], USER_A)
+
+	def people(self, *rows):
+		"""The site's own people list, for one test."""
+		self.enterContext(patch.dict(frappe.local.conf, {"cronbi_chat_people": list(rows)}))
+
+	def test_a_panel_that_still_sends_the_former_address_opens_the_moved_account(self):
+		self.addCleanup(setattr, frappe.local, membership.SSO_REQUEST, False)
+		self.people({"email": "Destek1@ornek.test", "former_email": "Eski@ornek.test"})
+		token = exchange.redeem(self.issue(email="eski@Ornek.test")["code"], ORIGIN_A)
+		self.assertEqual(token["user"], USER_A)
+		# The log row holds the account, so the guard checks the right person on every request.
+		row = frappe.db.get_value(exchange.LOG, {"request_key": "a-sirketi:r-1"}, "email")
+		self.assertEqual(row, USER_A)
+		self.assertEqual(guard.verdict("/api/method/raven.api.chat.x", token["access_token"]), "allow")
+
+	def test_a_former_address_gives_no_right_the_account_does_not_have(self):
+		self.people(
+			{"email": USER_B, "former_email": "eski-b@ornek.test"},
+			{"email": USER_A, "former_email": "eski-a@ornek.test"},
+			{"email": "Administrator", "former_email": "eski-y@ornek.test"},
+			{"email": "yok@ornek.test", "former_email": "eski-yok@ornek.test"},
+		)
+		for name in ("eski-b", "eski-y", "eski-yok", "hic-olmadi"):
+			with self.subTest(name=name):
+				self.assert_issue_refused(403, "not-allowed", email=f"{name}@ornek.test", request_id=f"r-{name}")
+		frappe.db.set_value("User", USER_A, "enabled", 0)
+		self.assert_issue_refused(403, "disabled", email="eski-a@ornek.test", request_id="r-kapali")
+
+	def test_the_limit_counts_both_addresses_of_a_person_together(self):
+		self.people({"email": USER_A, "former_email": "eski@ornek.test"})
+		self.enterContext(patch.dict(frappe.local.conf, {"cronbi_chat_sso_codes_per_person": 2}))
+		self.issue(request_id="r-s1")
+		self.issue(email="eski@ornek.test", request_id="r-s2")
+		self.assert_issue_refused(429, "too-many", email="eski@ornek.test", request_id="r-s3")
+
+	def test_a_former_address_with_an_account_of_its_own_is_not_moved(self):
+		self.people({"email": USER_A, "former_email": USER_B})
+		self.assert_issue_refused(403, "not-allowed", email=USER_B)
+
+	def test_a_former_address_given_to_a_new_person_does_not_open_the_old_account(self):
+		# The new person has no account until the next migrate.
+		self.people(
+			{"email": USER_A, "former_email": "eski@ornek.test"},
+			{"email": "Eski@ornek.test", "full_name": "Yeni"},
+		)
+		self.assert_issue_refused(403, "not-allowed", email="eski@ornek.test")
+
+	def test_a_former_address_of_two_people_opens_neither(self):
+		self.people(
+			{"email": USER_A, "former_email": "eski@ornek.test"},
+			{"email": "baska@ornek.test", "former_email": "eski@ornek.test"},
+		)
+		self.assert_issue_refused(403, "not-allowed", email="eski@ornek.test")
+
+	def test_a_broken_people_list_refuses_and_does_not_fail(self):
+		for number, rows in enumerate((["metin", None, {"former_email": 5}, {"former_email": "eski@ornek.test"}], {"a": 1}, 5)):
+			with self.subTest(number=number), patch.dict(frappe.local.conf, {"cronbi_chat_people": rows}):
+				self.assert_issue_refused(403, "not-allowed", email="eski@ornek.test", request_id=f"r-bozuk-{number}")
+		with patch.dict(frappe.local.conf, {"cronbi_chat_people_file": "/yok/boyle-dosya.json"}):
+			self.assert_issue_refused(403, "not-allowed", email="eski@ornek.test", request_id="r-bozuk-dosya")
 
 	def test_same_signed_request_cannot_be_used_twice(self):
 		headers, raw = issue_request(USER_A, "r-replay")

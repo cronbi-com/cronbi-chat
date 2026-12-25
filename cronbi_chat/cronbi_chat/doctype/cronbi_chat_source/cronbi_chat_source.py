@@ -234,6 +234,13 @@ class CronbiChatSource(Document):
 		return None
 
 
+def known_origins() -> set[str]:
+	"""Safe addresses of all enabled sources: the CRM sites and what an administrator listed for them."""
+	names = frappe.get_all("Cronbi Chat Source", {"enabled": 1}, pluck="name")
+	origins = set().union(*(frappe.get_doc("Cronbi Chat Source", name).product_origins() for name in names))
+	return {origin for origin in origins if _is_safe_origin(origin)}
+
+
 def _is_safe_origin(origin: str) -> bool:
 	# Plain http is for a developer's own machine only.
 	return origin.startswith("https://") or (bool(origin) and is_loopback(origin))

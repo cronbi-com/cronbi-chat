@@ -2,6 +2,9 @@ from frappe.tests import UnitTestCase
 
 from cronbi_chat.live import messages
 
+CRM = "https://crm.ornek.test"
+BOOKING = f"{CRM}{messages.CRM_PAGE}?yol=randevu/{'Ab-_9' * 8}abc"
+
 
 def plain(html: str) -> str:
 	return "".join(part["text"] for part in messages.to_parts(html))
@@ -85,6 +88,35 @@ class TestAgentParts(UnitTestCase):
 			'size yazacak. <span data-type="channelMention" data-id="gizli-kanal">#gizli kanal</span></p>'
 		)
 		self.assertEqual(plain(html), "Ada size yazacak.")
+
+	def test_a_booking_link_of_the_crm_is_marked(self):
+		parts = messages.to_parts(f'<p>Saat seçin: <a href="{BOOKING}">{BOOKING}</a></p>', {CRM})
+		self.assertEqual(parts[-1], {"text": BOOKING, "href": BOOKING, "kind": "appointment"})
+		self.assertEqual(parts[0], {"text": "Saat seçin: "})
+
+	def test_only_the_exact_booking_page_of_a_known_address_is_marked(self):
+		token = "A" * 43
+		for href in (
+			BOOKING.replace(CRM, "https://crm.ornek.test.kotu.test"),
+			BOOKING.replace(CRM, CRM + ":8443"),
+			BOOKING.replace("https://", "http://"),
+			BOOKING + ".ics",
+			BOOKING + "&next=https://kotu.test",
+			BOOKING + "/../../teklif",
+			BOOKING.replace("?", ";x?"),
+			f"{CRM}{messages.CRM_PAGE}?yol=teklif/{token}",
+			f"{CRM}{messages.CRM_PAGE}?yol=randevu/kisa",
+			f"{CRM}{messages.CRM_PAGE}?yol=randevu/{token}&yol=randevu/{token}",
+			f"{CRM}/login?yol=randevu/{token}",
+		):
+			parts = messages.to_parts(f'<p><a href="{href.replace("&", "&amp;")}">x</a></p>', {CRM})
+			self.assertEqual(parts, [{"text": "x", "href": href}], href)
+		# Without a known address nothing is marked.
+		self.assertNotIn("kind", messages.to_parts(f'<a href="{BOOKING}">x</a>')[0])
+
+	def test_an_encoded_booking_link_is_marked(self):
+		href = BOOKING.replace("randevu/", "randevu%2F")
+		self.assertEqual(messages.to_parts(f'<a href="{href}">x</a>', {CRM})[0].get("kind"), "appointment")
 
 	def test_only_the_first_name_of_an_agent_is_shown(self):
 		self.assertEqual(messages.first_name("Cem Can Destek"), "Cem")

@@ -11,7 +11,7 @@
       hizli: 'Çok sık mesaj yazdınız. Biraz bekleyin ve yeniden gönderin.', kopuk: 'Bağlantı kesildi. Yeniden bağlanmayı deniyoruz.',
       bitir: 'Görüşmeyi bitir', dolu: 'Bu görüşme doldu. Önce görüşmeyi bitirin. Sonra yeni bir görüşme başlatın.', soru: 'Görüşme bitsin mi? Mesajlar bu ekrandan silinir.', evet: 'Evet, bitir', vazgec: 'Vazgeç',
       bitmedi: 'Görüşme bitirilemedi. Yeniden deneyin.', bitti: 'Görüşme bitti.', yeni: 'Yeni görüşme başlat',
-      resim: 'Resim', indir: 'İndir', iniyor: 'Dosya iniyor…', inmedi: 'Dosya inmedi. Yeniden deneyin.',
+      randevu: 'Randevu saatinizi seçin', resim: 'Resim', indir: 'İndir', iniyor: 'Dosya iniyor…', inmedi: 'Dosya inmedi. Yeniden deneyin.',
     },
     en: {
       baslik: 'Live support', kapat: 'Close', karsilama: 'Hello. Write your question and our team will answer you here.',
@@ -22,7 +22,7 @@
       hizli: 'You are writing too fast. Wait a moment and send it again.', kopuk: 'The connection was lost. We are trying to reconnect.',
       bitir: 'End the conversation', dolu: 'This conversation is full. End it first. Then start a new one.', soru: 'End the conversation? The messages will leave this screen.', evet: 'Yes, end it', vazgec: 'Keep it',
       bitmedi: 'The conversation could not be ended. Try again.', bitti: 'The conversation has ended.', yeni: 'Start a new conversation',
-      resim: 'Picture', indir: 'Download', iniyor: 'The file is downloading…', inmedi: 'The file did not download. Try again.',
+      randevu: 'Choose your appointment time', resim: 'Picture', indir: 'Download', iniyor: 'The file is downloading…', inmedi: 'The file did not download. Try again.',
     },
   };
   // Dar ya da kısa ekranda panel tam ekrandır. Aynı sınır panel.css dosyasında da vardır.
@@ -166,13 +166,45 @@
     }
 
     // --- Mesajlar --------------------------------------------------------------------------
+    /** CRM'in randevu bağlantıları yazıdan ayrılır ve düğme olur. Uzun adres ekranda görünmez. */
+    function randevuyuAyir(parcalar) {
+      const adresler = [...new Set(parcalar.filter((p) => p.kind === 'appointment').map((p) => p.href))];
+      if (!adresler.length) return { yazi: parcalar, adresler };
+      // Çıkan adresin yerini bu özel harf tutar. Böylece ondan kalan boşluk ve nokta da temizlenir.
+      const YER = '\uE000';
+      const yazi = [];
+      for (const p of parcalar) {
+        if (p.href && p.kind !== 'appointment') { yazi.push(p); continue; }
+        // Ekibin bağlantıya kendi yazdığı sözler cümlede kalır. Yalnız adresin kendisi çıkar.
+        const adresMi = p.href && (p.text === p.href || /^https?:\/\/\S+$/i.test(p.text) || p.text.includes('sales_partner_core.rest.yonlendir'));
+        const text = adresMi ? YER : p.text;
+        const onceki = yazi.at(-1);
+        if (onceki && !onceki.href) onceki.text += text;
+        else yazi.push({ text });
+      }
+      for (const p of yazi) {
+        if (p.href) continue;
+        p.text = p.text
+          .replace(/ *\uE000([.,;]?)/g, (_, isaret, yer, tumu) => (/[^\s\uE000•:.,;!?][ \uE000]*$/.test(tumu.slice(0, yer)) ? isaret : ''))
+          .replace(/^• *$/gm, '').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n');
+      }
+      if (yazi.length && !yazi[0].href) yazi[0].text = yazi[0].text.trimStart();
+      if (yazi.length && !yazi.at(-1).href) yazi.at(-1).text = yazi.at(-1).text.trimEnd();
+      if (yazi.every((p) => !p.href && /^[\s.,;:!?•()-]*$/.test(p.text))) return { yazi: [], adresler };
+      return { yazi: yazi.filter((p) => p.text), adresler };
+    }
+
+    const randevuDugmesi = (href) => oge('a', { class: 'dugme dolu randevu', href, target: '_blank', rel: 'noopener noreferrer nofollow' },
+      oge('span', { class: 'dugme-yazi' }, m.randevu), oge('span', { class: 'gorunmez' }, ` ${m.yeniSekme}`));
+
     function mesajOgesi(mesaj) {
       const benim = mesaj.from === 'visitor';
-      const metin = mesaj.parts.length > 0 && oge('p', { class: 'metin', dir: 'auto' }, ...mesaj.parts.map((p) => (p.href
+      const { yazi, adresler } = randevuyuAyir(mesaj.parts);
+      const metin = yazi.length > 0 && oge('p', { class: 'metin', dir: 'auto' }, ...yazi.map((p) => (p.href
         ? oge('a', { href: p.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, p.text)
         : p.text)));
       const kim = oge('p', { class: 'kim' }, benim ? m.siz : mesaj.name || m.ekip, mesaj.at ? ` ${saat.format(mesaj.at)}` : '');
-      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, mesaj.file ? dosyaOgesi(mesaj) : null, metin || null);
+      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, mesaj.file ? dosyaOgesi(mesaj) : null, metin || null, ...adresler.map(randevuDugmesi));
     }
 
     function bekleyenOgesi(b) {

@@ -28,7 +28,7 @@ from frappe import _
 from frappe.utils import escape_html, get_system_timezone, now_datetime
 
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_live_site.cronbi_chat_live_site import SITE_KEY, usable_channel
-from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import known_origins, normalise_origin
 from cronbi_chat.live import files, limits, messages
 
 SITE = "Cronbi Chat Live Site"
@@ -545,6 +545,7 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 		if row.message_batch_id and row.name not in own:
 			sends.setdefault(row.message_batch_id, []).append(row)
 	zone = ZoneInfo(get_system_timezone())
+	crm_origins = known_origins() if any(messages.may_hold_booking(row.text) for row in rows) else set()
 	shown = []
 	for row in rows:
 		together = sends.get(row.message_batch_id) or [row]
@@ -562,7 +563,7 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 			message |= {
 				"from": "agent",
 				"name": messages.first_name(people[row.owner]),
-				"parts": messages.to_parts(row.text),
+				"parts": messages.to_parts(row.text, crm_origins),
 			}
 		if row.name in sendable:
 			message["file"] = sendable[row.name]

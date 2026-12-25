@@ -6,10 +6,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
-from cronbi_chat.bridge.test_receiver import channel_id
-from cronbi_chat.live import cleanup, limits, service
+from cronbi_chat.bridge.test_receiver import KEY_A, channel_id
+from cronbi_chat.live import cleanup, limits, messages, service
 from cronbi_chat.setup import live_sites, structure
 from cronbi_chat.setup.test_structure import example_config
+from cronbi_chat.sso.test_exchange import ORIGIN_A, sso_source
 
 BOT = "Canlı Destek Test"
 ORIGIN = "https://a-sitesi.example"
@@ -319,6 +320,26 @@ class TestConversation(LiveTestCase):
 		self.assertEqual(state["messages"][-1]["name"], "Cem")
 		for hidden in ("Destek", AGENT):
 			self.assertNotIn(hidden, json.dumps(state, ensure_ascii=False))
+
+	def test_a_booking_link_of_an_enabled_source_is_marked(self):
+		frappe.set_user("Administrator")
+		source = sso_source("a-sirketi", KEY_A, ORIGIN_A, self.site.channel, base_url="https://crm.ornek.test/panel")
+		frappe.set_user("Guest")
+		page = f"{messages.CRM_PAGE}?yol=randevu/{'a' * 43}"
+		known, unknown = f"https://crm.ornek.test{page}", f"https://baska.ornek.test{page}"
+		self.agent_writes(f'<p><a href="{known}">{known}</a></p><p><a href="{unknown}">{unknown}</a></p>')
+
+		def marked() -> list[str]:
+			frappe.cache.delete_keys("cronbi_chat:live_cursor")
+			return [p["href"] for p in self.poll()["messages"][-1]["parts"] if p.get("kind") == "appointment"]
+
+		self.assertEqual(marked(), [known])
+		# The visitor cannot make a button.
+		self.send(self.token, known)
+		self.assertEqual([p.get("kind") for p in self.poll()["messages"][-1]["parts"]], [None])
+		frappe.db.set_value("Cronbi Chat Source", source.name, "enabled", 0)
+		frappe.cache.delete_keys("cronbi_chat:live_cursor")
+		self.assertNotIn("appointment", json.dumps(self.poll()))
 
 	def test_notes_never_reach_the_visitor(self):
 		before = self.poll()

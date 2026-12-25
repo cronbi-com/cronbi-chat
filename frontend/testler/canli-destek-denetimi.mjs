@@ -5,6 +5,7 @@
 //   Sohbet sitesinin değişkenleri canli-destek-ortak.mjs dosyasında yazılıdır.
 //   PLAYWRIGHT_KOK  @playwright/test paketinin durduğu klasördeki bir dosya.
 //   KANIT           Ekran görüntülerinin klasörü. Boşsa görüntü alınmaz.
+//   RANDEVU_KOKU    Sohbet sitesindeki etkin bir "Cronbi Chat Source" kaydının adresi. Örneğin https://crm.ornek.test
 // Sohbet sitesinde "deneme" adlı açık ve "kapali" adlı kapalı site kaydı olmalıdır.
 // Bu sayfaların adresi, kayıttaki izinli adreslerden biri olmalıdır. PORT adresi değiştirir.
 import { createRequire } from 'node:module';
@@ -23,6 +24,8 @@ const CSP = `default-src 'none'; script-src 'self'; style-src 'self'; connect-sr
 
 let gecen = 0, kalan = 0;
 const adim = (ad, ok, not = '') => { ok ? gecen++ : kalan++; console.log(`${ok ? 'GECTI' : 'KALDI'} | ${ad}${not ? ' | ' + not : ''}`); };
+/** Sonuç beklenen duruma gelene kadar yeniden okur. Yavaş bilgisayarda sabit süre yetmez. */
+const okuyana = async (al, tamam, ms = 9000) => { for (const son = Date.now() + ms; ;) { const x = await al(); if (tamam(x) || Date.now() > son) return x; await new Promise((r) => setTimeout(r, 300)); } };
 const bekle = (kosul, ms = 9000) => kosul.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
 
 // --- Deneme sitesi: sıkı CSP ile yayınlanır, dosyaları kendi adresinden verir -----------------
@@ -95,7 +98,7 @@ const OLCUM = `(() => {
   const gorunen = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility());
   const yazilar = gorunen.filter((e) => e.matches('input, textarea') || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
   const oran = (e) => { const a = isik(ayir(getComputedStyle(e).color)), b = isik(zemin(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-  const hedefler = gorunen.filter((e) => e.matches('button, input, textarea')).map((e) => e.getBoundingClientRect());
+  const hedefler = gorunen.filter((e) => e.matches('button, a.dugme, input, textarea')).map((e) => e.getBoundingClientRect());
   const p = panel.getBoundingClientRect(), yaz = kok.querySelector('textarea').getBoundingClientRect(), gonder = kok.querySelector('.gonder').getBoundingClientRect();
   return {
     yazi: Math.min(...yazilar.map((e) => parseFloat(getComputedStyle(e).fontSize))),
@@ -212,8 +215,7 @@ async function telefonYolculugu() {
   await page.getByRole('button', { name: 'Gönder' }).click();
   adim('320: ikinci mesaj ekranda', await bekle(page.getByText('Teşekkürler', { exact: true })));
   adim('320: mesaj kutusu boşaldı', (await yazmaYeri(page).inputValue()) === '');
-  await page.waitForTimeout(300);
-  adim('320: ikinci mesaj aynı konuya düştü', (await oku(konu)).some((s) => s.text.includes('Teşekkürler')));
+  adim('320: ikinci mesaj aynı konuya düştü', (await okuyana(() => oku(konu), (x) => x.some((s) => s.text.includes('Teşekkürler')))).some((s) => s.text.includes('Teşekkürler')));
   olcuDenetle('320 görüşme', await page.evaluate(OLCUM));
   adim('320: mesaj balonunun iç boşluğu var', await page.getByText('Teşekkürler', { exact: true }).evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft) >= 12));
   await goruntu(page, '320-gorusme');
@@ -327,6 +329,86 @@ async function dosyalar() {
 
     const beklenmeyen = hatalar.filter((h) => !/503|410/.test(h));
     adim(`${ad} dosya: sıkı CSP altında hata yok`, beklenmeyen.length === 0, beklenmeyen[0]);
+    await context.close();
+  }
+}
+
+// CRM'in randevu bağlantısı uzun bir adres olarak değil, bir düğme olarak görünür.
+async function randevu() {
+  const kok = process.env.RANDEVU_KOKU || '';
+  adim('randevu: RANDEVU_KOKU yazıldı', !!kok);
+  if (!kok) return;
+  const adres = `${kok}/api/method/sales_partner_core.rest.yonlendir?yol=randevu/${'aZ9_-'.repeat(8)}abc`;
+  const yabanci = adres.replace(kok, 'https://baska.ornek.test');
+  for (const [yol, genislik, yukseklik] of [['/', 320, 568], ['/koyu', 390, 844], ['/ar', 360, 640], ['/', 844, 390], ['/', 1280, 800]]) {
+    const ad = `randevu ${yol} ${genislik}`;
+    const { context, page, hatalar } = await ac(yol, genislik, yukseklik, { hasTouch: genislik < 1000 });
+    await page.getByRole('button', { name: /^(Canlı destek|Live support)/ }).click();
+    const kutu = page.getByRole('textbox', { name: /^(Mesajınız|Your message)$/ });
+    const damga = `r${Date.now()}${genislik}`;
+    await kutu.fill(`Randevu istiyorum ${damga}`);
+    await page.getByRole('button', { name: /^(Gönder|Send)$/ }).click();
+    await bekle(page.getByText(/Mesajınız ekibe ulaştı|Our team has your message/));
+    const konu = (await konular(damga))[0];
+    const baglanti = (x) => `<a href="${x}">${x}</a>`;
+    await ekipYaz(konu, `<p>Size uygun saati seçin: ${baglanti(adres)}</p><p>Aynısı: ${baglanti(adres)}</p><p>Sonra ${baglanti(yabanci)}</p>`);
+    await ekipYaz(konu, `<p>${baglanti(adres)}</p>`);
+    const dugmeler = page.getByRole('link', { name: /^(Randevu saatinizi seçin|Choose your appointment time)/ });
+    adim(`${ad}: düğme göründü`, await bekle(dugmeler.nth(1)));
+    adim(`${ad}: aynı mesajda aynı bağlantı bir düğme olur`, (await dugmeler.count()) === 2, String(await dugmeler.count()));
+    const o = await dugmeler.first().evaluate((e) => {
+      const r = e.getBoundingClientRect(), kok = e.getRootNode(), li = e.closest('li');
+      return { href: e.href, hedef: e.target, rel: e.rel, yukseklik: r.height, boyut: parseFloat(getComputedStyle(e).fontSize), cizgi: getComputedStyle(e).textDecorationLine,
+        yazi: li.querySelector('.metin').innerText, digerleri: [...li.querySelectorAll('.metin a')].map((a) => a.href), bos: [...kok.querySelectorAll('.metin')].some((m) => !m.textContent.trim()) };
+    });
+    adim(`${ad}: düğme doğru adresi yeni sekmede açar`, o.href === adres && o.hedef === '_blank' && o.rel.includes('noopener') && o.rel.includes('noreferrer'), JSON.stringify([o.href === adres, o.hedef, o.rel]));
+    adim(`${ad}: düğme en az 44 piksel, yazısı en az 16 piksel`, o.yukseklik >= 44 && o.boyut >= 16, `${o.yukseklik} / ${o.boyut}`);
+    adim(`${ad}: uzun adres yazıda görünmüyor`, !o.yazi.includes(kok) && o.yazi.includes('Size uygun saati seçin:'), o.yazi.slice(0, 80));
+    adim(`${ad}: tanınmayan adres bağlantı olarak kaldı`, o.digerleri.join() === yabanci, o.digerleri.join().slice(0, 80));
+    adim(`${ad}: boş balon yok`, !o.bos);
+    // Adres yazıdan çıkınca cümle bozulmaz. Ekibin bağlantıya yazdığı sözler kalır.
+    if (yol === '/' && genislik === 844) {
+      const ikinci = adres.replace('abc', 'xyz');
+      const bag = (x, y) => `<a href="${x}">${y}</a>`;
+      const ornekler = [
+        [`<p>Tarih için ${bag(adres, 'demo/kurulum')} sayfasını açın</p>`, 'Tarih için demo/kurulum sayfasını açın', 1],
+        [`<p>${baglanti(adres)}.</p>`, '', 1],
+        [`<ul><li><p>${baglanti(adres)}</p></li></ul>`, '', 1],
+        [`<p>Saat seçin: ${baglanti(adres)}. Görüşmek üzere</p>`, 'Saat seçin: Görüşmek üzere', 1],
+        [`<p>Şuradan ${baglanti(adres)} seçin</p>`, 'Şuradan seçin', 1],
+        [`<p>Saatinizi buradan seçin ${baglanti(adres)}.</p>`, 'Saatinizi buradan seçin.', 1],
+        [`<p>Demo ${baglanti(adres)}</p><p>Kurulum ${baglanti(ikinci)}</p>`, 'Demo\n\nKurulum', 2],
+      ];
+      for (const [html] of ornekler) await ekipYaz(konu, html);
+      await bekle(page.getByText(/^Demo\s+Kurulum$/));
+      const sonuc = await page.evaluate((n) => [...document.querySelector('cronbi-destek').shadowRoot.querySelectorAll('.mesaj.ekibin')].slice(-n).map((li) => {
+        const d = [...li.querySelectorAll('.randevu')].map((e) => e.getBoundingClientRect());
+        return [li.querySelector('.metin')?.textContent ?? '', d.length, d.length < 2 || d[1].top - d[0].bottom >= 8];
+      }), ornekler.length);
+      ornekler.forEach(([html, yazi, adet], i) => adim(`${ad}: "${yazi || 'yalnız düğme'}"`, sonuc[i]?.[0] === yazi && sonuc[i][1] === adet && sonuc[i][2], JSON.stringify(sonuc[i])));
+      await page.emulateMedia({ forcedColors: 'active' });
+      adim(`${ad}: zorunlu renklerde düğmenin sınırı var`, motorAdi === 'webkit' || await dugmeler.first().evaluate((e) => getComputedStyle(e).borderTopStyle === 'solid'));
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
+    olcuDenetle(ad, await page.evaluate(OLCUM));
+    await dugmeler.last().scrollIntoViewIfNeeded();
+    await goruntu(page, `randevu${yol.replace('/', '-')}-${genislik}`);
+    if (genislik === 1280) {
+      // Safari'de Tab, bağlantıya ancak Option tuşuyla ulaşır.
+      const tus = motorAdi === 'webkit' ? 'Alt+Tab' : 'Tab';
+      let ulasti = false;
+      await page.getByRole('button', { name: 'Kapat' }).focus();
+      for (let i = 0; i < 8 && !ulasti; i++) {
+        await page.keyboard.press(tus);
+        ulasti = await dugmeler.first().evaluate((e) => e.getRootNode().activeElement === e);
+      }
+      const isaret = await dugmeler.first().evaluate((e) => { const s = getComputedStyle(e, '::after'), k = getComputedStyle(e); return [s.content, s.height, k.outlineStyle, k.boxShadow]; });
+      adim(`${ad}: klavyeyle ulaşılır, odak işareti çevrelemez`, ulasti && isaret[0] !== 'none' && isaret[1] === '3px' && isaret[2] === 'none' && isaret[3] === 'none', `${ulasti} ${isaret.join(' ')}`);
+      const [yeni] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Enter')]);
+      adim(`${ad}: Enter sayfayı yeni sekmede açar`, !!yeni);
+      await yeni.close();
+    }
+    adim(`${ad}: konsolda hata yok`, hatalar.length === 0, hatalar.slice(0, 2).join(' || '));
     await context.close();
   }
 }
@@ -595,9 +677,8 @@ async function aksakliklar() {
   await bekle(page.getByRole('button', { name: 'Yeniden gönder' }));
   await gonder(`İkinci ${damga}`);
   await bekle(page.getByText('Mesajınız ekibe ulaştı.'));
-  await page.waitForTimeout(500);
   const acilan = await konular(damga);
-  const yazilan = acilan[0] ? (await oku(acilan[0])).filter((m) => m.text.includes(damga)).map((m) => m.text.match(/(Birinci|İkinci) y/)?.[1]) : [];
+  const yazilan = acilan[0] ? (await okuyana(() => oku(acilan[0]), (x) => x.some((m) => m.text.includes(`İkinci ${damga}`)))).filter((m) => m.text.includes(damga)).map((m) => m.text.match(/(Birinci|İkinci) y/)?.[1]) : [];
   adim('kayıp yanıt: tek görüşme açıldı, iki mesaj sırayla ve birer kez gitti', acilan.length === 1 && yazilan.join() === 'Birinci,İkinci', `${acilan.length} görüşme: ${yazilan}`);
   adim('kayıp yanıt: gönderilemedi yazısı kalmadı', (await page.getByRole('button', { name: 'Yeniden gönder' }).count()) === 0);
 
@@ -642,7 +723,7 @@ async function aksakliklar() {
   await eksik.context.close();
 }
 
-const isler = { telefonYolculugu, dosyalar, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
+const isler = { telefonYolculugu, dosyalar, randevu, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

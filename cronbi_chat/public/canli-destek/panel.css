@@ -83,6 +83,10 @@
 .kim { margin: 0 0 4px; color: var(--kd-metin-ikinci); font-size: var(--kd-boyut-kucuk); }
 .benim .kim { text-align: right; }
 .metin + .kim { margin: 4px 0 0; }
+/* Randevu düğmesi bir bağlantıdır. Dar ekranda yazısı ikinci satıra geçebilir. */
+.panel .randevu { display: flex; align-items: center; width: fit-content; max-width: 100%; padding-block: var(--kd-bosluk-dar); color: var(--kd-vurgu-ustu); text-decoration: none; }
+.metin + .randevu, .dosya + .randevu, .randevu + .randevu { margin-top: var(--kd-bosluk-dar); }
+@media (forced-colors: active) { .randevu { border: 1px solid LinkText; } }
 .dosya { display: grid; justify-items: start; gap: 4px; padding: var(--kd-bosluk-ic); border-radius: var(--kd-kose); background: var(--kd-zemin-ikinci); }
 .dosya .cizgili:hover { background: var(--kd-ayrac); }
 .dosya + .metin { margin-top: 4px; }

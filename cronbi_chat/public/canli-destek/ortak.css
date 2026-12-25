@@ -61,7 +61,7 @@ button { font-family: inherit; }
  * Klavye odağı. İşaret yalnız Tab ile açılır ve öğeyi çevrelemez:
  * düğmenin içinde yazının altında kısa ve düz bir çizgi durur.
  */
-.kok[data-klavye="acik"] button:focus-visible::after {
+.kok[data-klavye="acik"] :is(button, a.dugme):focus-visible::after {
   content: "";
   position: absolute;
   bottom: 5px;
@@ -71,7 +71,7 @@ button { font-family: inherit; }
   margin-left: -12px;
   background: currentcolor;
 }
-.kok[data-klavye="acik"] a:focus-visible,
+.kok[data-klavye="acik"] a:not(.dugme):focus-visible,
 .kok[data-klavye="acik"] .baslik:focus-visible {
   text-decoration: underline;
   text-decoration-thickness: var(--kd-odak);

@@ -1,23 +1,29 @@
 """Text rules of live support, in both directions.
 
 A visitor's text becomes escaped HTML for Raven. A team member's HTML becomes a
-list of plain parts for the website: `{"text"}` or `{"text", "href"}`. The
-website never receives HTML, so nothing in a message can run there.
+list of plain parts for the website: `{"text"}` or `{"text", "href"}`. A link to
+a booking page of the own CRM also carries `"kind": "appointment"`. The website
+never receives HTML, so nothing in a message can run there.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from frappe.utils import escape_html
+
+from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
 
 DROPPED_TAGS = ("script", "style", "template", "iframe", "object", "embed", "svg", "math", "img", "video", "audio")
 BLOCK_TAGS = ("p", "div", "ul", "ol", "blockquote", "pre", "table", "h1", "h2", "h3", "h4", "h5", "h6")
 SYSTEM_NAMES = ("administrator", "guest")
 MAX_LINK_CHARS = 1000
+# The CRM draws its public pages under this one address. The booking page is one of them.
+CRM_PAGE = "/api/method/sales_partner_core.rest.yonlendir"
+BOOKING = re.compile(r"randevu/[A-Za-z0-9_-]{20,100}")
 # Characters that can turn the reading direction of the text around them.
 DIRECTION_CONTROLS = re.compile("[\u202a-\u202e\u2066-\u2069]")
 # Colons of other keyboards count as well: a note must not reach a visitor over a typing difference.
@@ -69,12 +75,20 @@ def is_note(html: str) -> bool:
 	return _starts_as_note(soup)
 
 
-def to_parts(html: str) -> list[dict]:
+def to_parts(html: str, crm_origins: set[str] | frozenset[str] = frozenset()) -> list[dict]:
 	"""Turn a Raven message into plain parts for the website."""
 	soup = BeautifulSoup(html or "", "html.parser")
 	parts: list[dict] = []
 	_walk(soup, parts)
-	return _tidy(parts)
+	parts = _tidy(parts)
+	for part in parts:
+		if crm_origins and "href" in part and _is_booking(part["href"], crm_origins):
+			part["kind"] = "appointment"
+	return parts
+
+
+def may_hold_booking(html: str | None) -> bool:
+	return CRM_PAGE in (html or "")
 
 
 def first_name(full_name: str | None) -> str:
@@ -133,6 +147,21 @@ def _is_web_link(href: str) -> bool:
 	except ValueError:
 		return False
 	return parsed.scheme in ("http", "https") and bool(parsed.netloc) and "@" not in parsed.netloc
+
+
+def _is_booking(href: str, crm_origins: set[str] | frozenset[str]) -> bool:
+	"""Is this exactly the booking page of a known CRM? The website draws a button for it."""
+	parsed = urlparse(href)
+	query = parse_qsl(parsed.query, keep_blank_values=True)
+	return (
+		parsed.path == CRM_PAGE
+		and not parsed.params
+		and not parsed.fragment
+		and len(query) == 1
+		and query[0][0] == "yol"
+		and bool(BOOKING.fullmatch(query[0][1]))
+		and normalise_origin(f"{parsed.scheme}://{parsed.netloc}") in crm_origins
+	)
 
 
 def _tidy(parts: list[dict]) -> list[dict]:

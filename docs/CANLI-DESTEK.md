@@ -104,6 +104,19 @@ Kapatmak için “Etkin” kutusunun işaretini kaldırın. O andan sonra yeni m
 
 Ziyaretçi ekibe dosya gönderemez.
 
+### Ziyaretçiye randevu bağlantısı gönderme
+
+1. CRM'de kişinin randevu bağlantısını oluşturun ve kopyalayın.
+2. Bağlantıyı konuya yapıştırın ve gönderin.
+3. Ziyaretçi uzun adres yerine “Randevu saatinizi seçin” düğmesini görür.
+4. Ziyaretçi düğmeye basar. Randevu sayfası yeni sekmede açılır.
+
+- Bağlantının yanına bir cümle yazabilirsiniz. Cümle düğmenin üstünde görünür.
+- Düğme yalnız tanınan bir CRM adresi için çıkar. Adres, etkin bir `Cronbi Chat Source` kaydında yazılı olmalıdır.
+- Tanınmayan adres sıradan bir bağlantı olarak görünür.
+- Ziyaretçinin yazdığı adres hiçbir zaman düğme olmaz.
+- Bağlantı kişiye özeldir. Başka bir ziyaretçiye göndermeyin.
+
 ### Konuya kimler eklenir?
 
 Kanaldaki kişiler yeni konuya kendiliğinden eklenir. En çok 50 kişi eklenir. Kanalı sessize alan kişi eklenmez.
@@ -327,6 +340,7 @@ Bütün uçlar `POST /api/method/cronbi_chat.live.api.<ad>` biçimindedir. Gövd
 
 - `messages` değeri `null` ise bir şey değişmemiştir. Değer doluysa ekranda görünecek bütün mesajları taşır.
 - Mesajın parçaları düz yazıdır. Hiçbir yanıt HTML taşımaz.
+- Randevu bağlantısının parçasında `"kind": "appointment"` alanı da vardır. Eski `panel.js` bu alanı tanımaz ve sıradan bağlantı gösterir.
 - Dosyalı mesajda `file` alanı vardır. Alan dosyanın adını, türünü ve boyutunu taşır. Dosyanın adresi hiçbir yanıtta yoktur.
 - `file` ucu yalnız ziyaretçinin kendi listesindeki dosyayı verir. İçerik PDF ya da resim değilse dosyayı vermez.
 - Bir görüşme dakikada en çok 120 dosya isteyebilir.
@@ -353,7 +367,7 @@ Backend testleri test sitesinde çalışır:
 bench --site <test-sitesi> run-tests --app cronbi_chat
 ```
 
-HTTP ve tarayıcı denetimleri yerel bir sohbet sitesiyle konuşur. Gereken ortam değişkenleri `frontend/testler/canli-destek-ortak.mjs` dosyasında yazılıdır.
+HTTP ve tarayıcı denetimleri yerel bir sohbet sitesiyle konuşur. Gereken ortam değişkenleri denetim dosyalarının başında ve `frontend/testler/canli-destek-ortak.mjs` dosyasında yazılıdır.
 
 ```bash
 node frontend/testler/canli-destek-http-denetimi.mjs

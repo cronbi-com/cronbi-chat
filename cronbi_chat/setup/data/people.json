@@ -45,7 +45,8 @@
       ]
     },
     {
-      "email": "seyhmus.kaymaz@istoc.com",
+      "email": "seyhmus.kaymaz@thoptan.com",
+      "former_email": "seyhmus.kaymaz@istoc.com",
       "full_name": "Seyhmus Kaymaz",
       "groups": [
         "istoc-saha"
@@ -60,8 +61,7 @@
       ]
     },
     {
-      "email": "kubra.sanli@thoptan.com",
-      "former_email": "kubra.sanli@turksab.com",
+      "email": "kubra.sanli@turksab.com",
       "full_name": "Kubra Sanli",
       "groups": [
         "segika-satis"
@@ -75,7 +75,8 @@
       ]
     },
     {
-      "email": "murat.yapici@turksab.com",
+      "email": "murat.yapici@greatdoers.com",
+      "former_email": "murat.yapici@turksab.com",
       "full_name": "Murat Yapici",
       "groups": [
         "patron"

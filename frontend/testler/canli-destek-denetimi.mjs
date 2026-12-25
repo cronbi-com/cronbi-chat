@@ -117,6 +117,21 @@ const olcuDenetle = (ad, o) => {
   adim(`${ad}: yazma yeri ve gönder düğmesi ekranda`, o.yazAlt <= o.ekran[1], `${o.yazAlt} / ${o.ekran[1]}`);
 };
 
+// iPhone'da ekran klavyesi saydamdır. Yazarken arkasında site görünmemeli.
+async function klavyeArkasi() {
+  const { context, page } = await ac('/', 320, 568, { hasTouch: true });
+  await bekle(kulakcikBul(page));
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  const saydamlik = () => page.evaluate(() => document.body.style.opacity);
+  adim('320: yazı alanına dokunmadan sayfa olduğu gibi durur', (await saydamlik()) === '');
+  await yazmaYeri(page).tap();
+  adim('320: yazarken klavyenin arkasında site görünmez', (await saydamlik()) === '0');
+  await page.getByRole('button', { name: 'Kapat' }).tap();
+  adim('320: panel kapanınca site geri gelir', (await saydamlik()) === '');
+  await context.close();
+}
+
 async function telefonYolculugu() {
   const { context, page, istekler, hatalar } = await ac('/', 320, 568, { hasTouch: true, reducedMotion: 'no-preference' });
   const kulakcik = kulakcikBul(page);
@@ -510,7 +525,7 @@ async function aksakliklar() {
   await eksik.context.close();
 }
 
-const isler = { telefonYolculugu, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
+const isler = { telefonYolculugu, klavyeArkasi, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

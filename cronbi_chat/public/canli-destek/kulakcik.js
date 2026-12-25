@@ -15,7 +15,7 @@
   if (window.CronbiDestek) return;
 
   // Bu klasördeki bir dosya değişince artırın. Yoksa tarayıcı eski dosyayı kullanabilir.
-  const SURUM = '1.0.0';
+  const SURUM = '1.0.1';
   const OLAY = 'cronbi-destek:durum';
   const ACIK_ARALIK = 4000;
   const KAPALI_ARALIK = 20000;

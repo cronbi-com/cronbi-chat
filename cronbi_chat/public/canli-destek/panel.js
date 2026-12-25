@@ -224,7 +224,7 @@
 
     // --- Ekrana yerleşme -------------------------------------------------------------------
     const dar = matchMedia(TAM_EKRAN);
-    const eskiBody = { inert: false, tasma: '' };
+    const eskiBody = { inert: false, tasma: '', saydamlik: '' };
     let sayfaKapali = false;
     function sayfayiAyarla() {
       const kapali = acik && dar.matches;
@@ -232,12 +232,13 @@
       if (kapali !== sayfaKapali) {
         const html = document.documentElement;
         if (kapali) {
-          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow });
+          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow, saydamlik: document.body.style.opacity });
           document.body.inert = true;
           html.style.overflow = 'hidden';
         } else {
           document.body.inert = eskiBody.inert;
           html.style.overflow = eskiBody.tasma;
+          document.body.style.opacity = eskiBody.saydamlik;
         }
         sayfaKapali = kapali;
       }
@@ -251,6 +252,10 @@
         panel.style.removeProperty('--kd-ust');
       }
     }
+    // iPhone'da ekran klavyesi saydamdır. Yazarken arkada site görünmesin diye sayfa gizlenir.
+    panel.addEventListener('focusin', (o) => {
+      if (sayfaKapali && o.target.matches('input, textarea') && matchMedia('(pointer: coarse)').matches) document.body.style.opacity = '0';
+    });
     dar.addEventListener('change', sayfayiAyarla);
     window.visualViewport?.addEventListener('resize', sayfayiAyarla);
     window.visualViewport?.addEventListener('scroll', sayfayiAyarla);

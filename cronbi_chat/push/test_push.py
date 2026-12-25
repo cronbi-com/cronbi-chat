@@ -45,6 +45,13 @@ class PushTestCase(OwnerTestCase):
 		frappe.set_user(before)
 		return endpoint
 
+	def device(self, user: str, environment: str) -> None:
+		"""A device that Raven's own service reaches. `db_insert` skips the call to that service."""
+		frappe.get_doc(
+			{"doctype": "Raven Push Token", "name": frappe.generate_hash(), "user": user,
+				"environment": environment, "fcm_token": f"{user}-{environment}"}
+		).db_insert()  # fmt: skip
+
 	def sign_in(self, user: str) -> None:
 		"""In a test the name of the person is the id of the session."""
 		frappe.db.delete("Sessions", {"user": user})
@@ -255,6 +262,21 @@ class TestDelivery(PushTestCase):
 		sender._queue(self.message(MEMBER).name)
 		with patch.object(sender, "is_on", side_effect=frappe.DoesNotExistError):
 			self.assertTrue(self.message(MEMBER).name)
+
+	def test_a_browser_still_hears_when_raven_serves_the_phones(self):
+		"""Raven's account reaches the phone app. Without this the browser of the same person would go silent."""
+		self.browser(MANAGER)
+		frappe.db.set_single_value(
+			"Raven Settings", {"push_notification_service": "Raven", "push_notification_api_key": "anahtar"}
+		)
+		frappe.clear_document_cache("Raven Settings", "Raven Settings")
+		self.assertTrue(sender.is_on())
+		doc = self.message(MEMBER)
+		self.device(MANAGER, "Mobile")
+		self.assertEqual(len(self.deliver(doc)), 1)
+		# This person turned on Raven's own browser notification. Nobody wants two.
+		self.device(MANAGER, "Web")
+		self.assertEqual(self.deliver(doc), [])
 
 	def test_it_stays_silent_when_it_is_off_or_raven_sends_its_own(self):
 		def queued() -> int:

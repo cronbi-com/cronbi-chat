@@ -1,7 +1,8 @@
 """Sends a browser notification for a new Raven message.
 
-Raven's own notifications need an account at another company. This one needs none. Raven
-still decides who hears of a message: its list of people, the muted channels and the replies.
+Raven's own notifications need an account at another company, and its phone app hears only
+those. This one reaches the browsers and needs no account. Raven still decides who hears of
+a message: its list of people, the muted channels and the replies.
 """
 
 from __future__ import annotations
@@ -62,11 +63,8 @@ def is_on() -> bool:
 
 	if push_disabled() or not frappe.db.get_single_value(SETTINGS, "enabled"):
 		return False
-	# With an account Raven sends its own notifications. Nobody wants two.
 	raven = frappe.get_cached_doc("Raven Settings")
-	if raven.push_notification_service == "Raven":
-		return not raven.push_notification_api_key
-	return not frappe.conf.get("push_relay_server_url")
+	return raven.push_notification_service == "Raven" or not frappe.conf.get("push_relay_server_url")
 
 
 def deliver(message: str) -> None:
@@ -75,7 +73,7 @@ def deliver(message: str) -> None:
 	if not frappe.db.exists("Raven Message", message):
 		return
 	doc = frappe.get_doc("Raven Message", message)
-	people = recipients(doc)
+	people = without_ravens_own(recipients(doc))
 	rows = people and of_people(people)
 	if not rows:
 		return
@@ -136,6 +134,19 @@ def recipients(doc) -> list[str]:
 	return names and frappe.get_all(
 		"Raven User", {"name": ["in", list(names)], "enabled": 1, "type": "User"}, pluck="user"
 	)
+
+
+def without_ravens_own(people: list[str]) -> list[str]:
+	"""Raven's account reaches the phone app. It also reaches a browser, if the person asked for that.
+
+	Those people hear of the message from Raven. Nobody wants two in one browser.
+	"""
+	if not people or not frappe.get_cached_doc("Raven Settings").push_notification_api_key:
+		return people
+	served = set(
+		frappe.get_all("Raven Push Token", {"user": ["in", people], "environment": "Web"}, pluck="user")
+	)
+	return [user for user in people if user not in served]
 
 
 def content_of(doc) -> dict:

@@ -295,13 +295,37 @@ Tarayıcı bildirimini bu uygulama gönderir. Ayrı bir hesap gerekmez. Bunun i�
 - `short` kuyruğunun işçisi çalışmalıdır.
 - Sunucu, tarayıcıların bildirim servislerine çıkabilmelidir. Servisler Google, Apple, Mozilla ve Microsoft'a aittir. Bağlantı 443 numaralı kapıdan çıkar.
 
-Bildirimi kapatmak isterseniz “Tarayıcı bildirimi ayarları” kaydını açın. “Etkin” kutusunun işaretini kaldırın. Raven Cloud hesabı açılırsa bu uygulama kendi bildirimini göndermez.
+Bildirimi kapatmak isterseniz “Tarayıcı bildirimi ayarları” kaydını açın. “Etkin” kutusunun işaretini kaldırın.
 
 Sihirbazlar bitmezse sohbet yöneticisi sohbet yerine “izniniz yok” ekranını görür. Bu durum 24 Aralık 2026 Perşembe günü yerelde görüldü. Komut sorunu giderdi.
 
 Bu komutu kişiler sohbete girmeden önce çalıştırın. Komut sitenin saat dilimini değiştirir. Saat dilimi sonradan değişirse kişiler birkaç saat giriş kodu alamayabilir.
 
 Kurulum sırasında uygulama tek oturum için bir OAuth istemcisi açar. Adı “Cronbi Chat SSO” adıdır.
+
+## Telefon uygulamasına bildirim
+
+Raven'in telefon uygulaması bildirimi yalnız Raven Cloud üzerinden alır. Raven Cloud, Raven ekibinin bildirim hizmetidir. Adresi `https://cloud.ravenchat.ai` adresidir. Hesap yoksa telefona bildirim gelmez.
+
+Bu işi sistem yöneticisi yapar:
+
+1. `https://cloud.ravenchat.ai` adresinde şirket hesabı açın.
+2. Hesaba `chat.cronbi.com` sitesini ekleyin.
+3. Sayfanın verdiği iki anahtarı kopyalayın. Anahtarları kimseye göndermeyin.
+4. Sohbette ayarları açın ve bildirimler bölümüne girin.
+5. “Raven Cloud'a Geç” düğmesine basın.
+6. İki anahtarı yapıştırın ve kaydedin.
+7. “Siteyi Raven Cloud'a Kaydet” düğmesine basın.
+8. “Verileri Raven Cloud ile Eşitle” düğmesine basın.
+
+Sekizinci adım “Raven Admin” rolü ister. Rol yoksa bu adımı sohbetin sahibi yapar.
+
+Bilmeniz gerekenler:
+
+- Mesajın yazısı da bildirimle birlikte Raven Cloud'a gider.
+- Sitede `developer_mode` ayarı 1 ise bildirim gitmez.
+- Herkes telefon uygulamasını kapatıp yeniden açmalıdır. Uygulama izin isterse izin vermelidir.
+- Tarayıcı bildirimi çalışmaya devam eder. Tarayıcıda Raven'in bildirimini açan kişiye bu uygulama ayrıca bildirim göndermez.
 
 ## Zamanlayıcı
 
@@ -517,4 +541,4 @@ Deneme betikleri anahtarı özel bir dosyadan okur. Bu dosyayı sunucuda bırakm
 - Press'in bu depoyu `cronbi_chat` klasörüne kopyalayıp kopyalamadığı.
 - Press'in vekil sunucusunun başka adresten gelen canlı bağlantıya (socket) izin verip vermediği.
 - Vekil sunucunun arkasında istemci IP adresinin doğru görünüp görünmediği. Hız sınırı bu adrese göre çalışır.
-- Telefon bildirimi için Raven Cloud hesabının açılıp açılmayacağı.
+- Raven Cloud hizmetinin ücreti ve bildirim sınırı. Resmî belgede ikisi de yazmıyor.

@@ -5,7 +5,7 @@
     tr: {
       baslik: 'Canlı destek', kapat: 'Kapat', karsilama: 'Merhaba. Sorunuzu yazın, ekibimiz size buradan yanıt verir.',
       kapaliSaat: 'Şu anda çalışma saatleri dışındayız. Mesajınızı yazabilirsiniz.',
-      ad: 'Adınız (isteğe bağlı)', mesaj: 'Mesajınız', gonder: 'Gönder', gizlilikOnce: 'Ekibimiz yazdıklarınızı okur ve saklar.', gizlilik: 'Gizlilik metnini okuyun',
+      ad: 'Adınız (isteğe bağlı)', mesaj: 'Mesajınız', ornek: 'Mesajınızı yazın', altBaslik: 'Ekibimiz size buradan yanıt verir', gonder: 'Gönder', gizlilikOnce: 'Ekibimiz yazdıklarınızı okur ve saklar.', gizlilik: 'Gizlilik metnini okuyun',
       yeniSekme: '(yeni sekmede açılır)', bos: 'Önce mesajınızı yazın.', siz: 'Siz', ekip: 'Destek ekibi', gorusme: 'Görüşme',
       ulasti: 'Mesajınız ekibe ulaştı. Yanıt burada görünür.', gonderiliyor: 'Gönderiliyor…', gitmedi: 'Mesaj gönderilemedi.', yeniden: 'Yeniden gönder',
       hizli: 'Çok sık mesaj yazdınız. Biraz bekleyin ve yeniden gönderin.', kopuk: 'Bağlantı kesildi. Yeniden bağlanmayı deniyoruz.',
@@ -16,7 +16,7 @@
     en: {
       baslik: 'Live support', kapat: 'Close', karsilama: 'Hello. Write your question and our team will answer you here.',
       kapaliSaat: 'We are closed right now. You can still leave your message.',
-      ad: 'Your name (optional)', mesaj: 'Your message', gonder: 'Send', gizlilikOnce: 'Our team reads and stores what you write.', gizlilik: 'Read the privacy notice',
+      ad: 'Your name (optional)', mesaj: 'Your message', ornek: 'Write your message', altBaslik: 'Our team answers you here', gonder: 'Send', gizlilikOnce: 'Our team reads and stores what you write.', gizlilik: 'Read the privacy notice',
       yeniSekme: '(opens in a new tab)', bos: 'Write your message first.', siz: 'You', ekip: 'Support team', gorusme: 'Conversation',
       ulasti: 'Our team has your message. The answer will appear here.', gonderiliyor: 'Sending…', gitmedi: 'The message was not sent.', yeniden: 'Send again',
       hizli: 'You are writing too fast. Wait a moment and send it again.', kopuk: 'The connection was lost. We are trying to reconnect.',
@@ -27,8 +27,12 @@
   };
   // Dar ya da kısa ekranda panel tam ekrandır. Aynı sınır panel.css dosyasında da vardır.
   const TAM_EKRAN = '(max-width: 599.98px), (max-height: 479.98px)';
+  // Aynı kişinin bu süre içindeki mesajları tek öbekte durur.
+  const OBEK_SURESI = 5 * 60_000;
   // Başlık ve yazma yeri bu yüksekliğe birlikte sığar.
   const EN_AZ_YUKSEKLIK = 240;
+  const KENAR_PAYI = 48; // Geniş ekranda panelin üstündeki ve altındaki boşluk
+  const CIFT_TIKLAMA = 500; // Milisaniye
   // Daha büyük resim kendiliğinden inmez. Ziyaretçi onu düğmeyle indirir.
   const ONIZLEME_BAYT = 2 * 1024 * 1024;
   const ONIZLEME_PIKSEL = 640;
@@ -45,6 +49,19 @@
     return e;
   }
   const dugme = (sinif, yazi, onclick, ek = {}) => oge('button', { type: 'button', class: `dugme ${sinif}`, onclick, ...ek }, oge('span', { class: 'dugme-yazi' }, yazi));
+  /** Çizgi simge. Adı düğmenin aria-label değeri söyler. */
+  function simge(yol) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    const cizgi = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'simge');
+    svg.setAttribute('aria-hidden', 'true');
+    cizgi.setAttribute('d', yol);
+    svg.append(cizgi);
+    return svg;
+  }
+  const SIMGE = { kapat: 'M6 6l12 12M18 6L6 18', gonder: 'M20.5 3.5L3.5 10l7 3.5 3.5 7 6.5-17zM10.5 13.5l4-4' };
   const kimlik = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
   function panelKur({ kok, dil, ayar, isler }) {
@@ -55,18 +72,21 @@
     const bekleyenler = []; // Henüz sohbet sitesine ulaşmamış mesajlar
     let son = { gorusmeVar: false, mesajlar: [], kopuk: false, bitti: false };
     let acik = false;
+    let acilis = 0;
+    let bitiyor = false;
     let gonderimZinciri = Promise.resolve();
 
     const baslik = oge('h2', { class: 'baslik', id: 'baslik', tabindex: '-1' }, m.baslik);
-    const bitirDugmesi = dugme('cizgili', m.bitir, () => soruyuGoster(true));
-    const kapatDugmesi = dugme('sade', m.kapat, isler.kapat);
+    const altBaslik = oge('p', { class: 'alt-baslik' }, m.altBaslik);
+    const bitirDugmesi = dugme('sade sessiz', m.bitir, () => soruyuGoster(true));
+    const kapatDugmesi = oge('button', { type: 'button', class: 'dugme sade kapat', 'aria-label': m.kapat, title: m.kapat, onclick: isler.kapat }, simge(SIMGE.kapat));
     const evet = dugme('dolu', m.evet, bitir);
     const soru = oge('div', { class: 'soru', role: 'group', 'aria-label': m.bitir, hidden: true },
       oge('p', {}, m.soru), oge('div', { class: 'satir' }, evet, dugme('cizgili', m.vazgec, () => { soruyuGoster(false); bitirDugmesi.focus(); })));
     const bitirme = oge('div', { class: 'bitirme', hidden: true }, bitirDugmesi, soru);
 
     const giris = oge('div', { class: 'giris' },
-      oge('p', {}, ayar.welcome || m.karsilama),
+      oge('p', { class: 'karsilama' }, ayar.welcome || m.karsilama),
       ayar.open ? null : oge('p', { class: 'bilgi' }, ayar.outside_hours || m.kapaliSaat));
     const liste = oge('ol', { class: 'mesajlar' });
     const gunluk = oge('div', { class: 'gunluk', role: 'log', 'aria-label': m.gorusme, tabindex: '0' }, liste);
@@ -78,19 +98,29 @@
 
     const ad = oge('input', { class: 'alan', id: 'ad', type: 'text', autocomplete: 'given-name', maxlength: '60', dir: 'auto' });
     const adSatiri = oge('div', { class: 'alan-satiri' }, oge('label', { for: 'ad' }, m.ad), ad);
-    const kutu = oge('textarea', { class: 'alan', id: 'mesaj', rows: '2', maxlength: String(ayar.max_text), dir: 'auto', 'aria-describedby': 'uyari' });
+    const kutu = oge('textarea', { class: 'alan', id: 'mesaj', rows: '1', placeholder: m.ornek, maxlength: String(ayar.max_text), dir: 'auto', 'aria-describedby': 'uyari' });
     const uyari = oge('p', { class: 'uyari', id: 'uyari', role: 'alert' });
     const gizlilik = oge('p', { class: 'gizlilik' }, `${m.gizlilikOnce} `,
       oge('a', { href: ayar.privacy_url, target: '_blank', rel: 'noopener noreferrer' }, m.gizlilik, oge('span', { class: 'gorunmez' }, ` ${m.yeniSekme}`)));
     const form = oge('form', { class: 'yaz', novalidate: true, onsubmit: (o) => { o.preventDefault(); yolla(); } },
       adSatiri,
       oge('div', { class: 'alan-satiri' }, oge('label', { for: 'mesaj' }, m.mesaj),
-        oge('div', { class: 'satir yazma' }, kutu, oge('button', { type: 'submit', class: 'dugme dolu gonder' }, oge('span', { class: 'dugme-yazi' }, m.gonder)))),
+        oge('div', { class: 'yazma' }, kutu, oge('button', { type: 'submit', class: 'dugme dolu gonder', 'aria-label': m.gonder, title: m.gonder }, simge(SIMGE.gonder)))),
       uyari, gizlilik);
 
-    const panel = oge('section', { class: 'panel', role: 'dialog', 'aria-labelledby': 'baslik', hidden: true },
-      oge('header', { class: 'ust' }, baslik, kapatDugmesi), govde, form);
-    kok.append(panel);
+    // tabindex: panelin boş yerine tıklanınca odak panelde kalır. Yoksa Escape çalışmaz.
+    const panel = oge('section', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'baslik', tabindex: '-1', hidden: true },
+      oge('header', { class: 'ust' }, oge('div', { class: 'adlar' }, baslik, altBaslik), kapatDugmesi), govde, form);
+    // Örtü yalnız fare ve dokunma içindir. Klavyede Escape ve "Kapat" düğmesi vardır.
+    // Çift tıklamanın ikinci vuruşu örtüye denk gelebilir. O vuruş paneli kapatmaz.
+    const ortu = oge('div', { class: 'ortu', hidden: true, onclick: () => { if (performance.now() - acilis > CIFT_TIKLAMA) isler.kapat(); } });
+    kok.append(ortu, panel);
+
+    /** Yazma yeri yazıyla birlikte büyür. En büyük boyu panel.css dosyasındadır. */
+    function boyla() {
+      kutu.style.height = '';
+      if (kutu.scrollHeight > kutu.clientHeight) kutu.style.height = `${kutu.scrollHeight + kutu.offsetHeight - kutu.clientHeight}px`;
+    }
 
     kutu.addEventListener('keydown', (o) => {
       // Dokunmatik klavyede Enter yeni satır açar. Orada gönder düğmesi kullanılır.
@@ -98,12 +128,14 @@
       o.preventDefault();
       form.requestSubmit();
     });
-    kutu.addEventListener('input', () => { uyari.textContent = ''; });
-    panel.addEventListener('keydown', (o) => {
-      if (o.key !== 'Escape' || o.isComposing) return;
+    kutu.addEventListener('input', () => { uyari.textContent = ''; boyla(); });
+    // Odak panelin dışına düşse de Escape çalışır. Site, panel açıkken bu tuşu görmez.
+    function kacis(o) {
+      if (!acik || o.key !== 'Escape' || o.isComposing) return;
       o.stopPropagation();
       isler.kapat();
-    });
+    }
+    window.addEventListener('keydown', kacis, true);
 
     const alttaMi = () => govde.scrollHeight - govde.scrollTop - govde.clientHeight < 60;
     const altaKay = () => { govde.scrollTop = govde.scrollHeight; };
@@ -197,18 +229,21 @@
     const randevuDugmesi = (href) => oge('a', { class: 'dugme dolu randevu', href, target: '_blank', rel: 'noopener noreferrer nofollow' },
       oge('span', { class: 'dugme-yazi' }, m.randevu), oge('span', { class: 'gorunmez' }, ` ${m.yeniSekme}`));
 
-    function mesajOgesi(mesaj) {
+    /** `devam`: aynı kişi az önce de yazdı. Adı görünmez, yalnız ekran okuyucu duyar. */
+    function mesajOgesi(mesaj, devam) {
       const benim = mesaj.from === 'visitor';
       const { yazi, adresler } = randevuyuAyir(mesaj.parts);
       const metin = yazi.length > 0 && oge('p', { class: 'metin', dir: 'auto' }, ...yazi.map((p) => (p.href
         ? oge('a', { href: p.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, p.text)
         : p.text)));
-      const kim = oge('p', { class: 'kim' }, benim ? m.siz : mesaj.name || m.ekip, mesaj.at ? ` ${saat.format(mesaj.at)}` : '');
-      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, mesaj.file ? dosyaOgesi(mesaj) : null, metin || null, ...adresler.map(randevuDugmesi));
+      const kisi = benim ? m.siz : mesaj.name || m.ekip;
+      const kim = oge('p', { class: devam ? 'kim gorunmez' : 'kim' }, oge('span', { class: 'kisi' }, kisi), mesaj.at ? ` ${saat.format(mesaj.at)}` : '');
+      const harf = benim || devam ? null : [...kisi][0].toLocaleUpperCase(dil);
+      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}${devam ? ' devam' : ''}`, 'data-harf': harf }, kim, mesaj.file ? dosyaOgesi(mesaj) : null, metin || null, ...adresler.map(randevuDugmesi));
     }
 
-    function bekleyenOgesi(b) {
-      const e = mesajOgesi({ from: 'visitor', parts: [{ text: b.text }] });
+    function bekleyenOgesi(b, devam) {
+      const e = mesajOgesi({ from: 'visitor', parts: [{ text: b.text }] }, devam);
       e.append(oge('p', { class: 'kim' }, b.hata ? b.hata : m.gonderiliyor));
       if (b.hata) e.append(dugme('cizgili', m.yeniden, () => { b.hata = ''; ciz(); kutu.focus(); gonder(b); }));
       return e;
@@ -219,8 +254,16 @@
       const altta = alttaMi();
       const odakli = kok.getRootNode().activeElement;
       const satirlar = [
-        ...son.mesajlar.map((x) => [x.id, JSON.stringify(x), () => mesajOgesi(x)]),
-        ...bekleyenler.map((b) => [b.client_id, JSON.stringify(b), () => bekleyenOgesi(b)]),
+        ...son.mesajlar.map((x, i) => {
+          const once = son.mesajlar[i - 1];
+          const devam = !!once && once.from === x.from && once.name === x.name && x.at - once.at < OBEK_SURESI;
+          return [x.id, JSON.stringify([x, devam]), () => mesajOgesi(x, devam)];
+        }),
+        ...bekleyenler.map((b, i) => {
+          const once = i ? bekleyenler[i - 1] : son.mesajlar.at(-1);
+          const devam = !!once && (i > 0 || once.from === 'visitor') && b.at - once.at < OBEK_SURESI;
+          return [b.client_id, JSON.stringify([b, devam]), () => bekleyenOgesi(b, devam)];
+        }),
       ];
       // Değişmeyen satıra dokunulmaz. Yoksa ekran okuyucu bütün mesajları yeniden okur.
       const kalan = new Set(satirlar.map(([id]) => id));
@@ -238,6 +281,8 @@
 
       const basladi = son.gorusmeVar || bekleyenler.length > 0;
       giris.hidden = basladi || son.bitti;
+      altBaslik.hidden = !giris.hidden || son.bitti;
+      panel.toggleAttribute('data-ilk', !giris.hidden);
       gunluk.hidden = !basladi && !son.mesajlar.length;
       const ulasti = son.gorusmeVar && son.mesajlar.length && !son.mesajlar.some((x) => x.from === 'agent');
       const durum = son.bitti ? m.bitti : ulasti ? m.ulasti : '';
@@ -250,7 +295,7 @@
       if (!son.gorusmeVar) soruyuGoster(false);
       if (son.kopuk) uyari.textContent = m.kopuk;
       else if (uyari.textContent === m.kopuk) uyari.textContent = '';
-      if (altta) altaKay();
+      if (altta && giris.hidden) altaKay(); // Karşılama yazısı hep baştan görünür.
       // Odaklı öğe gizlendiyse ya da kalktıysa odak sayfaya düşmez, panelde kalır.
       if (acik && odakli && (!odakli.isConnected || odakli.closest('[hidden]'))) (son.bitti ? yeniDugmesi : baslik).focus();
     }
@@ -263,9 +308,10 @@
         return;
       }
       uyari.textContent = '';
-      const b = { text, name: ad.value.trim(), client_id: kimlik(), hata: '' };
+      const b = { text, name: ad.value.trim(), client_id: kimlik(), hata: '', at: Date.now() };
       bekleyenler.push(b);
       kutu.value = '';
+      boyla();
       ciz();
       altaKay();
       kutu.focus({ preventScroll: true });
@@ -305,14 +351,21 @@
       if (gorunsun) evet.focus();
     }
     async function bitir() {
-      evet.disabled = true;
+      // `disabled` kullanılmaz. O zaman odak panelden düşer.
+      if (bitiyor) return;
+      bitiyor = true;
+      evet.setAttribute('aria-disabled', 'true');
+      let odakBurada = false;
       try {
         await isler.bitir();
       } catch {
         uyari.textContent = m.bitmedi;
+        odakBurada = soru.contains(kok.getRootNode().activeElement);
       } finally {
-        evet.disabled = false;
+        bitiyor = false;
+        evet.removeAttribute('aria-disabled');
         soruyuGoster(false);
+        if (odakBurada) bitirDugmesi.focus();
       }
     }
     function yeniGorusme() {
@@ -321,42 +374,55 @@
       kutu.value = [...bekleyenler.map((b) => b.text), kutu.value].filter(Boolean).join('\n');
       bekleyenler.length = 0;
       ciz();
+      boyla();
       kutu.focus();
     }
 
     // --- Ekrana yerleşme -------------------------------------------------------------------
     const dar = matchMedia(TAM_EKRAN);
-    const eskiBody = { inert: false, tasma: '', saydamlik: '', kayma: 0 };
+    const eskiSayfa = { inert: false, tasmaX: '', tasmaY: '', bosluk: '', saydamlik: '', kayma: 0 };
     let sayfaKapali = false;
+    let sayfaGizli = false;
+    /** iPhone'da yazarken arkadaki sayfa gizlenir. Sitenin kendi değeri sonra geri gelir. */
+    function sayfayiGizle(gizli) {
+      if (gizli === sayfaGizli) return;
+      sayfaGizli = gizli;
+      if (gizli) eskiSayfa.saydamlik = document.body.style.opacity;
+      document.body.style.opacity = gizli ? '0' : eskiSayfa.saydamlik;
+    }
+    /** Panel açıkken arkadaki sayfa kullanılamaz ve kaymaz. */
     function sayfayiAyarla() {
-      const kapali = acik && dar.matches;
-      panel.setAttribute('aria-modal', String(kapali));
-      if (kapali !== sayfaKapali) {
-        const html = document.documentElement;
-        if (kapali) {
-          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow, saydamlik: document.body.style.opacity, kayma: window.scrollY });
+      const html = document.documentElement;
+      const tamEkran = acik && dar.matches;
+      if (acik !== sayfaKapali) {
+        if (acik) {
+          Object.assign(eskiSayfa, { inert: document.body.inert, tasmaX: html.style.overflowX, tasmaY: html.style.overflowY, bosluk: html.style.paddingRight, kayma: window.scrollY });
+          // Kaydırma çubuğunun yeri kadar boşluk eklenir. Yoksa çubuk kalkınca sayfa yana kayar.
+          // Site bu yeri `scrollbar-gutter` ile zaten ayırdıysa ek boşluk gerekmez.
+          const bicim = getComputedStyle(html);
+          const cubuk = (bicim.scrollbarGutter ?? 'auto') === 'auto' ? window.innerWidth - html.clientWidth : 0;
+          if (cubuk > 0) html.style.paddingRight = `${parseFloat(bicim.paddingRight) + cubuk}px`;
           document.body.inert = true;
           html.style.overflow = 'hidden';
         } else {
-          document.body.inert = eskiBody.inert;
-          html.style.overflow = eskiBody.tasma;
-          document.body.style.opacity = eskiBody.saydamlik;
+          document.body.inert = eskiSayfa.inert;
+          html.style.overflowX = eskiSayfa.tasmaX;
+          html.style.overflowY = eskiSayfa.tasmaY;
+          html.style.paddingRight = eskiSayfa.bosluk;
           // iOS yazı alanına odaklanırken arkadaki sayfayı kaydırır. Ziyaretçi kaldığı yere döner.
-          window.scrollTo({ top: eskiBody.kayma, behavior: 'instant' });
+          window.scrollTo({ top: eskiSayfa.kayma, behavior: 'instant' });
         }
-        sayfaKapali = kapali;
+        sayfaKapali = acik;
       }
+      if (!tamEkran) sayfayiGizle(false);
       // Ekran klavyesi açılınca panel, klavyenin üstünde kalan alana sığar.
-      const gorunen = window.visualViewport;
-      if (kapali && gorunen && gorunen.scale === 1) {
-        panel.style.setProperty('--kd-yukseklik', `${gorunen.height}px`);
-        panel.style.setProperty('--kd-ust', `${gorunen.offsetTop}px`);
-      } else {
-        panel.style.removeProperty('--kd-yukseklik');
-        panel.style.removeProperty('--kd-ust');
-      }
+      const gorunen = window.visualViewport?.scale === 1 ? window.visualViewport : null;
+      const yaz = (ad, deger) => (deger == null ? panel.style.removeProperty(ad) : panel.style.setProperty(ad, `${deger}px`));
+      yaz('--kd-yukseklik', tamEkran && gorunen ? gorunen.height : null);
+      yaz('--kd-ust', acik && gorunen ? gorunen.offsetTop : null);
+      yaz('--kd-klavye', acik && !tamEkran && gorunen ? Math.max(0, window.innerHeight - gorunen.height - gorunen.offsetTop) : null);
       // Yatay telefonda klavye açılınca başlık ve form birlikte sığmaz. O zaman panelin tamamı kayar.
-      const sigmiyor = kapali && gorunen?.scale === 1 && gorunen.height < EN_AZ_YUKSEKLIK;
+      const sigmiyor = acik && gorunen && gorunen.height - (tamEkran ? 0 : KENAR_PAYI) < EN_AZ_YUKSEKLIK;
       if (!sigmiyor && 'sigmiyor' in panel.dataset) panel.scrollTop = 0;
       panel.toggleAttribute('data-sigmiyor', Boolean(sigmiyor));
       yaziyiGoster();
@@ -369,7 +435,7 @@
     }
     // iPhone'da ekran klavyesi saydamdır. Yazarken arkada site görünmesin diye sayfa gizlenir.
     panel.addEventListener('focusin', (o) => {
-      if (sayfaKapali && o.target.matches('input, textarea') && matchMedia('(pointer: coarse)').matches) document.body.style.opacity = '0';
+      if (sayfaKapali && dar.matches && o.target.matches('input, textarea') && matchMedia('(pointer: coarse)').matches) sayfayiGizle(true);
       yaziyiGoster();
     });
     dar.addEventListener('change', sayfayiAyarla);
@@ -384,30 +450,35 @@
       },
       ac() {
         acik = true;
-        panel.hidden = false;
+        acilis = performance.now();
+        panel.hidden = ortu.hidden = false;
         panel.inert = false;
         panel.getBoundingClientRect(); // Geçiş kapalı durumdan başlasın.
-        panel.dataset.acik = '';
+        panel.dataset.acik = ortu.dataset.acik = '';
         sayfayiAyarla();
-        altaKay();
+        boyla();
+        if (giris.hidden) altaKay();
         // Dokunmatik ekranda klavye kendiliğinden açılmaz. Ziyaretçi önce metni okur.
         (matchMedia('(pointer: coarse)').matches || form.hidden ? baslik : kutu).focus({ preventScroll: true });
       },
       kapat() {
         acik = false;
         delete panel.dataset.acik;
+        delete ortu.dataset.acik;
         panel.inert = true;
         sayfayiAyarla();
         // Panel, kapanma hareketi bitince gizlenir. Hareket yoksa hemen gizlenir.
-        Promise.allSettled(panel.getAnimations().map((a) => a.finished)).then(() => { if (!acik) panel.hidden = true; });
+        Promise.allSettled([panel, ortu].flatMap((e) => e.getAnimations()).map((a) => a.finished)).then(() => { if (!acik) panel.hidden = ortu.hidden = true; });
       },
       kaldir() {
         acik = false;
         sayfayiAyarla();
+        window.removeEventListener('keydown', kacis, true);
         dar.removeEventListener('change', sayfayiAyarla);
         window.visualViewport?.removeEventListener('resize', sayfayiAyarla);
         window.visualViewport?.removeEventListener('scroll', sayfayiAyarla);
         panel.remove();
+        ortu.remove();
       },
     };
   }

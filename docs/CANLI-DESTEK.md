@@ -197,6 +197,9 @@ Site şu değişkenleri `:root` üzerinde yazabilir:
 | `--cronbi-destek-vurgu-ustu` | O rengin üstündeki yazının rengi |
 | `--cronbi-destek-zemin` | Panelin zemini |
 | `--cronbi-destek-metin` | Panelin yazı rengi |
+| `--cronbi-destek-baslik-zemin` | Panelin üst bölümünün rengi. Koyu bir renk yazın. |
+| `--cronbi-destek-baslik-metin` | Üst bölümün yazı rengi |
+| `--cronbi-destek-isaret` | Başlıktaki noktanın ve halkaların rengi |
 | `--cronbi-destek-yazi` | Yazı tipi. Hazır değer Outfit'tir. |
 | `--cronbi-destek-yaricap` | Köşe yuvarlaklığı |
 | `--cronbi-destek-dikey` | Kulakçığın yüksekliği. Hazır değer `60%`. |
@@ -204,7 +207,15 @@ Site şu değişkenleri `:root` üzerinde yazabilir:
 | `--cronbi-destek-katman` | Kulakçığın katmanı. Hazır değer `1000`. |
 | `--cronbi-destek-panel-katman` | Açık panelin katmanı. Yoksa kulakçığın katmanı kullanılır. |
 
-Renkleri çift olarak yazın. `vurgu` yazarsanız `vurgu-ustu` da yazın. `zemin` yazarsanız `metin` de yazın. Koyu tema da aynı değişkenleri kullanır.
+Panel açılınca sitenin üstüne yüzde 50 siyah bir örtü gelir. Arkadaki sayfa 2 piksel bulanıklaşır ve kullanılamaz. Ziyaretçi paneli üç yolla kapatır:
+
+- “Kapat” düğmesine basar.
+- Örtüye basar.
+- Escape tuşuna basar.
+
+Yazılan metin panel kapanınca silinmez. Örtünün rengi ve bulanıklığı `ortak.css` dosyasındaki `--kd-ortu` ve `--kd-ortu-bulanik` değerleridir.
+
+Renkleri çift olarak yazın. `vurgu` yazarsanız `vurgu-ustu` da yazın. `zemin` yazarsanız `metin` de yazın. `baslik-zemin` yazarsanız `baslik-metin` de yazın. Koyu tema da aynı değişkenleri kullanır.
 
 Outfit dosyası bu klasörde yoktur. Yazı tipini site kendi stil dosyasıyla verir. Site vermezse tarayıcı sistemin yazı tipini kullanır.
 

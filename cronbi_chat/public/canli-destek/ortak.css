@@ -16,12 +16,30 @@
   --kd-vurgu-gel: color-mix(in srgb, var(--kd-vurgu) 88%, var(--kd-karisim));
   --kd-vurgu-bas: color-mix(in srgb, var(--kd-vurgu) 76%, var(--kd-karisim));
   --kd-golge: 0 2px 10px rgb(0 0 0 / 0.22);
-  --kd-golge-panel: 0 12px 40px rgb(0 0 0 / 0.28);
+  --kd-golge-panel: 0 24px 64px rgb(0 0 0 / 0.36);
+  --kd-golge-balon: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.05);
+  /* Panelin üst bölümü iki temada da koyudur. İşaret, o bölümdeki küçük vurgudur. */
+  --kd-ust-zemin: var(--cronbi-destek-baslik-zemin, color-mix(in srgb, var(--kd-vurgu) 24%, #0a0f12));
+  --kd-ust-metin: var(--cronbi-destek-baslik-metin, #ffffff);
+  --kd-ust-ikinci: color-mix(in srgb, var(--kd-ust-metin) 76%, var(--kd-ust-zemin));
+  --kd-ust-gel: color-mix(in srgb, var(--kd-ust-metin) 14%, transparent);
+  --kd-ust-bas: color-mix(in srgb, var(--kd-ust-metin) 24%, transparent);
+  --kd-isaret: var(--cronbi-destek-isaret, color-mix(in srgb, var(--kd-vurgu) 55%, #ffffff));
+  --kd-sohbet: color-mix(in srgb, var(--kd-vurgu) 6%, var(--kd-zemin));
+  --kd-balon: var(--kd-zemin);
+  --kd-ortu: rgb(0 0 0 / 0.5);
+  --kd-ortu-bulanik: blur(2px);
+  /* Köşeler iç içe hesaplanır: dış köşe, iç köşe ile aradaki boşluğun toplamıdır. */
   --kd-kose: var(--cronbi-destek-yaricap, 12px);
+  --kd-kose-alan: calc(var(--kd-kose) + 4px);
+  --kd-kose-balon: calc(var(--kd-kose) + 8px);
+  --kd-kose-panel: calc(var(--kd-kose) + 16px);
   --kd-boyut: max(16px, 1rem);
   --kd-boyut-kucuk: max(14px, 0.875rem);
-  --kd-boyut-baslik: max(18px, 1.125rem);
+  --kd-boyut-baslik: max(20px, 1.25rem);
+  --kd-boyut-karsilama: max(26px, 1.625rem);
   --kd-hedef: 44px;
+  --kd-hedef-buyuk: 48px;
   --kd-bosluk: 16px;
   --kd-bosluk-ic: 12px;
   --kd-bosluk-dar: 8px;
@@ -42,6 +60,7 @@
   --kd-zemin: var(--cronbi-destek-zemin, #14171a);
   --kd-metin: var(--cronbi-destek-metin, #eef1f4);
   --kd-karisim: #fff;
+  --kd-balon: var(--kd-zemin-ikinci);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -51,6 +70,7 @@
     --kd-zemin: var(--cronbi-destek-zemin, #14171a);
     --kd-metin: var(--cronbi-destek-metin, #eef1f4);
     --kd-karisim: #fff;
+    --kd-balon: var(--kd-zemin-ikinci);
     color-scheme: dark;
   }
 }

@@ -45,10 +45,12 @@ const SAYFALAR = {
   '/kendi': sayfa('<script src="/kendi.js"></script>'),
   '/koyu': sayfa(etiket('data-site="deneme" data-tema="koyu"')),
   '/ar': sayfa(etiket('data-site="deneme" data-dil="ar"'), 'lang="ar" dir="rtl"'),
+  '/turuncu': sayfa(etiket('data-site="deneme" data-tema="acik"'), 'lang="tr" class="turuncu"'),
   '/degisken': sayfa(etiket('data-site="deneme" data-tema="acik"'), 'lang="tr" class="marka"'),
 };
 const DOSYALAR = {
   '/site.css': 'html{font-size:62.5%}body{margin:0;font:16px sans-serif}header{position:sticky;top:0;z-index:50;background:#eee;padding:16px}.uzun{height:2000px}*{box-sizing:border-box}button{outline:3px solid red}'
+    + '.turuncu{--cronbi-destek-vurgu:#ff8600;--cronbi-destek-vurgu-ustu:#1b1f24}'
     + '.marka{--cronbi-destek-vurgu:rgb(120,20,60);--cronbi-destek-vurgu-ustu:rgb(255,255,255);--cronbi-destek-katman:40;--cronbi-destek-panel-katman:900;--cronbi-destek-dikey:30%;--cronbi-destek-alt-bosluk:80px;--cronbi-destek-yaricap:4px;--cronbi-destek-yazi:Georgia,serif}',
   '/kendi.js': `window.olaylar=[];addEventListener('cronbi-destek:durum',(o)=>olaylar.push(o.detail));
     const b=document.createElement('script');b.src='/canli-destek/kulakcik.js';b.onload=()=>CronbiDestek.baslat({site:'deneme',sohbet:'${SOHBET}',dil:'en',kulakcik:false});document.head.append(b);
@@ -68,8 +70,8 @@ const browser = await (motorAdi === 'webkit' ? webkit : chromium).launch();
 console.log('tarayici', motorAdi, browser.version());
 let ziyaretci = 10;
 const ag = 1 + Math.floor(Math.random() * 250);
-async function ac(yol, genislik, yukseklik, { dogrudan = false, ...ayar } = {}) {
-  const context = await browser.newContext({ viewport: { width: genislik, height: yukseklik }, locale: 'tr-TR', ...ayar });
+async function ac(yol, genislik, yukseklik, { dogrudan = false, tarayici = browser, ...ayar } = {}) {
+  const context = await tarayici.newContext({ viewport: { width: genislik, height: yukseklik }, locale: 'tr-TR', ...ayar });
   // Her deneme başka bir ziyaretçidir. Yoksa adres başına sınır testi durdurur.
   const adres = `198.18.${ag}.${ziyaretci++}`;
   if (!dogrudan) await context.route(`${SOHBET}/**`, (rota) => rota.continue({ headers: { ...rota.request().headers(), 'x-forwarded-for': adres } }));
@@ -448,7 +450,7 @@ async function genisEkran() {
   await page.waitForTimeout(350);
   const o = await page.evaluate(OLCUM);
   olcuDenetle('1280', o);
-  adim('1280: panel sağ altta ve sayfa açık', o.panel[2] < 1280 && o.panel[2] > 1230 && o.panel[3] < 800 && o.panel[0] > 800 && o.modal !== 'true' && !(await page.evaluate(() => document.body.inert)), o.panel.join());
+  adim('1280: panel sağ altta', o.panel[2] < 1280 && o.panel[2] > 1230 && o.panel[3] < 800 && o.panel[0] > 800, o.panel.join());
   adim('1280: odak yazma yerinde', await page.evaluate(() => document.querySelector('cronbi-destek').shadowRoot.activeElement?.tagName === 'TEXTAREA'));
   await goruntu(page, '1280-ilk-ekran');
   const damga = `g${Date.now()}`;
@@ -477,15 +479,241 @@ async function genisEkran() {
   await tablet.page.waitForTimeout(350);
   const t = await tablet.page.evaluate(OLCUM);
   olcuDenetle('768', t);
-  adim('768: panel tam ekran değil', t.panel[0] > 0 && t.modal !== 'true', t.panel.join());
+  adim('768: panel tam ekran değil', t.panel[0] > 0 && t.panel[1] > 0 && t.modal === 'true', t.panel.join());
   await goruntu(tablet.page, '768-ilk-ekran');
   // Sınır: 599 tam ekran, 600 ve 601 yan panel.
   for (const [g, tam] of [[599, true], [600, false], [601, false]]) {
     await tablet.page.setViewportSize({ width: g, height: 1024 });
     await tablet.page.waitForTimeout(50);
-    adim(`${g}: ${tam ? 'tam ekran' : 'yan panel'}`, (await tablet.page.evaluate(OLCUM)).modal === String(tam));
+    const { panel } = await tablet.page.evaluate(OLCUM);
+    adim(`${g}: ${tam ? 'tam ekran' : 'yan panel'}`, (panel.join() === `0,0,${g},1024`) === tam, panel.join());
   }
   await tablet.context.close();
+}
+
+/** Panel açıkken sayfanın üstüne yarı saydam siyah bir örtü gelir. Sayfa bulanıklaşır ve kullanılamaz. */
+async function ortu() {
+  const { context, page, hatalar } = await ac('/', 1280, 800, { reducedMotion: 'no-preference' });
+  await bekle(kulakcikBul(page));
+  adim('örtü: panel kapalıyken örtü yok', await page.evaluate(() => !document.querySelector('cronbi-destek').shadowRoot.querySelector('.ortu')?.checkVisibility()));
+  await page.evaluate(() => scrollTo(0, 400));
+  const yer = () => page.evaluate(() => [scrollY, document.querySelector('h1').getBoundingClientRect().left]);
+  const once = await yer();
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.waitForTimeout(350);
+  const o = await page.evaluate(() => {
+    const k = document.querySelector('cronbi-destek').shadowRoot, e = k.querySelector('.ortu'), s = getComputedStyle(e), r = e.getBoundingClientRect();
+    return { zemin: s.backgroundColor, bulanik: s.backdropFilter || s.webkitBackdropFilter, saydamlik: s.opacity, yer: [r.left, r.top, r.right, r.bottom], ustte: k.elementFromPoint(300, 300) === e, baslik: k.elementFromPoint(300, 10) === e, inert: document.body.inert, modal: k.querySelector('.panel').getAttribute('aria-modal') };
+  });
+  adim('örtü: yüzde 50 siyah', /^rgba\(0, 0, 0, 0\.5\)$/.test(o.zemin) && o.saydamlik === '1', `${o.zemin} ${o.saydamlik}`);
+  adim('örtü: arka plan 2 piksel bulanık', o.bulanik === 'blur(2px)', o.bulanik);
+  adim('örtü: bütün ekranı ve sitenin başlığını kaplar', o.yer.join() === '0,0,1280,800' && o.ustte && o.baslik, o.yer.join());
+  adim('örtü: arkadaki sayfa kapalı', o.inert && o.modal === 'true');
+  await page.mouse.move(300, 300);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(200);
+  adim('örtü: arkadaki sayfa kaymaz ve yer değiştirmez', (await yer()).join() === once.join(), `${once.join()} -> ${(await yer()).join()}`);
+  await goruntu(page, '1280-ortu');
+  // Panelin boş yerine tıklamak kapatmaz. Escape yine çalışır.
+  await yazmaYeri(page).fill('Yarım kalan yazı');
+  await page.getByRole('heading', { name: 'Canlı destek' }).click();
+  adim('örtü: panelin içine tıklamak kapatmaz', await panelBul(page).isVisible());
+  await page.locator('cronbi-destek .govde').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Escape');
+  adim('örtü: boş yere tıkladıktan sonra Escape kapatır', await panelBul(page).waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false));
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.waitForTimeout(550); // İlk yarım saniyedeki vuruş, çift tıklama sayılır.
+  await page.mouse.click(300, 300);
+  adim('örtü: örtüye tıklamak kapatır', await panelBul(page).waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false));
+  adim('örtü: kapanınca örtü kalkar, sayfa ve odak geri gelir', await page.evaluate(() => { const k = document.querySelector('cronbi-destek').shadowRoot; return !k.querySelector('.ortu').checkVisibility() && !document.body.inert && !document.documentElement.style.overflow && k.activeElement?.className === 'kulakcik'; }) && (await yer()).join() === once.join());
+  await kulakcikBul(page).click();
+  adim('örtü: yazılan metin kapanınca silinmez', (await yazmaYeri(page).inputValue()) === 'Yarım kalan yazı');
+  // Tablette ekran klavyesi açılır: panel klavyenin üstüne çıkar.
+  await page.evaluate(() => { Object.defineProperty(visualViewport, 'height', { get: () => 450, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
+  await page.waitForTimeout(100);
+  const t = await page.evaluate(OLCUM);
+  adim('örtü: tablette klavye açıkken panel klavyenin üstünde', t.panel[3] <= 450 && t.panel[1] >= 0 && t.yazAlt <= 450, t.panel.join());
+  // iOS görünen alanı aşağı kaydırabilir. Başlık ve "Kapat" düğmesi yine görünür.
+  await page.evaluate(() => { Object.defineProperty(visualViewport, 'offsetTop', { get: () => 200, configurable: true }); visualViewport.dispatchEvent(new Event('scroll')); });
+  await page.waitForTimeout(100);
+  const u = await page.evaluate(OLCUM);
+  adim('örtü: tablette görünen alan kaysa da panel onun içinde', u.panel[1] >= 200 && u.panel[3] <= 650, u.panel.join());
+  adim('örtü: konsolda hata yok', hatalar.length === 0, hatalar[0]);
+  await context.close();
+}
+
+/** Site kendi ayarlarını geri alır. Panel bunları yalnız açıkken değiştirir. */
+async function sayfaDurumu() {
+  const { context, page } = await ac('/', 1280, 800, { reducedMotion: 'no-preference' });
+  await bekle(kulakcikBul(page));
+  // Panel dosyaları insin. Çift tıklamanın ikinci vuruşu o zaman örtüye denk gelir.
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.keyboard.press('Escape');
+  await panelBul(page).waitFor({ state: 'hidden' });
+  const k = await kulakcikBul(page).boundingBox();
+  await page.mouse.dblclick(k.x + k.width - 4, k.y + k.height / 2);
+  await page.waitForTimeout(500);
+  adim('durum: çift tıklama paneli açık bırakır', await panelBul(page).isVisible());
+  await page.evaluate(() => CronbiDestek.kapat());
+  await panelBul(page).waitFor({ state: 'hidden' });
+
+  const kur = () => page.evaluate(() => { document.documentElement.style.overflowY = 'scroll'; document.body.style.opacity = '0.9'; });
+  const oku = () => page.evaluate(() => { const h = document.documentElement.style; return [h.overflowX, h.overflowY, h.paddingRight, document.body.style.opacity, document.body.inert].join('|'); });
+  await kur();
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.setViewportSize({ width: 599, height: 800 });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape');
+  await panelBul(page).waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  adim('durum: sitenin kendi stilleri geri geldi', (await oku()) === '|scroll||0.9|false', await oku());
+  await page.evaluate(() => { document.body.style.opacity = '0.5'; visualViewport.dispatchEvent(new Event('resize')); });
+  adim('durum: panel kapalıyken sitenin stiline dokunulmaz', (await oku()).includes('|0.5|'), await oku());
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.evaluate(() => { document.querySelector('cronbi-destek').shadowRoot.activeElement?.blur(); });
+  await page.keyboard.press('Escape');
+  adim('durum: odak kaybolsa da Escape kapatır', await panelBul(page).waitFor({ state: 'hidden', timeout: 2000 }).then(() => true, () => false));
+  await page.evaluate(() => CronbiDestek.ac());
+  await bekle(panelBul(page));
+  await page.evaluate(() => CronbiDestek.kaldir());
+  adim('durum: açıkken kaldırılınca sayfa açılır', (await oku()) === '|scroll||0.5|false', await oku());
+  await context.close();
+
+  // Windows'ta kaydırma çubuğu yer kaplar. Çubuk kalkınca örtü o yeri de kaplar, sayfa yana kaymaz.
+  if (motorAdi !== 'chromium') return;
+  const tarayici = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  const c = await ac('/', 1280, 800, { tarayici });
+  await c.page.evaluate(() => {
+    document.body.style.minHeight = '3000px';
+    const stil = new CSSStyleSheet(); // Bu kural macOS'ta da yer kaplayan çubuk çizer.
+    stil.replaceSync('::-webkit-scrollbar { width: 16px }');
+    document.adoptedStyleSheets = [stil];
+  });
+  await bekle(kulakcikBul(c.page));
+  const olcu = () => c.page.evaluate(() => ({ cubuk: innerWidth - document.documentElement.clientWidth, sayfa: document.body.getBoundingClientRect().width, ortu: document.querySelector('cronbi-destek').shadowRoot.querySelector('.ortu')?.getBoundingClientRect().width }));
+  const once = await olcu();
+  await kulakcikBul(c.page).click();
+  await bekle(panelBul(c.page));
+  const sonra = await olcu();
+  adim('durum: görünen kaydırma çubuğunun yeri de örtülür', once.cubuk > 0 && sonra.ortu === 1280 && sonra.sayfa === once.sayfa, JSON.stringify([once, sonra]));
+  await tarayici.close();
+}
+
+/** Yanıtlar taklittir: öbekler, bitirme odağı ve sorunlu durumlar gerçek saat beklemeden denenir. */
+async function taklit() {
+  const { context, page } = await ac('/', 375, 667, { dogrudan: true });
+  const an = Date.now(), m = (id, name, dk) => ({ id, from: 'agent', name, at: an - dk * 60e3, parts: [{ text: id }] });
+  const messages = [m('bir', 'Cem', 30), m('iki', 'Cem', 29), m('uc', 'Ayla', 28), m('dort', 'Ayla', 10), { id: 'bes', from: 'visitor', name: '', at: an - 9 * 60e3, parts: [{ text: 'bes' }] }];
+  let kapanma = 500;
+  await context.route(`${SOHBET}/api/method/cronbi_chat.live.api.*`, async (rota) => {
+    const uc = rota.request().url().split('.').pop(), basliklar = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+    if (rota.request().method() === 'OPTIONS') return rota.fulfill({ status: 204, headers: basliklar });
+    if (uc === 'send') return; // Yanıt hiç gelmez, mesaj bekler.
+    if (uc === 'close') { await new Promise((r) => setTimeout(r, 400)); if (kapanma === 500) return rota.fulfill({ status: 500, headers: basliklar, json: {} }); }
+    if (uc === 'config') return rota.continue();
+    return rota.fulfill({ headers: basliklar, json: { message: { ok: true, token: 'x'.repeat(40), cursor: '1', messages } } });
+  });
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await yazmaYeri(page).fill('Merhaba');
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  await bekle(page.getByText('dort', { exact: true }));
+  const devam = () => page.evaluate(() => [...document.querySelector('cronbi-destek').shadowRoot.querySelectorAll('.mesaj')].map((e) => Number(e.classList.contains('devam'))).join(''));
+  adim('taklit: başka kişi ve 5 dakikadan uzun ara yeni öbek açar', (await devam()) === '01000', await devam());
+  await yazmaYeri(page).fill('Bekleyen');
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  await bekle(page.getByText('Gönderiliyor…'));
+  adim('taklit: bekleyen mesaj eski mesaja yapışmaz', (await devam()) === '010000', await devam());
+
+  // Safari'de fareyle basılan düğme odak almaz. Bu yüzden yol klavyeyle yürünür.
+  const klavyeyleBitir = async () => {
+    await page.getByRole('button', { name: 'Görüşmeyi bitir' }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+  };
+  const odakta = () => page.evaluate(() => { const e = document.querySelector('cronbi-destek').shadowRoot.activeElement; return e?.innerText || e?.className || ''; });
+  await klavyeyleBitir();
+  await page.waitForTimeout(200);
+  adim('taklit: görüşme biterken odak kaybolmaz', (await odakta()) === 'Evet, bitir', await odakta());
+  await bekle(page.getByText('Görüşme bitirilemedi.'));
+  adim('taklit: bitirme olmazsa odak düğmeye döner', (await odakta()) === 'Görüşmeyi bitir', await odakta());
+  kapanma = 200;
+  await klavyeyleBitir();
+  await bekle(page.getByText('Görüşme bitti.'));
+  adim('taklit: görüşme bitince odak yeni görüşme düğmesinde', (await odakta()) === 'Yeni görüşme başlat', await odakta());
+  await context.close();
+}
+
+/** Karşılama yazısının arkasında halkalar vardır. Karşıtlık, çizilen piksellerden ölçülür. */
+async function karsilama() {
+  const olc = await browser.newPage();
+  for (const [ad, yol, g, y] of [['kendi rengi', '/', 320, 568], ['yatay', '/', 844, 390], ['geniş', '/', 1280, 800], ['koyu', '/koyu', 375, 667], ['turuncu site', '/turuncu', 375, 667], ['turuncu yatay', '/turuncu', 667, 375]]) {
+    const { context, page } = await ac(yol, g, y);
+    await kulakcikBul(page).click();
+    await bekle(panelBul(page));
+    await page.waitForTimeout(350);
+    const yazi = page.locator('cronbi-destek .karsilama');
+    const renk = await yazi.evaluate((e) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); e.style.color = 'transparent'; return [...c.getImageData(0, 0, 1, 1).data]; });
+    const resim = (await yazi.screenshot()).toString('base64');
+    const oran = await olc.evaluate(async ([veri, r]) => {
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, isik = (a, i = 0) => 0.2126 * f(a[i]) + 0.7152 * f(a[i + 1]) + 0.0722 * f(a[i + 2]);
+      const b = await createImageBitmap(new Blob([Uint8Array.from(atob(veri), (h) => h.charCodeAt(0))])), c = document.createElement('canvas');
+      c.width = b.width; c.height = b.height;
+      const x = c.getContext('2d'); x.drawImage(b, 0, 0);
+      const p = x.getImageData(0, 0, c.width, c.height).data, y = isik(r);
+      let en = 21;
+      for (let i = 0; i < p.length; i += 4) { const z = isik(p, i); en = Math.min(en, (Math.max(y, z) + 0.05) / (Math.min(y, z) + 0.05)); }
+      return en;
+    }, [resim, renk]);
+    adim(`karşılama, ${ad}: çizilen zeminde karşıtlık en az 4,5`, oran >= 4.5, oran.toFixed(2));
+    await goruntu(page, `karsilama-${ad.replace(/ /g, '-')}`);
+    await context.close();
+  }
+  // Kök yazı iki katına çıkınca satırlar üst üste binmez ve yazı baştan görünür.
+  const { context, page } = await ac('/', 375, 667);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  await page.waitForTimeout(350);
+  const b = await page.evaluate(() => { const k = document.querySelector('cronbi-destek').shadowRoot, s = getComputedStyle(k.querySelector('textarea')), g = k.querySelector('.gonder').getBoundingClientRect(), i = k.querySelector('.gonder svg').getBoundingClientRect(); return { satir: parseFloat(s.lineHeight) / parseFloat(s.fontSize), kayma: k.querySelector('.govde').scrollTop, simge: Math.abs(g.left + g.width / 2 - i.left - i.width / 2), halka: getComputedStyle(k.querySelector('.govde')).outlineStyle }; });
+  adim('büyük yazı: satır aralığı yazıyla büyür', b.satir >= 1.4, `${b.satir}`);
+  adim('büyük yazı: karşılama baştan görünür', b.kayma === 0, `${b.kayma}`);
+  adim('gönder simgesi düğmenin ortasında', b.simge < 0.6, `${b.simge}`);
+  await page.keyboard.press('Tab');
+  await page.locator('cronbi-destek .govde').evaluate((e) => { e.tabIndex = 0; e.focus(); });
+  adim('kayan karşılama: çevre halkası yok, düz çizgi var', await page.locator('cronbi-destek .govde').evaluate((e) => { const s = getComputedStyle(e); return s.outlineStyle === 'none' && parseFloat(s.borderBottomWidth) >= 3; }));
+  await context.close();
+  await olc.close();
+}
+
+/** Aynı kişinin art arda yazdığı mesajlar tek öbekte durur. Ad ekran okuyucuda kalır. */
+async function obek() {
+  const { context, page } = await ac('/', 390, 844, { hasTouch: true });
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  const damga = `o${Date.now()}`;
+  await yazmaYeri(page).fill(damga);
+  await page.getByRole('button', { name: 'Gönder' }).click();
+  await bekle(page.getByText('Mesajınız ekibe ulaştı.'));
+  const konu = (await konular(damga))[0];
+  await ekipYaz(konu, '<p>Birinci yanıt</p>');
+  await ekipYaz(konu, '<p>İkinci yanıt</p>');
+  await bekle(page.getByText('İkinci yanıt'));
+  const x = await page.evaluate(() => [...document.querySelector('cronbi-destek').shadowRoot.querySelectorAll('.ekibin')].map((e) => { const k = e.querySelector('.kim').getBoundingClientRect(); return { ad: e.querySelector('.kim').textContent, gorunur: k.width > 2, ust: e.getBoundingClientRect().top, alt: e.getBoundingClientRect().bottom }; }));
+  adim('öbek: ad bir kez görünür, her mesajda okunur', x.length === 2 && x[0].gorunur && !x[1].gorunur && x.every((e) => e.ad.startsWith('Cem')), JSON.stringify(x));
+  adim('öbek: art arda mesajlar yakın durur', x[1].ust - x[0].alt <= 6, `${x[1].ust - x[0].alt}`);
+  await yazmaYeri(page).fill('Bir\nİki\nÜç\nDört');
+  const uzun = await yazmaYeri(page).evaluate((e) => [e.clientHeight, e.scrollHeight]);
+  adim('yazma yeri: yazıyla birlikte büyür', uzun[0] >= uzun[1] - 1 && uzun[0] > 90, uzun.join());
+  await yazmaYeri(page).fill('Satır\n'.repeat(30));
+  adim('yazma yeri: büyüme sınırlıdır ve düğme ekranda kalır', (await page.evaluate(OLCUM)).yazAlt <= 844 && (await yazmaYeri(page).evaluate((e) => e.clientHeight)) <= 140);
+  await goruntu(page, '390-obek');
+  await context.close();
 }
 
 async function klavyeVeHareket() {
@@ -521,7 +749,7 @@ async function klavyeVeHareket() {
   adim('klavye: Escape kapattı ve odak kulakçığa döndü', await panelBul(page).waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false) && (await odak())?.ad.startsWith('Canlı'));
   await page.mouse.click(300, 400);
   adim('klavye: işaretçi göstergeyi kapattı', await page.evaluate(() => !document.querySelector('cronbi-destek').shadowRoot.querySelector('[data-klavye]')));
-  const h = await page.evaluate(() => ['.kulakcik', '.panel'].map((s) => { const x = getComputedStyle(document.querySelector('cronbi-destek').shadowRoot.querySelector(s)); return [x.transitionDuration, x.transitionTimingFunction, x.transitionProperty, x.transitionDelay]; }));
+  const h = await page.evaluate(() => ['.kulakcik', '.panel', '.ortu'].map((s) => { const x = getComputedStyle(document.querySelector('cronbi-destek').shadowRoot.querySelector(s)); return [x.transitionDuration, x.transitionTimingFunction, x.transitionProperty, x.transitionDelay]; }));
   adim('hareket: süre pozitif, eğri onaylı', h.every((x) => x[0].split(',').every((v) => parseFloat(v) > 0) && x[1].split(/,(?=\s*[a-z])/).every((e) => e.trim() === 'cubic-bezier(0.65, 0, 0.35, 1)') && !x[2].includes('all') && x[3].split(',').every((v) => parseFloat(v) === 0)), JSON.stringify(h));
   // Hızlı aç-kapa: son istek geçerli olur.
   await page.evaluate(() => { CronbiDestek.ac(); CronbiDestek.kapat(); CronbiDestek.ac(); });
@@ -723,7 +951,7 @@ async function aksakliklar() {
   await eksik.context.close();
 }
 
-const isler = { telefonYolculugu, dosyalar, randevu, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
+const isler = { telefonYolculugu, dosyalar, randevu, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, ortu, sayfaDurumu, taklit, karsilama, obek, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

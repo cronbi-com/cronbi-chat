@@ -412,7 +412,7 @@ Bilmeniz gerekenler:
 
 - Kanal kurulumu kişilere e-posta göndermez. Kurulum, hesabı hoş geldiniz e-postası olmadan açar.
 - Canlıda davet e-postası göndermek ayrı bir karardır. Karar proje sahibindedir.
-- Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz. Parolaları “Kurulum sabahı” bölümündeki onuncu adım verir.
+- Canlıda ilk `bench migrate` komutu listedeki 13 kişinin hesabını açar. Hesapların parolası olmaz. Parolaları “Kurulum sabahı” bölümündeki onuncu adım verir.
 
 ### Kişinin e-posta adresi değişirse
 

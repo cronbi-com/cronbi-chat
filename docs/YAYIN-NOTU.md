@@ -189,7 +189,7 @@ Kaynak komutunu yeniden çalıştırabilirsiniz. Komut var olan kaynağın anaht
 
 ### Sohbetin sahibi
 
-Sohbetin sahibi “Cronbi Chat Owner” rolünü taşır. Kanalı, çalışma alanını ve özel yazışmayı yalnız bu kişi açar. İlk kurulum rolü `yonetici` grubundaki kişiye verir. Kişi ayrılırsa sistem yöneticisi rolü yeni sahibe verir. Günlük işlerin rehberi `docs/SOHBET-YONETIMI.md` dosyasıdır.
+Sohbetin sahibi “Cronbi Chat Owner” rolünü taşır. Kanalı, çalışma alanını ve özel yazışmayı yalnız bu kişi açar. İlk kurulum rolü `yonetici` grubundaki kişiye verir. Kişi ayrılırsa sistem yöneticisi rolü yeni sahibe verir. Yeni sahip “Raven Admin” rolünü de taşımalıdır. Günlük işlerin rehberi `docs/SOHBET-YONETIMI.md` dosyasıdır.
 
 ### Sohbet yöneticisi neleri yapabilir?
 
@@ -307,18 +307,16 @@ Kurulum sırasında uygulama tek oturum için bir OAuth istemcisi açar. Adı �
 
 Raven'in telefon uygulaması bildirimi yalnız Raven Cloud üzerinden alır. Raven Cloud, Raven ekibinin bildirim hizmetidir. Adresi `https://cloud.ravenchat.ai` adresidir. Hesap yoksa telefona bildirim gelmez.
 
-Bu işi sistem yöneticisi yapar:
+Bu işi sohbetin sahibi yapar:
 
 1. `https://cloud.ravenchat.ai` adresinde şirket hesabı açın.
-2. Hesaba `chat.cronbi.com` sitesini ekleyin.
-3. Sayfanın verdiği iki anahtarı kopyalayın. Anahtarları kimseye göndermeyin.
-4. Sohbette ayarları açın ve bildirimler bölümüne girin.
-5. “Raven Cloud'a Geç” düğmesine basın.
-6. İki anahtarı yapıştırın ve kaydedin.
-7. “Siteyi Raven Cloud'a Kaydet” düğmesine basın.
-8. “Verileri Raven Cloud ile Eşitle” düğmesine basın.
+2. “API Keys” sayfasında “Generate API Keys” düğmesine basın.
+3. `https://chat.cronbi.com/desk/cronbi-chat-source` adresini açın.
+4. “Telefon bildirimini bağla” düğmesine basın. Telefonda bu düğme üç noktalı menüdedir.
+5. İki anahtarı yapıştırın. Anahtarları başka kimseye göndermeyin.
+6. “Bağla” düğmesine basın.
 
-Sekizinci adım “Raven Admin” rolü ister. Rol yoksa bu adımı sohbetin sahibi yapar.
+Uygulama siteyi Raven Cloud'a kaydeder. Sonra telefonların listesini gönderir. Raven Cloud anahtarı kabul etmezse hiçbir ayar değişmez.
 
 Bilmeniz gerekenler:
 

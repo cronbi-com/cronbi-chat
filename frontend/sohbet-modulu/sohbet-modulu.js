@@ -376,6 +376,8 @@ export function sohbetModulunuBagla(kap, secenekler) {
         }
       },
     }, kutu, gonderDugmesi);
+    // iPhone'da odak kutudan çıkarsa klavye kapanır, düğme yer değiştirir ve dokunuş boşa gider.
+    gonderDugmesi.addEventListener('mousedown', (olay) => olay.preventDefault());
     kutu.addEventListener('keydown', (olay) => {
       if (olay.key === 'Enter' && !olay.shiftKey && !olay.isComposing && olay.keyCode !== 229) {
         olay.preventDefault();

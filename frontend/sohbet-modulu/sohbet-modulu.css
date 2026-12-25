@@ -184,6 +184,8 @@
   list-style: none;
   outline: none;
 }
+/* Kısa konuşma yazma yerinin hemen üstünde durur. Ekran klavyesi açıkken de görünür. */
+.cronbi-sohbet .cs-mesajlar > :first-child { margin-top: auto; }
 .cronbi-sohbet .cs-mesaj {
   max-width: min(100%, 40rem);
   padding: var(--cs-bosluk);

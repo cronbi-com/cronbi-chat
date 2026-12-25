@@ -62,11 +62,24 @@ async function ac(genislik, yukseklik, sorgu = '', ayar = {}) {
 
   const metin = 'Deneme mesajı ' + Date.now() + ' <img src=x onerror="window.__kotu=1">';
   await page.getByRole('textbox', { name: 'Mesaj' }).fill(metin);
+  // iPhone'da odak kutudan çıkarsa klavye kapanır, düğme yer değiştirir ve dokunuş boşa gider.
+  await page.evaluate(() => { window.__cikis = 0; document.querySelector('.cs-kutu').addEventListener('blur', () => { window.__cikis++; }); });
   await page.getByRole('button', { name: 'Gönder' }).click();
+  adim('320: "Gönder" düğmesine dokununca klavye açık kalır', (await page.evaluate(() => window.__cikis)) === 0);
   let yazildi = true;
   try { await page.getByText(metin.slice(0, 27)).first().waitFor({ state: 'visible', timeout: 15000 }); } catch { yazildi = false; }
   adim('320: gönderilen mesaj listede göründü', yazildi);
   adim('320: mesajdaki HTML çalışmadı', await page.evaluate(() => !window.__kotu && !document.querySelector('.cronbi-sohbet .cs-mesaj img')));
+  // Kısa konuşmada mesaj, yazma yerinin hemen üstünde durur. Yoksa ekran klavyesi açıkken görünmez.
+  const aralik = await page.evaluate(() => {
+    const liste = document.querySelector('.cs-mesajlar'), hepsi = [...liste.querySelectorAll('.cs-mesaj')], ilk = hepsi[0];
+    hepsi.slice(1).forEach((m) => { m.style.display = 'none'; });
+    const fark = liste.getBoundingClientRect().bottom - ilk.getBoundingClientRect().bottom;
+    hepsi.forEach((m) => { m.style.display = ''; });
+    liste.scrollTop = liste.scrollHeight;
+    return Math.round(fark);
+  });
+  adim('320: tek mesaj yazma yerinin hemen üstünde', aralik >= 0 && aralik <= 24, `${aralik}px`);
   adim('320: mesaj kutusu gönderimden sonra boşaldı', (await page.getByRole('textbox', { name: 'Mesaj' }).inputValue()) === '');
 
   // Alıntılı yanıt: yanıtlanan mesaj, yanıtın üstünde görünür.

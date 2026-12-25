@@ -1,0 +1,71 @@
+/* Bildirim şeridi. Renkler Raven'in kendi değişkenlerinden gelir. Tema değişince renkler de değişir. */
+.cb-serit {
+  --cb-zemin: var(--surface-elevation-2, #ffffff);
+  --cb-metin: var(--ink-gray-9, #171717);
+  --cb-cizgi: var(--outline-gray-2, #e2e2e2);
+  --cb-bosluk: 0.75rem;
+  --cb-kose: 0.75rem;
+  --cb-hedef: 2.75rem; /* en küçük dokunma hedefi: 44 piksel */
+  --cb-en: 40rem;
+  --cb-sure: 160ms;
+  --cb-egri: cubic-bezier(0.65, 0, 0.35, 1);
+
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--cb-bosluk) + env(safe-area-inset-top, 0px));
+  left: calc(var(--cb-bosluk) + env(safe-area-inset-left, 0px));
+  right: calc(var(--cb-bosluk) + env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cb-bosluk);
+  box-sizing: border-box;
+  max-width: var(--cb-en);
+  margin-inline: auto;
+  padding: var(--cb-bosluk);
+  border-radius: var(--cb-kose);
+  background: var(--cb-zemin);
+  box-shadow: 0 0 0 1px var(--cb-cizgi), 0 0.5rem 1.75rem rgb(0 0 0 / 0.22);
+  color: var(--cb-metin);
+  font-size: max(1rem, 14px);
+  line-height: 1.4;
+  text-align: start;
+  animation: cb-gel var(--cb-sure) var(--cb-egri);
+}
+@keyframes cb-gel {
+  from { opacity: 0; transform: translateY(-0.25rem); }
+}
+.cb-yazi { flex: 1 1 14rem; margin: 0; }
+.cb-dugmeler { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cb-dugme {
+  min-height: max(var(--cb-hedef), 44px);
+  padding: 0.25rem 1rem;
+  border: 0;
+  border-radius: calc(var(--cb-kose) - 0.25rem);
+  background: transparent;
+  color: var(--cb-metin);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--cb-sure) var(--cb-egri);
+}
+.cb-ana { background: var(--cb-metin); color: var(--cb-zemin); }
+.cb-dugme:disabled { opacity: 0.6; cursor: progress; }
+@media (hover: hover) {
+  .cb-dugme:not(:disabled):hover { opacity: 0.85; }
+}
+.cb-dugme:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+@media (forced-colors: active) {
+  .cb-serit { border: 1px solid CanvasText; }
+  .cb-dugme { border: 1px solid ButtonText; }
+  .cb-dugme:focus-visible { outline: 2px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-serit { animation: none; }
+  .cb-dugme { transition: none; }
+}

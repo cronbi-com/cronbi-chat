@@ -10,7 +10,7 @@ Terimler şunlardır:
 
 ## Siteyi açma
 
-Bu adımları sohbet sitesinin yöneticisi yapar. Yöneticinin “Sistem Yöneticisi” rolü olmalıdır. Rolün İngilizce adı “System Manager” sözüdür.
+İlk iki adımı sistem yöneticisi yapar. Kalan adımları sohbet yöneticisi de yapabilir. İzinli adresleri yalnız sistem yöneticisi değiştirir.
 
 1. Sohbet sitesinde `bench --site <site> migrate` komutunu çalıştırın. Komut `segika`, `istoc` ve `thoptan` kayıtlarını kapalı olarak ekler. Komut CRM kanalını da seçer.
 2. Aşağıdaki “Kurulum denetimi” bölümünü uygulayın.
@@ -45,9 +45,20 @@ Kaydın alanları şunlardır:
 | `privacy_url` | Gizlilik metni adresi | Açmak için evet | Ziyaretçi bağlantıyı ilk mesajdan önce görür. |
 | `welcome_text` | Karşılama cümlesi | Hayır | Panelin ilk cümlesidir. |
 | `open_days`, `opens_at`, `closes_at` | Açık günler, Açılış saati, Kapanış saati | Hayır | Saatler boşsa canlı destek hep açık görünür. |
+| `saturday_opens_at`, `saturday_closes_at` | Cumartesi açılış saati, Cumartesi kapanış saati | Hayır | Alanlar boşsa cumartesi de aynı saatler geçerlidir. |
 | `outside_hours_text` | Çalışma saati dışı cümlesi | Hayır | Çalışma saati dışında görünür. |
 
 Karşılama cümlesi, çalışma saati cümlesi ve gizlilik adresinin birer İngilizce alanı da vardır. Türkçe dışındaki dillerde bu alanlar kullanılır.
+
+Kurulum çalışma saatlerini hazır yazar. Saatler Türkiye saatidir:
+
+| Gün | Saat |
+|---|---|
+| Pazartesiden cumaya kadar | 09:00 ile 17:00 arası |
+| Cumartesi | 09:00 ile 13:00 arası |
+| Pazar | Kapalı |
+
+Ziyaretçi kapalı saatte de mesaj bırakabilir. Ekip mesajı Raven'de görür ve açılınca yanıt verir.
 
 Kapatmak için “Etkin” kutusunun işaretini kaldırın. O andan sonra yeni mesaj gelmez. Sitede gezen bir ziyaretçi kulakçığı en çok 5 dakika daha görebilir. Açık kalan sayfada kulakçık, sayfa yenilenene kadar durur.
 
@@ -218,7 +229,19 @@ MariaDB 11.6 ve sonrasında `innodb_snapshot_isolation` ayarı açık gelir. Bu 
 - Sayfa adresi Raven'e sorgu bölümü olmadan yazılır.
 - Kulakçık çerez kullanmaz.
 
-Canlı destek kayıtları son hareketten 30 gün sonra silinir. **Raven'deki mesajlar silinmez.** Ekip bir mesajı ya da konuyu Raven'de kendisi siler.
+Saklama süresi şöyledir. Proje sahibi en az 3 yıla 25 Aralık 2026 Cuma günü karar verdi.
+
+| Ne zaman? | Ne olur? |
+|---|---|
+| Son hareketten 30 gün sonra | Görüşmeyi ziyaretçinin tarayıcısına bağlayan bilgi silinir. Mesajlar kalır. |
+| Son mesajdan 3 yıl sonra | Mesajlar, dosyalar ve konu kalıcı olarak silinir. |
+| Silmeden sonra | Silme tarihini gösteren bir satır kalır. Satırda ad, mesaj ve adres yoktur. |
+
+Kimse ziyaretçi mesajını, canlı destek konusunu ve o kanalı Raven'de elle silemez. Ziyaretçi silme isterse sohbet yöneticisi görüşme kaydındaki “Yazıları silin” düğmesini kullanır. Adımlar `docs/SOHBET-YONETIMI.md` dosyasındadır.
+
+Ekip bir ziyaretçi mesajını başka bir kanala iletirse o kopya kalır. O kopyayı ekip kendisi siler.
+
+Yedeklerdeki eski kopyalar bu silmenin dışındadır. Yedeğin kendi süresi dolunca o kopyalar da gider.
 
 Sitenin gizlilik metni şunları söylemelidir:
 
@@ -226,14 +249,40 @@ Sitenin gizlilik metni şunları söylemelidir:
 - Mesajların saklama süresi ve silme isteğinin nasıl yapılacağı.
 - Görüşmenin sürmesi için tarayıcıda bir anahtar durur.
 
-Saklama süresine proje sahibi karar vermelidir. Bu uygulama Raven mesajları için süre uygulamaz.
+### Gizlilik metni için hazır yazı
+
+Bu yazı bir taslaktır. Hukukçu onaylamadan yayınlamayın. Köşeli ayraçları doldurun.
+
+> **Canlı destek**
+>
+> Canlı destekte yazdığınız mesajları, isterseniz yazdığınız adı ve bulunduğunuz sayfanın adresini işleriz. Bu bilgileri sorunuza yanıt vermek için kullanırız.
+>
+> Mesajları [şirketin adı] ekibi okur. Mesajlar [ülke] içindeki sunucuda durur.
+>
+> Mesajları son mesajdan sonra 3 yıl saklarız. Süre dolunca mesajları kalıcı olarak sileriz.
+>
+> Görüşmenin sürmesi için tarayıcınızda bir anahtar durur. Çerez kullanmayız.
+>
+> Mesajlarınızın bir kopyasını ya da silinmesini isteyebilirsiniz. Bunun için [e-posta adresi] adresine yazın. En geç 30 gün içinde yanıt veririz.
+
+Hukukçu şunlara karar verir:
+
+- Bilgileri işlemenin yasal dayanağı nedir?
+- 3 yıllık süre bu iş için uygun mudur?
+- Sunucu yurt dışındaysa hangi sözleşme gerekir? Türkiye'deki kural, imzadan sonraki 5 iş günü içinde kuruma bildirim ister.
+- Avrupa Birliği'nden ziyaretçi varsa metne ne eklenir?
+
+Kaynaklar:
+
+- [Kişisel verilerin silinmesi yönetmeliği](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK)
+- [Yurt dışına aktarım sözleşmesi duyurusu](https://www.kvkk.gov.tr/Icerik/8170/Yurt-Disina-Kisisel-Veri-Aktariminda-Kullanilacak-Standart-Sozlesmelerde-Dikkat-Edilmesi-Gereken-Hususlara-Iliskin-Kamuoyu-Duyurusu)
 
 ## Temizlik
 
 Zamanlanmış iş yoktur. Temizlik, bir ziyaretçinin isteği gelince en çok dakikada bir çalışır.
 
 - 30 dakika sessiz kalan görüşmenin konusuna bir satır yazılır. İstek gelmezse satır daha geç yazılır.
-- Eski kayıtlar aynı anda silinir.
+- Süresi dolan görüşmeler aynı anda silinir. Bir seferde en çok 3 görüşme silinir. Her `bench migrate` komutu da bu silmeyi yapar.
 
 ## Uçlar
 
@@ -277,4 +326,12 @@ HTTP ve tarayıcı denetimleri yerel bir sohbet sitesiyle konuşur. Gereken orta
 node frontend/testler/canli-destek-http-denetimi.mjs
 node frontend/testler/canli-destek-denetimi.mjs chromium
 node frontend/testler/canli-destek-denetimi.mjs webkit
+```
+
+Tarayıcı bildiriminin denetimi ayrıdır. Gereken ortam değişkenleri dosyanın başında yazılıdır.
+
+```bash
+node frontend/testler/bildirim-denetimi.mjs gorunum chromium
+node frontend/testler/bildirim-denetimi.mjs gorunum webkit
+node frontend/testler/bildirim-denetimi.mjs gercek
 ```

@@ -12,6 +12,7 @@ from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source impor
 SITE_KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 ORIGINS_CACHE_KEY = "cronbi_chat:live_origins"
 MAX_SENTENCE_CHARS = 300
+SATURDAY = 5
 LAST_OPEN_WEEKDAY = {"Monday to Friday": 4, "Monday to Saturday": 5}
 
 
@@ -54,10 +55,14 @@ class CronbiChatLiveSite(Document):
 		self.allowed_origins = "\n".join(origins)
 
 	def _validate_hours(self):
-		if bool(self.opens_at) != bool(self.closes_at):
-			frappe.throw(_("Write both times or leave both times empty"))
-		if self.opens_at and get_time(self.opens_at) >= get_time(self.closes_at):
-			frappe.throw(_("The opening time must be before the closing time"))
+		for opens_at, closes_at in (
+			(self.opens_at, self.closes_at),
+			(self.saturday_opens_at, self.saturday_closes_at),
+		):
+			if bool(opens_at) != bool(closes_at):
+				frappe.throw(_("Write both times or leave both times empty"))
+			if opens_at and get_time(opens_at) >= get_time(closes_at):
+				frappe.throw(_("The opening time must be before the closing time"))
 
 	def on_update(self):
 		_forget_origins()
@@ -69,11 +74,15 @@ class CronbiChatLiveSite(Document):
 		return [line for line in (self.allowed_origins or "").splitlines() if line]
 
 	def is_open(self, now: datetime) -> bool:
+		"""`now` is the wall clock of the team, see `service.team_clock`."""
 		if now.weekday() > LAST_OPEN_WEEKDAY.get(self.open_days, 6):
 			return False
-		if not self.opens_at or not self.closes_at:
+		opens_at, closes_at = self.opens_at, self.closes_at
+		if now.weekday() == SATURDAY and self.saturday_opens_at and self.saturday_closes_at:
+			opens_at, closes_at = self.saturday_opens_at, self.saturday_closes_at
+		if not opens_at or not closes_at:
 			return True
-		return get_time(self.opens_at) <= now.time() < get_time(self.closes_at)
+		return get_time(opens_at) <= now.time() < get_time(closes_at)
 
 
 def usable_channel(channel: str) -> bool:

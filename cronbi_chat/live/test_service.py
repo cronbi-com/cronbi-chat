@@ -8,7 +8,7 @@ from frappe.utils import now_datetime
 
 from cronbi_chat.bridge.test_receiver import channel_id
 from cronbi_chat.live import cleanup, limits, service
-from cronbi_chat.setup import structure
+from cronbi_chat.setup import live_sites, structure
 from cronbi_chat.setup.test_structure import example_config
 
 BOT = "Canlı Destek Test"
@@ -161,6 +161,26 @@ class TestConfig(LiveTestCase):
 		self.assertTrue(site.is_open(datetime(2026, 12, 25, 9, 0)))  # Friday
 		self.assertFalse(site.is_open(datetime(2026, 12, 25, 18, 0)))
 		self.assertFalse(site.is_open(datetime(2026, 12, 26, 12, 0)))  # Saturday
+
+	def test_saturday_can_be_shorter(self):
+		frappe.set_user("Administrator")
+		site = frappe.get_doc(SITE, "test-a").update(live_sites.HOURS)
+		for day, hour, expected in (
+			(25, 8, False), (25, 9, True), (25, 16, True), (25, 17, False),  # Friday
+			(26, 8, False), (26, 9, True), (26, 12, True), (26, 13, False),  # Saturday
+			(27, 10, False),  # Sunday
+		):
+			with self.subTest(day=day, hour=hour):
+				self.assertEqual(site.is_open(datetime(2026, 12, day, hour)), expected)
+		site.save()
+		site.saturday_closes_at = None
+		self.assertRaises(frappe.ValidationError, site.save)
+		site.saturday_closes_at = "08:00:00"
+		self.assertRaises(frappe.ValidationError, site.save)
+
+	def test_the_hours_follow_the_clock_of_the_team(self):
+		frappe.db.set_single_value("System Settings", "time_zone", "Asia/Kolkata")
+		self.assertEqual(service.team_clock().hour, datetime.now(service.TEAM_ZONE).hour)
 
 
 class TestStart(LiveTestCase):
@@ -526,16 +546,6 @@ class TestCleanup(LiveTestCase):
 		self.send(token, "Geri geldim")
 		self.assertEqual(self.conversation().status, "Open")
 
-	def test_old_records_are_removed_but_raven_keeps_its_messages(self):
-		self.start()
-		thread = self.conversation().thread
-		name = self.age(days=cleanup.RETENTION_DAYS + 1)
-		frappe.db.set_value(CONVERSATION, name, "status", "Closed")
-		cleanup.sweep()
-		self.assertFalse(frappe.db.exists(CONVERSATION, name))
-		self.assertFalse(frappe.db.exists(LINK, {"conversation": name}))
-		self.assertTrue(frappe.db.exists("Raven Message", thread))
-
 	def test_it_runs_at_most_once_a_minute(self):
 		self.assertTrue(cleanup.is_due())
 		self.assertFalse(cleanup.is_due())
@@ -552,6 +562,9 @@ class TestPeople(LiveTestCase):
 		self.call("start", site="test-b", origin=OTHER_ORIGIN, text="Üç", client_id=self.key())
 		other = frappe.db.get_value(CONVERSATION, {"site": "test-b"}, "thread")
 		frappe.set_user("Administrator")
+		frappe.get_doc(
+			{"doctype": "Raven Channel Member", "channel_id": channel_id("b-sirketi-crm"), "user_id": AGENT}
+		).insert(ignore_if_duplicate=True)
 		if not frappe.db.exists("Raven Channel Member", {"channel_id": other, "user_id": AGENT}):
 			frappe.get_doc({"doctype": "Raven Channel Member", "channel_id": other, "user_id": AGENT}).insert()
 

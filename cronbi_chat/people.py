@@ -66,7 +66,7 @@ def _open_account(email: str, first_name: str | None, last_name: str | None) -> 
 		return user.insert(ignore_permissions=True).name
 
 	if not existing.enabled or existing.name in frappe.STANDARD_USERS:
-		frappe.throw(_("This account is closed. A System Manager can open it again."))
+		frappe.throw(_("This account is closed. Open it again on the person's record."))
 	if CHAT_ROLE not in frappe.get_roles(existing.name):
 		user = frappe.get_doc("User", existing.name)
 		user.flags.ignore_permissions = True

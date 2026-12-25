@@ -149,7 +149,7 @@ Bu yüzden ürün sitesi, CRM kadar güvendiğiniz bir site olmalıdır.
 
 Raven'in mesaj kutusunda eklenti yeri yoktur. Uygulama, girişli kişinin `/raven` sayfasına küçük bir betik ekler. Raven'in kodu değişmez.
 
-- Eklemeyi `cronbi_chat/products/page.py` yapar.
+- Eklemeyi `cronbi_chat/raven_page.py` yapar.
 - Betik `cronbi_chat/public/urun-secimi/raven.js` dosyasıdır.
 - Betik sayfayı tanımazsa hiçbir şey yapmaz. Mesaj kutusu eskisi gibi çalışır.
 - Betik Raven 3.3.0 ile denendi. Raven'i yükseltince denetimi yeniden çalıştırın.
@@ -177,7 +177,7 @@ Kopya eskiyse iki depoda da test kalır:
 
 ```bash
 bench --site deneme-siteniz run-tests --module cronbi_chat.products.test_search
-bench --site deneme-siteniz run-tests --module cronbi_chat.products.test_page
+bench --site deneme-siteniz run-tests --module cronbi_chat.test_raven_page
 node --test frontend/testler/urun-komutu.test.mjs frontend/testler/modul-ozeti.test.mjs
 node frontend/testler/urun-secimi-denetimi.mjs chromium
 node frontend/testler/urun-secimi-denetimi.mjs webkit

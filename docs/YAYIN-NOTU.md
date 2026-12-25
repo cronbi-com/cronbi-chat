@@ -78,10 +78,28 @@ Bu adımdan sonra giriş kanalının üyesi panelde sohbeti görmelidir.
 rm -r /home/frappe/anahtar
 ```
 
-**10. Kişilerin girişini hazırlayın.** İlk 12 hesabın parolası yoktur. Panelden giren kişi parola istemez. `chat.cronbi.com` adresinden giren kişi parola ister. Bunun için iki yol vardır:
+**10. Kişilerin girişini hazırlayın.** İlk 12 hesabın parolası yoktur. Panelden giren kişi parola istemez. `chat.cronbi.com` adresinden giren kişi parola ister.
 
-- Sistem yöneticisi sitede giden e-posta hesabı açar. Kişi giriş ekranında “Şifrenizi mi unuttunuz?” bağlantısına basar.
-- Sistem yöneticisi kişinin kullanıcı kaydını açar ve parola yazar.
+Şu komut parolası olmayan herkese bir parola yazar. Komutu ilk `bench migrate` komutundan sonra çalıştırın:
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.passwords.prepare --kwargs '{"folder": "/home/frappe/parola"}'
+```
+
+1. `/home/frappe/parola/parolalar.txt` dosyasını açın.
+2. Her kişiye yalnız kendi satırlarını iletin.
+3. Kişiden ilk girişte parolasını değiştirmesini isteyin.
+4. Bütün parolalar iletilince klasörü silin:
+
+   ```bash
+   rm -r /home/frappe/parola
+   ```
+
+Komut parolaları ekrana yazmaz. Komutu yeniden çalıştırabilirsiniz. Parolası olan kişinin parolası değişmez. Bir kişiye yeni parola vermek isterseniz komuta kişinin adresini ekleyin:
+
+```bash
+bench --site chat.cronbi.com execute cronbi_chat.setup.passwords.prepare --kwargs '{"folder": "/home/frappe/parola", "users": ["kisi@ornek.com"]}'
+```
 
 **11. Siteyi deneyin.**
 
@@ -90,13 +108,14 @@ rm -r /home/frappe/anahtar
 | Girişsiz kişi `https://chat.cronbi.com` adresini açar. | Giriş ekranı açılır. |
 | Kişi giriş yapar. | Raven açılır. `/desk` açılmaz. |
 | Kişi bir kanala mesaj yazar. | Mesaj kanalda görünür. |
+| Kişi “Bildirimleri aç” düğmesine basar. Başka biri mesaj yazar. | Kişiye tarayıcı bildirimi gelir. |
 | Kişi panelde sohbeti açar. | Aynı kanal ve aynı mesaj görünür. |
 | CRM'de bir deneme talebi açılır. | Bildirim ilgili Helpdesk kanalına düşer. |
 | Kişi “thoptan istoc crm” kanalında `/ürün` ve bir ürün adı yazar. | Ürün listesi açılır. |
 
 Ürün listesi boşsa ürün sitesinde birden çok proje olabilir. `docs/URUN-SECIMI.md` belgesinin “Birden çok projesi olan ürün sitesi” bölümünü uygulayın.
 
-**12. Canlı desteği açın.** Kayıtlar kapalı olarak hazırdır. Kanalları da seçilidir. Önce `docs/CANLI-DESTEK.md` belgesinin “Kurulum denetimi” bölümünü uygulayın. Sonra “Canlı destek sitesi” listesinde her sitenin “Etkin” kutusunu işaretleyin.
+**12. Canlı desteği açın.** Kayıtlar kapalı olarak hazırdır. Kanalları ve çalışma saatleri de seçilidir. Önce `docs/CANLI-DESTEK.md` belgesinin “Kurulum denetimi” bölümünü uygulayın. Sonra “Canlı destek sitesi” listesinde her sitenin “Etkin” kutusunu işaretleyin.
 
 | Site | Kulakçığın görünmesi için başka ne gerekir? |
 |---|---|
@@ -163,6 +182,10 @@ Kaynak komutunu yeniden çalıştırabilirsiniz. Komut var olan kaynağın anaht
 | Sohbet yöneticisi | Kişileri, grupları ve kanalları yönetir. Bildirimin gideceği kanalı ve panelin giriş kanalını seçer. |
 | Sistem yöneticisi | Kaynağı kurar, imza anahtarını girer ve CRM ayarlarını yazar. |
 
+### Sohbetin sahibi
+
+Sohbetin sahibi “Cronbi Chat Owner” rolünü taşır. Kanalı, çalışma alanını ve özel yazışmayı yalnız bu kişi açar. İlk kurulum rolü `yonetici` grubundaki kişiye verir. Kişi ayrılırsa sistem yöneticisi rolü yeni sahibe verir. Günlük işlerin rehberi `docs/SOHBET-YONETIMI.md` dosyasıdır.
+
 ### Sohbet yöneticisi neleri yapabilir?
 
 Sohbet yöneticisinin rolü “Raven Admin” rolüdür. Bu kişiye “System Manager” rolü vermeyin. O rolü taşıyan kişi panelden sohbete giremez.
@@ -181,7 +204,9 @@ Bu rolü yalnız güvendiğiniz kişiye verin. Raven bu role bildirim şablonu y
 | İmza anahtarını okumak | Okuyamaz | Ekrandan okuyamaz |
 | Bir kanalı iki panele birden açmak | Yapamaz | Yapar |
 | Yeni kaynak açmak ya da kaynak silmek | Yapamaz | Yapar |
-| Hesabı bütünüyle kapatmak | Yapamaz | Yapar |
+| Hesabı kapatmak ve yeniden açmak | Yapar. Başka bir yöneticinin hesabını kapatamaz. | Yapar |
+| Kanal ve çalışma alanı açmak | Yapamaz. Bunu sohbetin sahibi yapar. | Yapamaz. Rolü önce kendine vermelidir. |
+| Canlı desteği açmak ve saatini değiştirmek | Yapar | Yapar |
 
 Yeni kişi eklemek için sohbet yöneticisi şunları yapar:
 
@@ -256,7 +281,14 @@ Kayıt açıldıktan sonra alan adı sorumlusu DevOps mühendisine haber verir.
 bench --site chat.cronbi.com execute cronbi_chat.setup.structure.complete_site_setup --kwargs '{"site": {}}'
 ```
 
-Komut telefon bildirimini de düzenler. Raven Cloud hesabı yoksa bildirim servisi kapanır. Komut bunu yapmazsa her mesaj bir hata kaydı yazar. Hesap açılırsa “Raven Settings” ekranında servisi yeniden “Raven” yapın.
+Komut Raven'in kendi bildirim servisini de düzenler. Raven Cloud hesabı yoksa o servis kapanır. Komut bunu yapmazsa her mesaj bir hata kaydı yazar.
+
+Tarayıcı bildirimini bu uygulama gönderir. Ayrı bir hesap gerekmez. Bunun için iki koşul vardır:
+
+- `short` kuyruğunun işçisi çalışmalıdır.
+- Sunucu, tarayıcıların bildirim servislerine çıkabilmelidir. Servisler Google, Apple, Mozilla ve Microsoft'a aittir. Bağlantı 443 numaralı kapıdan çıkar.
+
+Bildirimi kapatmak isterseniz “Tarayıcı bildirimi ayarları” kaydını açın. “Etkin” kutusunun işaretini kaldırın. Raven Cloud hesabı açılırsa bu uygulama kendi bildirimini göndermez.
 
 Sihirbazlar bitmezse sohbet yöneticisi sohbet yerine “izniniz yok” ekranını görür. Bu durum 24 Aralık 2026 Perşembe günü yerelde görüldü. Komut sorunu giderdi.
 
@@ -363,7 +395,9 @@ Bilmeniz gerekenler:
 - Kişi listesi kapalıysa komut yalnız çalışma alanlarını ve kanalları kurar.
 - Kişi listesi bozuksa komut hiçbir şeyi değiştirmez ve göç durmaz.
 - Komut kimseye e-posta göndermez ve kimseye parola vermez.
-- Yönetici grubundaki kişi her kanalın yöneticisi olur. Grup adı `yonetici` adıdır.
+- `yonetici` grubundaki kişi sohbetin sahibi olur.
+- `moderator` grubundaki kişi sohbet yöneticisi olur. İki gruptaki kişiler de her kanalın yöneticisidir.
+- Bu roller hesap ilk açılırken verilir. Var olan hesaba sistem yöneticisi rol verir.
 - `cronbi_chat_apply_structure` ayarı 0 ise komut bu işi yapmaz.
 - Bu akış sıfırdan açılan yerel bir sitede denendi. Frappe Press üzerinde denenmedi.
 
@@ -371,7 +405,7 @@ Bilmeniz gerekenler:
 
 - Kanal kurulumu kişilere e-posta göndermez. Kurulum, hesabı hoş geldiniz e-postası olmadan açar.
 - Canlıda davet e-postası göndermek ayrı bir karardır. Karar proje sahibindedir.
-- Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz.
+- Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz. Parolaları “Kurulum sabahı” bölümündeki onuncu adım verir.
 
 ## Kaynak kayıtları (sistem yöneticisi)
 

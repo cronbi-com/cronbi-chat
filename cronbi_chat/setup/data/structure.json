@@ -2,8 +2,10 @@
   "version": 1,
   "_not": "Bu dosya kanal yapısını taşır. Kişi adı ve e-posta adresi bu dosyaya yazılmaz. Kişi listesi sitenin özel ayarından okunur.",
   "admin_group": "yonetici",
+  "manager_group": "moderator",
   "groups": {
-    "yonetici": "Her çalışma alanının ve her kanalın yöneticisi",
+    "yonetici": "Sohbetin sahibi. Kanalı, çalışma alanını ve özel yazışmayı yalnız bu kişi açar.",
+    "moderator": "Her kanalın yöneticisi. Kişi ekler, kişi çıkarır ve ayrılanın hesabını kapatır.",
     "patron": "Her kanalı görür",
     "yazilim": "Yazılım ekibi",
     "istoc-saha": "iStoc saha ekibi",

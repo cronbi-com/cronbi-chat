@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 import frappe
 
+from cronbi_chat import owner
+
 CHANNEL_TYPES = ("Private", "Public", "Open")
 WORKSPACE_TYPES = ("Private", "Public")
 EVERYONE = "@herkes"
@@ -58,6 +60,7 @@ class Plan:
 	admins: list[str]
 	people: dict[str, str]  # email -> full name
 	workspaces: list[WorkspacePlan]
+	owners: list[str] = field(default_factory=list)
 
 
 def validate_config(config: dict, allow_empty: bool = False) -> list[str]:
@@ -96,6 +99,9 @@ def validate_config(config: dict, allow_empty: bool = False) -> list[str]:
 	for admin in admins:
 		if admin not in emails:
 			problems.append(f"The admin is not in the people list: {admin}")
+	for name in config.get("owners") or []:
+		if name.strip().lower() not in admins:
+			problems.append(f"The owner is not an admin: {name}")
 
 	seen_workspaces: set[str] = set()
 	for ws in config.get("workspaces") or []:
@@ -184,7 +190,10 @@ def build_plan(config: dict, allow_empty: bool = False) -> Plan:
 				description=ws.get("description", ""),
 			)
 		)
-	return Plan(admins=admins, people=people, workspaces=workspaces)
+	# A config that names no owner means the admins.
+	# An empty list stays empty: a manager never becomes the owner by accident.
+	owners = admins if config.get("owners") is None else [name.strip().lower() for name in config["owners"]]
+	return Plan(admins=admins, people=people, workspaces=workspaces, owners=owners)
 
 
 class _Report:
@@ -215,6 +224,8 @@ def apply(config: dict, dry_run: bool = False, allow_empty: bool = False, only_n
 			continue
 		new_people.add(email)
 		report.count("users", _ensure_user(email, full_name, email in plan.admins, dry_run))
+	if not dry_run:
+		owner.ensure_owner(plan.owners)
 
 	def left_out(kind: str, doctype: str, filters: dict) -> None:
 		if frappe.db.exists(doctype, filters):
@@ -352,6 +363,8 @@ def _ensure_workspace(ws: WorkspacePlan, dry_run: bool) -> bool:
 				"workspace_name": ws.name,
 				"type": ws.type,
 				"description": ws.description,
+				# Raven then hides its "new channel" button from everybody who is not an admin.
+				"only_admins_can_create_channels": 1,
 			}
 		).insert(ignore_permissions=True)
 	return True

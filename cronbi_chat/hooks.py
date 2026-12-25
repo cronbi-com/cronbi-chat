@@ -6,13 +6,14 @@ app_license = "MIT"
 
 required_apps = ["frappe/raven"]
 
-# These are logs. They must not block deleting a channel in Raven.
+# These are logs. They must not block deleting a channel or a person in Raven.
 ignore_links_on_delete = [
 	"Cronbi Chat Event",
 	"Cronbi Chat Ticket Thread",
 	"Cronbi Chat SSO Code",
 	"Cronbi Chat Live Conversation",
 	"Cronbi Chat Live Message",
+	"Cronbi Chat Push Subscription",
 ]
 
 # A panel on another address may call this site only if it belongs to a source.
@@ -22,18 +23,25 @@ before_request = [
 	"cronbi_chat.live.cors.allow_live_site_origin",
 ]
 
-# Typing "/" in Raven's own message box offers products of the linked site.
-after_request = ["cronbi_chat.products.page.add_product_picker"]
+# Raven's own page gets the product picker of "/" and the switch for notifications.
+after_request = ["cronbi_chat.raven_page.add_scripts"]
 
 # The OAuth client of single sign-on is made here, never by a visitor's request.
-after_install = "cronbi_chat.sso.exchange.ensure_oauth_client"
+after_install = [
+	"cronbi_chat.owner.ensure_role",
+	"cronbi_chat.sso.exchange.ensure_oauth_client",
+	"cronbi_chat.push.subscriptions.ensure_keys",
+]
 # The channel structure in this repository is applied on every migrate. People come
 # from the site's private setting, never from the repository.
 after_migrate = [
+	"cronbi_chat.owner.ensure_role",
 	"cronbi_chat.sso.exchange.ensure_oauth_client",
+	"cronbi_chat.push.subscriptions.ensure_keys",
 	"cronbi_chat.setup.migrate.apply_on_migrate",
 	"cronbi_chat.setup.migrate.warn_about_closed_panels",
 	"cronbi_chat.setup.live_sites.apply_on_migrate",
+	"cronbi_chat.live.retention.apply_on_migrate",
 ]
 
 # The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.
@@ -43,13 +51,29 @@ role_home_page = {"Raven User": "raven"}
 # Raven's "add people" window works for a chat manager too.
 override_whitelisted_methods = {"raven.api.raven_users.invite_user": "cronbi_chat.people.invite_user"}
 
+# Buttons that close, open and start an account, on the person's record.
+doctype_js = {"Raven User": "public/yonetim/raven_user.js"}
+
+# Every app's answer must be yes. Raven's own rules stay in force.
+has_permission = {
+	"Raven Channel": "cronbi_chat.owner.may",
+	"Raven Workspace": "cronbi_chat.owner.may",
+	"Raven Message": "cronbi_chat.live.retention.may_delete_message",
+}
+
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.
 	"Raven Channel Member": {
 		"validate": "cronbi_chat.sso.membership.only_managers_add_people",
-		"after_delete": "cronbi_chat.live.people.leave_conversations",
+		"after_delete": "cronbi_chat.thread_people.leave_threads",
 	},
-	"Raven Channel": {"before_rename": "cronbi_chat.sso.membership.only_managers_rename"},
+	"Raven Channel": {
+		"before_insert": "cronbi_chat.owner.only_owner_opens",
+		"validate": "cronbi_chat.owner.kind_stays",
+		"before_rename": "cronbi_chat.sso.membership.only_managers_rename",
+	},
+	"Raven Message": {"after_insert": "cronbi_chat.push.sender.on_message"},
+	"Raven Workspace": {"before_insert": "cronbi_chat.owner.only_owner_opens"},
 	"Raven User": {"before_rename": "cronbi_chat.sso.membership.only_managers_rename"},
 	"User": {"on_update": "cronbi_chat.sso.exchange.revoke_tokens_of_disabled_user"},
 }

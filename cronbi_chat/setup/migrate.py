@@ -151,18 +151,23 @@ def _as_config(structure, people: list) -> dict:
 	if not isinstance(structure, dict):
 		return {}
 	admin_group = structure.get("admin_group")
+	manager_group = structure.get("manager_group")
 	rows = [row for row in people if isinstance(row, dict)]
 	groups = set(structure.get("groups") or [])
 	if not groups:
 		for workspace in structure.get("workspaces") or []:
 			for channel in workspace.get("channels") or []:
 				groups.update(channel.get("members") or [])
-		groups.add(admin_group)
+		groups.update([admin_group, manager_group])
+
+	def in_group(group: str | None) -> list[str]:
+		return [str(row.get("email") or "") for row in rows if group and group in (row.get("groups") or [])]
+
 	return {
 		"groups": sorted(group for group in groups if group and group != structure_setup.EVERYONE),
-		"admins": [
-			str(row.get("email") or "") for row in rows if admin_group and admin_group in (row.get("groups") or [])
-		],
+		# The owner first: Raven makes the first member of a channel its admin.
+		"admins": in_group(admin_group) + [email for email in in_group(manager_group) if email not in in_group(admin_group)],
+		"owners": in_group(admin_group),
 		"people": rows,
 		"workspaces": structure.get("workspaces") or [],
 	}

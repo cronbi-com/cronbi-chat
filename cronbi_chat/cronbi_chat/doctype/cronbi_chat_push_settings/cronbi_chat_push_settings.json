@@ -1,0 +1,56 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "public_key",
+  "private_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "public_key",
+   "fieldtype": "Data",
+   "label": "Public Key",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "private_key",
+   "fieldtype": "Password",
+   "label": "Private Key",
+   "permlevel": 1,
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-25 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Cronbi Chat",
+ "name": "Cronbi Chat Push Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "Raven Admin",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

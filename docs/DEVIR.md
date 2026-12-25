@@ -1,6 +1,6 @@
 ### Devir notu
 
-Bu not 24 Aralık 2026 Perşembe günü yenilendi. İşi devralan kişi önce bu notu okur.
+Bu not 25 Aralık 2026 Cuma günü yenilendi. İşi devralan kişi önce bu notu okur.
 
 Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
 
@@ -26,8 +26,11 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 18. Sohbet yöneticisi “System Manager” rolü olmadan kaynakları düzenliyor ve yeni kişi ekliyor. İmza anahtarını göremiyor.
 19. Panelden açılan oturum yalnız sohbet işlevlerini çağırıyor. `cmd` ve `method` alanlarıyla başka işlev çağırma yolu kapandı.
 20. Bilinen panellerin kaynaklarını tek komut kuruyor. Komut anahtarı rastgele üretiyor ve özel bir dosyaya yazıyor.
-
-13. Web siteleri için canlı destek yazıldı. Backend, kulakçık, kurulum denetimi ve sınırlar `docs/CANLI-DESTEK.md` dosyasındadır. İş `feat/canli-destek` dalındadır.
+21. Web siteleri için canlı destek yazıldı. Backend, kulakçık, kurulum denetimi ve sınırlar `docs/CANLI-DESTEK.md` dosyasındadır. Kod `main` dalındadır.
+22. Kanalı, çalışma alanını ve özel yazışmayı yalnız sohbetin sahibi açıyor. Kişiyi kanala yalnız sohbet yöneticisi ekliyor.
+23. Sohbet yöneticisi hesap kapatıyor, açıyor ve ilk parola bağlantısını veriyor. İlk parolaları tek komut hazırlıyor.
+24. Canlı desteğin cumartesi saati ve 3 yıllık saklama süresi eklendi.
+25. Tarayıcı bildirimleri yazıldı. Bildirim Raven Cloud hesabı istemiyor.
 
 ## Kalan adımlar
 
@@ -67,6 +70,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Sohbet yöneticisinin işleri, izole Chromium ve WebKit | Her tarayıcıda 9 adımın 9'u geçti. |
 | Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
 | Canlı destek dahil bütün uygulama, 24 Aralık 2026 Perşembe günü | 517 testin 517'si geçti. |
+| Bütün uygulama, 25 Aralık 2026 Cuma günü | 685 testin 685'i geçti. |
+| Tarayıcı bildirimi, izole Chromium ve WebKit | Her tarayıcıda 11 adımın 11'i geçti. Google Chrome ile gerçek bildirimde 5 adımın 5'i geçti. |
 | Canlı destek, gerçek HTTP | 28 denetimin 28'i geçti. Aynı anda gelen istekler de denendi. |
 | Canlı destek, izole Chromium ve WebKit | Chromium'da 147, WebKit'te 146 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 
@@ -81,7 +86,8 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Frappe Press üzerinde kurulum denenmedi.
 - Raven'in kendi testleri çalıştırılmadı.
 - Biçim denetimi (ruff) yalnız değişen klasörlerde çalıştırıldı. Sorun kalmadı.
-- Son inceleme 24 Aralık 2026 Perşembe günü yapıldı. O incelemenin düzeltmeleri yeniden incelenmedi.
+- Son inceleme 25 Aralık 2026 Cuma günü yapıldı. Bulunan kusurlar düzeltildi ve testleri yazıldı.
+- Bildirim gerçek iPhone, Android ve Windows üzerinde denenmedi. Google Chrome ile gerçek bildirim alındı.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları
@@ -90,7 +96,7 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Bilinmeyen kaynak ile bilinen kaynağın yanıt süresi farklıdır.
 - Hız sınırı IP adresi başınadır.
 - Kanal kurulumu yalnız eksik kaydı ekler. Var olan kanalın türünü değiştirmez.
-- Olay ve denetim kayıtları için saklama süresi yoktur.
+- Olay ve denetim kayıtları için saklama süresi yoktur. Canlı destek kayıtlarının süresi 3 yıldır.
 - Kayıt türü tanımları elle yazıldı.
 - Köprü ve tek oturum uçlarını otomatik test çalıştırmaz. O uçlar elle denendi.
 - İmza, isteğin amacını kapsamaz. Amaç gövdededir.
@@ -112,7 +118,7 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Raven'in hazır AI botu yalnız OpenAI ve OpenAI uyumlu adreslerle çalışır.
 - Sistem hesabı (Administrator) özel kanalları göremez. Bu, Raven'in doğru davranışıdır.
 - Yeni kullanıcı ilk girişte Raven'in “Profilinizi oluşturun” ekranını görür.
-- Telefon bildirimi Raven Cloud aktarma hizmetini ister.
+- Raven'in kendi telefon uygulaması bildirim için Raven Cloud ister. Tarayıcı bildirimi istemez.
 - Deponun eski adı `raven` idi. O adla `bench get-app` komutu Raven'in üstüne yazmayı soruyordu. Ad `cronbi-chat` oldu ve komut artık Raven'e dokunmuyor.
 - Başka adresten gelen canlı bağlantı (socket) sunucu ayarına bağlıdır. Paneldeki sohbet yeni mesajı kısa aralıkla soracak.
 

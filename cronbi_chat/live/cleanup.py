@@ -12,13 +12,11 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from cronbi_chat.live import service
+from cronbi_chat.live import retention, service
 
 IDLE_MINUTES = 30
-RETENTION_DAYS = 30
 EVERY_SECONDS = 60
 IDLE_BATCH = 10
-OLD_BATCH = 50
 DUE_KEY = "cronbi_chat:live_limit:cleanup"
 
 
@@ -48,18 +46,12 @@ def sweep() -> None:
 		limit=IDLE_BATCH,
 	)
 	for row in idle:
+		if not service._wait_for_other_request(row.name):
+			continue
 		frappe.db.set_value(service.CONVERSATION, row.name, "status", "Idle", update_modified=False)
 		bot = frappe.db.get_value(service.SITE, row.site, "bot")
 		if bot and row.thread and frappe.db.exists("Raven Channel", row.thread):
 			line = _("The visitor left the page. The visitor sees new answers only after coming back.", service._site_language())
 			service.post_line(bot, row.thread, line)
 
-	old = frappe.get_all(
-		service.CONVERSATION,
-		{"last_seen": ["<", now - timedelta(days=RETENTION_DAYS)]},
-		pluck="name",
-		limit=OLD_BATCH,
-	)
-	if old:
-		frappe.db.delete(service.LINK, {"conversation": ["in", old]})
-		frappe.db.delete(service.CONVERSATION, {"name": ["in", old]})
+	retention.apply()

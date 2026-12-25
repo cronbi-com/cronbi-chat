@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from werkzeug.wrappers import Response
 
-from cronbi_chat.products import page
+from cronbi_chat import raven_page as page
 
 HTML = "<!doctype html><html><head><title>Raven</title></head><body><div id='root'></div></body></html>"
 REPOSITORY = Path(frappe.get_app_path("cronbi_chat")).parent
@@ -16,15 +16,16 @@ class TestPage(IntegrationTestCase):
 
 	def answer(self, path="/raven", method="GET", status=200, mimetype="text/html", body=HTML):
 		response = Response(body, status=status, mimetype=mimetype)
-		page.add_product_picker(response=response, request=frappe._dict(path=path, method=method))
+		page.add_scripts(response=response, request=frappe._dict(path=path, method=method))
 		return response.get_data(as_text=True)
 
-	def test_the_chat_page_gets_one_script(self):
+	def test_the_chat_page_gets_each_script_once(self):
 		for path in ("/raven", "/raven/", "/raven/Helpdesk/a-kanali", "/raven/dm-channel/x"):
 			body = self.answer(path)
-			self.assertEqual(body.count("/assets/cronbi_chat/urun-secimi/raven.js?v="), 1, path)
+			for folder in ("urun-secimi", "bildirim"):
+				self.assertEqual(body.count(f"/assets/cronbi_chat/{folder}/raven.js?v="), 1, path)
 			self.assertIn('<script type="module"', body.split("</head>")[0])
-			self.assertEqual(body.replace(page.script_tag(), ""), HTML)
+			self.assertEqual(body.replace(page.script_tags(), ""), HTML)
 
 	def test_every_other_answer_stays_as_it_is(self):
 		for change in (
@@ -43,13 +44,13 @@ class TestPage(IntegrationTestCase):
 
 	def test_a_streamed_file_is_not_read(self):
 		response = Response(iter([b"x"]), mimetype="text/html", direct_passthrough=True)
-		page.add_product_picker(response=response, request=frappe._dict(path="/raven", method="GET"))
+		page.add_scripts(response=response, request=frappe._dict(path="/raven", method="GET"))
 		self.assertTrue(response.direct_passthrough)
 
 	def test_both_copies_of_the_picker_are_the_same(self):
 		for name in ("urun-secimi.js", "urun-secimi.css"):
 			self.assertEqual(
 				(REPOSITORY / "frontend/sohbet-modulu" / name).read_bytes(),
-				(page.ASSETS / name).read_bytes(),
+				(page.PUBLIC / "urun-secimi" / name).read_bytes(),
 				f"{name}: copy frontend/sohbet-modulu/{name} to cronbi_chat/public/urun-secimi/",
 			)

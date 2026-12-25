@@ -115,11 +115,12 @@ class TestMembership(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(self.problem(USER_A), "not-allowed")
 
-	def test_other_channels_keep_ravens_own_rule(self):
+	def test_a_member_adds_nobody_to_any_other_channel_either(self):
 		join_workspace(USER_A, "Test Departmanlar")
 		dev = frappe.db.get_value("Raven Channel", {"workspace": "Test Departmanlar", "channel_name": "dev"}, "name")
-		self.add_as("gelistirici1@ornek.test", dev, USER_A)
-		self.assertTrue(frappe.db.exists("Raven Channel Member", {"channel_id": dev, "user_id": USER_A}))
+		with self.assertRaisesRegex(frappe.PermissionError, "Only a chat manager can add|yalnız sohbet yöneticisi"):
+			self.add_as("gelistirici1@ornek.test", dev, USER_A)
+		self.assertFalse(frappe.db.exists("Raven Channel Member", {"channel_id": dev, "user_id": USER_A}))
 
 	def test_a_bot_may_join_a_sign_on_channel(self):
 		bot = frappe.get_doc({"doctype": "Raven Bot", "bot_name": "Uyelik Denemesi"}).insert(ignore_permissions=True)

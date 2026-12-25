@@ -18,7 +18,7 @@ import hashlib
 import json
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
@@ -44,6 +44,8 @@ MAX_VISITOR_MESSAGES = 300
 MAX_SHOWN_MESSAGES = 600
 MAX_THREAD_PEOPLE = 50
 TOKEN_LIFETIME = timedelta(hours=24)
+# The working hours are the ones of the team. A new Frappe site may run on another clock.
+TEAM_ZONE = ZoneInfo("Europe/Istanbul")
 SEEN_STEP = timedelta(minutes=1)
 CURSOR_CACHE_SECONDS = 120
 TOKEN = re.compile(r"[A-Za-z0-9_-]{20,100}")
@@ -71,6 +73,10 @@ def handle(action: str, origin: str, body: bytes, ip: str) -> dict:
 	return ACTIONS[action](site, data, address)
 
 
+def team_clock() -> datetime:
+	return datetime.now(TEAM_ZONE).replace(tzinfo=None)
+
+
 # --- The five actions -------------------------------------------------------
 
 
@@ -78,7 +84,7 @@ def _config(site, data: dict, address: str) -> dict:
 	# The website speaks Turkish or it gets the English sentences. A missing
 	# sentence is empty: the website then uses its own ready sentence.
 	suffix = "" if data.get("lang") in (None, "tr") else "_en"
-	is_open = site.is_open(now_datetime())
+	is_open = site.is_open(team_clock())
 	return {
 		"welcome": site.get("welcome_text" + suffix) or "",
 		"privacy_url": site.get("privacy_url" + suffix) or site.privacy_url,
@@ -140,7 +146,8 @@ def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
 	_new_transaction()
 	_add_people(conversation, site.channel)
 	_new_transaction()
-	_wait_for_other_request(conversation.name)
+	if not _wait_for_other_request(conversation.name):
+		raise LiveError(410, "gone")
 	_post_visitor_text(site, conversation, text, _client_id(data), name)
 	_new_transaction()
 	return _state(conversation, None)
@@ -149,9 +156,9 @@ def _finish_start(site, conversation, text: str, data: dict, name: str) -> dict:
 def _wait_for_other_request(name: str) -> bool:
 	"""Lock the conversation. Two requests for it side by side would lock each other out.
 
-	A locking read sees the newest state. The answer is False if the conversation was closed meanwhile.
+	A locking read sees the newest state. The answer is False if the conversation was closed or deleted meanwhile.
 	"""
-	return frappe.db.get_value(CONVERSATION, name, "status", for_update=True) not in (None, "Closed")
+	return frappe.db.get_value(CONVERSATION, name, "status", for_update=True) not in (None, "Closed", "Deleted")
 
 
 def _resume_start(start_key: str, token: str):
@@ -207,6 +214,8 @@ def _poll(site, data: dict, address: str) -> dict:
 
 def _close(site, data: dict, address: str) -> dict:
 	conversation = _conversation_of(site, data)
+	if not _wait_for_other_request(conversation.name):
+		return {}
 	frappe.db.set_value(
 		CONVERSATION, conversation.name, {"status": "Closed", "token_hash": None}, update_modified=False
 	)

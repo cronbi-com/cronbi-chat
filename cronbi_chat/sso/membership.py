@@ -9,7 +9,9 @@ would let a member of one project bring in a person of another project, and that
 project's panel could then sign in as that person. So in these channels only a
 chat manager may add people, and only from the chat site itself: a session that a
 panel opened never adds people, because a broken panel could open one for the
-manager. Every other channel keeps Raven's own rule.
+manager.
+
+In every other channel a chat manager adds people too, there also from a panel.
 """
 
 from __future__ import annotations
@@ -60,17 +62,35 @@ def only_managers_add_people(doc, method=None) -> None:
 	"""`validate` of a channel membership: a new one, or one moved to another person or channel."""
 	if not (doc.is_new() or doc.has_value_changed("user_id") or doc.has_value_changed("channel_id")):
 		return
-	if not is_sign_on_channel(doc.channel_id):
-		return
 	# A bot has no account. The type field is not used here: people can edit their own profile.
 	if not frappe.db.exists("User", doc.user_id):
 		return
-	if is_manager() and not getattr(frappe.local, SSO_REQUEST, False):
+	channel = frappe.db.get_value(
+		"Raven Channel", doc.channel_id, ["is_thread", "is_direct_message", "dm_user_1", "dm_user_2"], as_dict=True
+	)
+	# These two rules hold for a manager too. Nobody enters the private conversation of others.
+	if channel and channel.is_direct_message:
+		if doc.user_id in (channel.dm_user_1, channel.dm_user_2):
+			return
+		frappe.throw(_("Nobody can be added to a direct message."), frappe.PermissionError)
+	if channel and channel.is_thread:
+		if _reads_the_channel_of(doc.channel_id, doc.user_id):
+			return
+		frappe.throw(_("Only people of the channel can be in its threads."), frappe.PermissionError)
+	if is_manager() and not (getattr(frappe.local, SSO_REQUEST, False) and is_sign_on_channel(doc.channel_id)):
 		return
+	if not is_sign_on_channel(doc.channel_id):
+		frappe.throw(_("Only a chat manager can add people to a channel."), frappe.PermissionError)
 	frappe.throw(
 		_("This channel opens a panel. Only a chat manager can add people to it, on the chat site."),
 		frappe.PermissionError,
 	)
+
+
+def _reads_the_channel_of(thread: str, user: str) -> bool:
+	"""A thread carries the name of the message it hangs on."""
+	parent = frappe.db.get_value("Raven Message", thread, "channel_id")
+	return bool(parent and frappe.has_permission("Raven Channel", "read", parent, user=user))
 
 
 def is_manager() -> bool:

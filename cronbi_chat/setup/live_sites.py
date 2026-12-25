@@ -21,6 +21,15 @@ CHANNELS = {
 	"thoptan": "helpdesk-thoptan-istoc-crm",
 }
 
+# Weekdays 09:00 to 17:00, Saturday 09:00 to 13:00, Sunday closed. Decided on 25 December 2026.
+HOURS = {
+	"open_days": "Monday to Saturday",
+	"opens_at": "09:00:00",
+	"closes_at": "17:00:00",
+	"saturday_opens_at": "09:00:00",
+	"saturday_closes_at": "13:00:00",
+}
+
 
 def apply() -> dict:
 	created = []
@@ -39,6 +48,7 @@ def apply() -> dict:
 				"allowed_origins": f"https://{site_key}.com\nhttps://www.{site_key}.com",
 				"welcome_text": "Merhaba. Sorunuzu yazın, ekibimiz size buradan yanıt verir.",
 				"outside_hours_text": "Şu anda çalışma saatleri dışındayız. Mesajınızı yazın, açılınca yanıt veririz.",
+				**HOURS,
 				"privacy_url": f"https://{site_key}.com/gizlilik",
 				"welcome_text_en": "Hello. Write your question and our team will answer you here.",
 				"outside_hours_text_en": "We are closed right now. Leave your message and we will answer when we open.",

@@ -83,6 +83,16 @@ class TestCommittedStructure(UnitTestCase):
 				with self.subTest(workspace=ws.name, channel=ch.name):
 					self.assertEqual("her.is@ornek.test" in ch.members, ch.name != "panel-deneme")
 
+	def test_the_committed_list_has_one_owner_and_a_manager_who_runs_every_channel(self):
+		config = migrate._as_config(migrate.committed_structure(), migrate.committed_people())
+		self.assertEqual(len(config["owners"]), 1)
+		self.assertGreaterEqual(len(config["admins"]), 2)
+		plan = migrate.structure_setup.build_plan(config)
+		self.assertEqual(plan.owners, plan.admins[:1])
+		for ws in plan.workspaces:
+			for ch in ws.channels:
+				self.assertLessEqual(set(plan.admins), set(ch.members), ch.name)
+
 	def test_unknown_keys_and_types_are_reported(self):
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "", "channels": []}]}))
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "A", "channels": [{"name": "x", "type": "Gizli"}]}]}))

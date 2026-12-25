@@ -12,8 +12,10 @@ Two sources, on purpose:
 
 People are managed in Raven. The list only opens new accounts and fills new
 channels: a person who was taken out of a channel in Raven stays out. Nothing
-is deleted and nobody gets a password or an e-mail. Without a people list only the workspaces and channels
-are created. A broken people list changes nothing and never stops a migration.
+is deleted and nobody gets a password or an e-mail. A row with `former_email`
+moves that account to the new address. Without a people list only the workspaces
+and channels are created. A broken people list changes nothing and never stops a
+migration.
 
 Site settings:
   cronbi_chat_apply_structure  0 turns this off for the site
@@ -62,11 +64,24 @@ def apply(structure: dict, people: list | None) -> dict:
 
 	frappe.db.savepoint("cronbi_chat_structure")
 	try:
+		_move_accounts(config["people"])
 		report = structure_setup.apply(config, allow_empty=True, only_new=True)
 	except Exception:
 		frappe.db.rollback(save_point="cronbi_chat_structure")
 		raise
 	return {"status": "applied", "people": len(people), **{kind: report[kind] for kind in COUNTED}}
+
+
+def _move_accounts(people: list[dict]) -> None:
+	"""Give an account its new address. Password, channels and conversations go with it.
+
+	Without this a changed address in the list would open a second, empty account.
+	An address that already has an account is left alone: two accounts never become one.
+	"""
+	for row in people:
+		old, new = row.get("former_email"), row["email"].strip().lower()
+		if old and frappe.db.exists("User", old) and not frappe.db.exists("User", new):
+			frappe.rename_doc("User", old, new, force=True, show_alert=False)
 
 
 def check() -> list[str]:

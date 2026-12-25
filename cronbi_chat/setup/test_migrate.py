@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
+from frappe.utils.password import check_password, update_password
 
 from cronbi_chat.setup import migrate
 
@@ -57,11 +58,11 @@ class TestCommittedStructure(UnitTestCase):
 		self.assertEqual(migrate.structure_setup.validate_config(config, allow_empty=True), [])
 		self.assertGreaterEqual(len(config["admins"]), 1)
 		for row in people:
-			self.assertEqual(set(row), {"email", "full_name", "groups"})
+			self.assertEqual(set(row) - {"former_email"}, {"email", "full_name", "groups"})
 
 	def test_committed_people_rows_hold_nothing_but_name_address_and_groups(self):
 		for row in migrate.committed_people():
-			self.assertEqual(set(row), {"email", "full_name", "groups"})
+			self.assertEqual(set(row) - {"former_email"}, {"email", "full_name", "groups"})
 			self.assertIsNone(re.search(r"\d{7,}", json.dumps(row)), "a phone-like number is in the people file")
 			self.assertIsInstance(row["groups"], list)
 
@@ -218,3 +219,27 @@ class TestApplyOnMigrate(IntegrationTestCase):
 			self.assertEqual(result["people"], 3)
 		finally:
 			os.remove(path)
+
+	def test_a_new_address_moves_the_account_with_its_password_and_channels(self):
+		old, new = "goc.yazilim@ornek.test", "goc.yazilim@yeni.test"
+		migrate.apply(STRUCTURE, PEOPLE)
+		update_password(old, "Deneme-parolasi-1")
+		people = [
+			{**row, "email": new, "former_email": old} if row["email"] == old else row for row in PEOPLE
+		]
+
+		for _run in range(2):
+			self.assertEqual(migrate.apply(STRUCTURE, people)["status"], "applied")
+			self.assertFalse(frappe.db.exists("User", old))
+			self.assertEqual(frappe.db.get_value("User", new, "email"), new)
+			self.assertEqual(frappe.db.get_value("Raven User", {"user": new}, "name"), new)
+			self.assertIn(new, members("gelistirme"))
+			self.assertNotIn(old, members("gelistirme"))
+			self.assertEqual(check_password(new, "Deneme-parolasi-1"), new)
+
+	def test_an_account_is_not_moved_onto_another_one(self):
+		old, new = "goc.yazilim@ornek.test", "goc.destek@ornek.test"
+		migrate.apply(STRUCTURE, PEOPLE)
+		people = [{**row, "former_email": old} if row["email"] == new else row for row in PEOPLE]
+		self.assertEqual(migrate.apply(STRUCTURE, people)["status"], "applied")
+		self.assertTrue(frappe.db.exists("User", old) and frappe.db.exists("User", new))

@@ -80,6 +80,8 @@ rm -r /home/frappe/anahtar
 
 **10. Kişilerin girişini hazırlayın.** İlk 12 hesabın parolası yoktur. Panelden giren kişi parola istemez. `chat.cronbi.com` adresinden giren kişi parola ister.
 
+Sitede giden e-posta hesabı varsa kişi parolasını kendisi belirler. Kişi giriş sayfasında “Şifrenizi mi unuttunuz?” yazısına basar. Bağlantı e-postayla gelir. O zaman aşağıdaki komut gerekmez.
+
 Şu komut parolası olmayan herkese bir parola yazar. Komutu ilk `bench migrate` komutundan sonra çalıştırın:
 
 ```bash
@@ -411,6 +413,24 @@ Bilmeniz gerekenler:
 - Kanal kurulumu kişilere e-posta göndermez. Kurulum, hesabı hoş geldiniz e-postası olmadan açar.
 - Canlıda davet e-postası göndermek ayrı bir karardır. Karar proje sahibindedir.
 - Canlıda ilk `bench migrate` komutu listedeki 12 kişinin hesabını açar. Hesapların parolası olmaz. Parolaları “Kurulum sabahı” bölümündeki onuncu adım verir.
+
+### Kişinin e-posta adresi değişirse
+
+Listede kişinin `email` alanına yeni adresi yazın. Eski adresi `former_email` alanına yazın.
+
+- `bench migrate` komutu hesabı yeni adrese taşır. Parola, kanallar ve yazışmalar hesapla birlikte taşınır.
+- Kişi bundan sonra yalnız yeni adresiyle giriş yapar.
+- Yeni adresle açılmış bir hesap zaten varsa komut iki hesaba da dokunmaz.
+- Panelden sohbete geçen kişinin panel hesabı da aynı adresi kullanmalıdır.
+
+### E-postaların görünüşü
+
+Şifre, giriş ve yeni hesap e-postaları CronBI logosuyla gider. Yazıları Türkçedir. Giriş sayfasında da aynı logo vardır.
+
+- `bench migrate` komutu adı, logoyu, sekme simgesini ve sayfa altı yazısını “Web Sitesi Ayarları” kaydına yazar.
+- Komut yalnız boş alanları doldurur. Sitede seçilmiş bir logo ya da ad değişmez.
+- Logo dosyaları `cronbi_chat/public/marka/` klasöründedir.
+- Gönderen adını bu komut değiştirmez. Gönderen adı “E-posta Hesabı” kaydındadır.
 
 ## Kaynak kayıtları (sistem yöneticisi)
 

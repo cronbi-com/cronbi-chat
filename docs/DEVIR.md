@@ -31,7 +31,10 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 23. Sohbet yöneticisi hesap kapatıyor, açıyor ve ilk parola bağlantısını veriyor. İlk parolaları tek komut hazırlıyor.
 24. Canlı desteğin cumartesi saati ve 3 yıllık saklama süresi eklendi.
 25. Ekip canlı destek ziyaretçisine PDF ve resim gönderiyor. Kurallar `docs/CANLI-DESTEK.md` dosyasındadır.
-25. Tarayıcı bildirimleri yazıldı. Bildirim Raven Cloud hesabı istemiyor.
+26. Tarayıcı bildirimleri yazıldı. Bildirim Raven Cloud hesabı istemiyor.
+27. Beş çalışma alanının simgesi eklendi. Alanın ilk harfi artık görünmüyor.
+28. Ana ekrandan açılan sohbet aşağı çekince yenileniyor. Yarım yazı ve açık kanal korunuyor.
+29. Sunucu yüklenen her dosyada virüs taraması yapıyor. Kurallar `docs/VIRUS-TARAMASI.md` dosyasındadır.
 
 ## Kalan adımlar
 
@@ -71,8 +74,11 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Sohbet yöneticisinin işleri, izole Chromium ve WebKit | Her tarayıcıda 9 adımın 9'u geçti. |
 | Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
 | Canlı destek dahil bütün uygulama, 24 Aralık 2026 Perşembe günü | 517 testin 517'si geçti. |
-| Bütün uygulama, 25 Aralık 2026 Cuma günü | 711 testin 711'i geçti. |
-| Tarayıcı bildirimi, izole Chromium ve WebKit | Her tarayıcıda 11 adımın 11'i geçti. Google Chrome ile gerçek bildirimde 5 adımın 5'i geçti. |
+| Bütün uygulama, 25 Aralık 2026 Cuma günü | 727 testin 727'si geçti. |
+| Tarayıcı bildirimi, izole Chromium ve WebKit | Her tarayıcıda 13 adımın 13'ü geçti. Google Chrome ile gerçek bildirimde 6 adımın 6'sı geçti. Sayfa kapalıyken de bildirim geldi. |
+| Aşağı çekince yenileme, izole Chromium ve WebKit | Her tarayıcıda 33 adımın 33'ü geçti. iPhone simülatöründe ana ekrandan da çalıştı. |
+| Virüs taraması, gerçek ClamAV, izole Chromium ve WebKit | Her tarayıcıda 17 adımın 17'si geçti. 24,9 MB'lık dosya yaklaşık 1,5 saniyede tarandı ve yüklendi. |
+| Çalışma alanı simgeleri | İzole Chromium ve WebKit ile bakıldı. Genişlikler 320 ve 1280 pikseldi. Açık ve koyu temada beş simge de göründü. |
 | Canlı destek, gerçek HTTP | 36 denetimin 36'sı geçti. Aynı anda gelen istekler de denendi. |
 | Canlı destek, izole Chromium ve WebKit | Chromium'da 208, WebKit'te 207 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 | Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
@@ -90,10 +96,15 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Biçim denetimi (ruff) yalnız değişen klasörlerde çalıştırıldı. Sorun kalmadı.
 - Son inceleme 25 Aralık 2026 Cuma günü yapıldı. Bulunan kusurlar düzeltildi ve testleri yazıldı.
 - Bildirim gerçek iPhone, Android ve Windows üzerinde denenmedi. Google Chrome ile gerçek bildirim alındı.
+- iPhone simülatörü bildirim iznini verdi, ama bildirim kaydını kabul etmedi. Bu yüzden iPhone bildirimi gerçek telefonda denenmelidir.
+- Aşağı çekince yenileme gerçek telefonda denenmedi.
+- Virüs taraması canlı sunucuda denenmedi. Canlı site bu sürümü henüz çalıştırmıyor.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları
 
+- Bir kişi aynı adlı iki dosyayı aynı anda yüklerse Frappe dosyaları karıştırabilir. Biri hata verir ya da bozuk kaydedilir. Kusur Frappe'nin kendi yükleme kodundadır.
+- Aşağı çekme hareketinin düğmesi yoktur. Parmağını sürükleyemeyen kişi sayfayı kapatıp yeniden açmalıdır.
 - Konu dizisine yazılan yanıt kanal üyelerine bildirim göndermeyebilir. Ekranda denenmedi.
 - Bilinmeyen kaynak ile bilinen kaynağın yanıt süresi farklıdır.
 - Hız sınırı IP adresi başınadır.

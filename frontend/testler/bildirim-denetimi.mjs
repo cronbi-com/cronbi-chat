@@ -79,7 +79,7 @@ async function gorunum() {
     await context.close();
   }));
 
-  const iphone = await tarayici.newContext({ storageState: oturum, viewport: { width: 390, height: 844 } });
+  const iphone = await tarayici.newContext({ storageState: oturum, viewport: { width: 320, height: 568 } });
   await iphone.addInitScript(() => {
     delete window.PushManager;
     Object.defineProperty(navigator, 'standalone', { get: () => false });
@@ -87,6 +87,10 @@ async function gorunum() {
   const page = await iphone.newPage();
   await page.goto(`${SOHBET}/raven`, { waitUntil: 'domcontentloaded' });
   adim('iPhone durumu: şerit ana ekrana eklemeyi anlatır', await page.getByText('Ana Ekrana Ekle').waitFor({ timeout: 40000 }).then(() => true, () => false));
+  const yonerge = await page.locator('.cb-yazi').textContent();
+  adim('iPhone yönergesi “…” düğmesini ve yeniden girişi de söyler', /“…”/.test(yonerge) && /“Paylaş”/.test(yonerge) && /yeniden giriş yapın/.test(yonerge), yonerge);
+  const olcu = await page.locator('.cb-serit').evaluate((o) => { const k = o.getBoundingClientRect(); return { sigar: k.left >= 0 && k.right <= innerWidth && k.bottom <= innerHeight, tasma: document.documentElement.scrollWidth > innerWidth }; });
+  adim('320: uzun iPhone yönergesi ekrana sığar', olcu.sigar && !olcu.tasma, JSON.stringify(olcu));
   if (RESIM) await page.screenshot({ path: join(RESIM, `bildirim-${motor.name()}-iphone.png`) });
   await tarayici.close();
 }
@@ -109,27 +113,42 @@ async function gercek() {
     await gir(oteki.request, process.env.YAZAN_KISI, process.env.YAZAN_PAROLA);
     const sayfa = await oteki.newPage();
     await sayfa.goto(`${SOHBET}/raven`, { waitUntil: 'domcontentloaded' });
-    const metin = `Bildirim denemesi ${Date.now()}`;
-    const durum = await sayfa.evaluate(async ([kanal, yazi]) => (await fetch('/api/method/raven.api.raven_message.send_message', {
+    const yaz = (metin) => sayfa.evaluate(async ([kanal, yazi]) => (await fetch('/api/method/raven.api.raven_message.send_message', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': window.csrf_token },
       body: JSON.stringify({ channel_id: kanal, text: `<p>${yazi}</p>` }),
     })).status, [KANAL, metin]);
-    await yazan.close();
-    adim('öteki kişi mesaj yazar', durum === 200, String(durum));
-
-    const gelen = await page.evaluate(async (aranan) => {
-      const isci = await navigator.serviceWorker.getRegistration('/assets/cronbi_chat/bildirim/');
+    const isci = context.serviceWorkers().find((i) => i.url().includes('/bildirim/isci.js'));
+    const bildirim = (metin) => isci.evaluate(async (aranan) => {
       for (let i = 0; i < 60; i++) {
-        const bulunan = (await isci.getNotifications()).find((b) => b.body === aranan);
+        const bulunan = (await self.registration.getNotifications()).find((b) => b.body === aranan);
         if (bulunan) return { baslik: bulunan.title, adres: bulunan.data.url };
         await new Promise((t) => setTimeout(t, 500));
       }
       return null;
     }, metin);
-    adim('bildirim Google üzerinden gelir ve çözülür', Boolean(gelen), JSON.stringify(gelen));
-    adim('bildirim o kanalı açar', Boolean(gelen?.adres.endsWith(`/${KANAL}`)));
 
+    const metin = `Bildirim denemesi ${Date.now()}`;
+    const durum = await yaz(metin);
+    adim('öteki kişi mesaj yazar', durum === 200, String(durum));
+    const gelen = await bildirim(metin);
+    adim('bildirim Google üzerinden gelir ve çözülür', Boolean(gelen), JSON.stringify(gelen));
+
+    // Tıklama olayı işçinin içinde üretilir. Tarayıcı bu yüzden pencereyi öne getirmez, ama sayfa kanala gider.
+    await isci.evaluate(async (aranan) => {
+      const notification = (await self.registration.getNotifications()).find((b) => b.body === aranan);
+      self.dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+    }, metin);
+    adim('bildirime tıklayınca açık sohbet o kanala gider', await page.waitForURL(`**/${KANAL}`, { timeout: 15000 }).then(() => true, () => false), page.url());
+
+    await page.goto('about:blank');
+    const kapali = `Sayfa kapalı denemesi ${Date.now()}`;
+    await yaz(kapali);
+    const kapaliGelen = await bildirim(kapali);
+    adim('sohbet sayfası kapalıyken de bildirim gelir', Boolean(kapaliGelen?.adres.endsWith(`/${KANAL}`)), JSON.stringify(kapaliGelen));
+    await yazan.close();
+
+    await page.goto(`${SOHBET}/raven`, { waitUntil: 'domcontentloaded' });
     const cikis = await page.evaluate(async () => (await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': window.csrf_token } })).status);
     adim('kişi çıkış yapar', cikis === 200, String(cikis));
   } finally {

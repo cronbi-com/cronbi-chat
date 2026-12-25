@@ -1,0 +1,69 @@
+/* Aşağı çekince çıkan gösterge. Renkler Raven'in kendi değişkenlerinden gelir. */
+
+/* Android'in kendi yenilemesi sayfayı baştan yükler. İkisi birden çalışmasın.
+   Bu dosya yalnız ana ekrandan açılan sayfada yüklenir. Tarayıcı sekmesi değişmez. */
+html { overscroll-behavior-y: contain; }
+
+.cy-gosterge {
+  --cy-zemin: var(--surface-elevation-2, #ffffff);
+  --cy-metin: var(--ink-gray-9, #171717);
+  --cy-cizgi: var(--outline-gray-2, #e2e2e2);
+  --cy-bosluk: 0.75rem;
+  --cy-kose: 1.25rem;
+  --cy-sure: 160ms;
+  --cy-tur: 900ms;
+  --cy-egri: cubic-bezier(0.65, 0, 0.35, 1);
+  --cy-yol: 0;
+
+  position: fixed;
+  /* Bildirim şeridinin ve Raven'in uyarı kutusunun (999999999) üstünde durur. */
+  z-index: 1000000000;
+  top: calc(var(--cy-bosluk) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--cy-bosluk));
+  padding: 0.5rem 1rem;
+  border-radius: var(--cy-kose);
+  background: var(--cy-zemin);
+  box-shadow: 0 0 0 1px var(--cy-cizgi), 0 0.5rem 1.75rem rgb(0 0 0 / 0.22);
+  color: var(--cy-metin);
+  font-size: max(1rem, 14px);
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden; /* gizli göstergenin yazısını ekran okuyucu da okumaz */
+  transform: translate(-50%, -3.5rem);
+  transition: opacity var(--cy-sure) var(--cy-egri), transform var(--cy-sure) var(--cy-egri), visibility 0s var(--cy-sure);
+}
+/* Parmak çekerken gösterge parmağı izler, geçiş beklemez. */
+.cy-gosterge[data-durum="cek"],
+.cy-gosterge[data-durum="birak"] {
+  visibility: visible;
+  opacity: var(--cy-yol);
+  transform: translate(-50%, calc(-3.5rem * (1 - var(--cy-yol))));
+  transition: none;
+}
+.cy-gosterge[data-durum="suruyor"],
+.cy-gosterge[data-durum="yok"] {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.cy-gosterge svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.cy-gosterge[data-durum="cek"] svg,
+.cy-gosterge[data-durum="birak"] svg { transform: rotate(calc(180deg * var(--cy-yol))); }
+.cy-gosterge[data-durum="suruyor"] svg { animation: cy-don var(--cy-tur) var(--cy-egri) infinite; }
+.cy-gosterge[data-durum="yok"] svg { display: none; }
+@keyframes cy-don { to { transform: rotate(1turn); } }
+@media (forced-colors: active) {
+  .cy-gosterge { border: 1px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cy-gosterge,
+  .cy-gosterge[data-durum] { transform: translate(-50%, 0); transition-property: opacity, visibility; }
+  .cy-gosterge[data-durum] svg { animation: none; transform: none; }
+}

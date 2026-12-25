@@ -1,0 +1,75 @@
+/* Dosya kutusundaki virüs taraması bilgisi. Renkler Raven'in kendi değişkenlerinden gelir. */
+[data-ct-tarama] {
+  --ct-metin: var(--ink-gray-7, #525252);
+  --ct-iz: var(--surface-gray-3, #ededed);
+  --ct-kalkan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M208 40H48a16 16 0 0 0-16 16v56c0 89.4 75.8 119 91 124a15.500 15.500 0 0 0 10 0c15.200-5 91-34.600 91-124V56a16 16 0 0 0-16-16Zm0 72c0 78.400-66.400 104.300-80 108.800-13.500-4.500-80-30.300-80-108.800V56h160Z'/%3E%3C/svg%3E");
+  --ct-onay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M208 40H48a16 16 0 0 0-16 16v56c0 89.4 75.8 119 91 124a15.500 15.500 0 0 0 10 0c15.200-5 91-34.600 91-124V56a16 16 0 0 0-16-16Zm-34.300 69.700-56 56a8 8 0 0 1-11.400 0l-24-24a8 8 0 0 1 11.400-11.400L112 148.700l50.300-50.400a8 8 0 0 1 11.400 11.400Z'/%3E%3C/svg%3E");
+  --ct-uyari: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M208 40H48a16 16 0 0 0-16 16v56c0 89.4 75.8 119 91 124a15.500 15.500 0 0 0 10 0c15.200-5 91-34.600 91-124V56a16 16 0 0 0-16-16Zm-88 40a8 8 0 0 1 16 0v48a8 8 0 0 1-16 0Zm8 96a12 12 0 1 1 12-12 12 12 0 0 1-12 12Z'/%3E%3C/svg%3E");
+  --ct-simge: var(--ct-kalkan);
+  --ct-boy: max(0.875rem, 14px);
+  --ct-bosluk: 0.375rem;
+  --ct-cubuk: 0.25rem;
+  --ct-tur: 1400ms;
+  --ct-egri: cubic-bezier(0.65, 0, 0.35, 1);
+  position: relative;
+}
+[data-ct-tarama="temiz"] { --ct-metin: var(--ink-green-8, #137949); --ct-simge: var(--ct-onay); }
+[data-ct-tarama="virus"] { --ct-metin: var(--ink-red-8, #b52a2a); --ct-simge: var(--ct-uyari); }
+[data-ct-tarama="yok"] { --ct-metin: var(--ink-amber-8, #91400d); --ct-simge: var(--ct-uyari); }
+
+[data-ct-tarama] > [data-ct-yazi]::after {
+  content: attr(data-ct-yazi);
+  display: block;
+  margin-top: var(--ct-bosluk);
+  padding-left: calc(var(--ct-boy) + 0.25rem);
+  color: var(--ct-metin);
+  font-size: var(--ct-boy);
+  line-height: 1.3;
+}
+[data-ct-tarama] > [data-ct-yazi] { position: relative; }
+[data-ct-tarama] > [data-ct-yazi]::before {
+  content: "";
+  position: absolute;
+  top: calc(1lh + var(--ct-bosluk)); /* yazı iki satır olursa simge ilk satırda kalır */
+  left: 0;
+  width: var(--ct-boy);
+  height: calc(var(--ct-boy) * 1.3);
+  background: var(--ct-metin);
+  -webkit-mask: var(--ct-simge) center / contain no-repeat;
+  mask: var(--ct-simge) center / contain no-repeat;
+}
+
+/* Çubuk yalnız tarama sürerken görünür. */
+[data-ct-tarama="suruyor"] { overflow: hidden; padding-bottom: calc(var(--ct-cubuk) + var(--ct-bosluk)); }
+[data-ct-tarama="suruyor"]::before,
+[data-ct-tarama="suruyor"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: var(--ct-cubuk);
+  border-radius: var(--ct-cubuk);
+}
+[data-ct-tarama="suruyor"]::before { width: 100%; background: var(--ct-iz); }
+[data-ct-tarama="suruyor"]::after {
+  width: 40%;
+  background: var(--ct-metin);
+  animation: ct-tara var(--ct-tur) var(--ct-egri) infinite alternate;
+}
+@keyframes ct-tara { from { transform: translateX(0); } to { transform: translateX(150%); } }
+
+.ct-duyuru {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  [data-ct-tarama] > [data-ct-yazi]::before,
+  [data-ct-tarama="suruyor"]::after { background: CanvasText; forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ct-tarama="suruyor"]::after { width: 100%; animation: none; }
+}

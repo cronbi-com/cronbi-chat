@@ -1,4 +1,4 @@
-"""Adds two small scripts to Raven's own page: the product picker and the notifications.
+"""Adds small scripts to Raven's own page: product picker, notifications, pull to refresh, virus scan state.
 
 Raven has no place for a plugin, and this app does not fork Raven. So the scripts are
 added to the page of a signed-in person. A script does nothing when it does not know
@@ -13,18 +13,22 @@ from pathlib import Path
 
 import frappe
 
+from cronbi_chat import antivirus
+
 PUBLIC = Path(__file__).resolve().parent / "public"
-SCRIPTS = ("urun-secimi", "bildirim")
+SCRIPTS = ("urun-secimi", "bildirim", "yenileme")
+SCAN_SCRIPT = "tarama"  # only on a site whose files are scanned
 PAGE = "/raven"
 
 
-@lru_cache(maxsize=1)
 def script_tags() -> str:
-	"""The addresses change with the content, so a browser never keeps an old copy."""
-	return "".join(_script_tag(folder) for folder in SCRIPTS)
+	folders = (*SCRIPTS, SCAN_SCRIPT) if antivirus.is_active() else SCRIPTS
+	return "".join(_script_tag(folder) for folder in folders)
 
 
+@lru_cache(maxsize=len(SCRIPTS) + 1)
 def _script_tag(folder: str) -> str:
+	"""The address changes with the content, so a browser never keeps an old copy."""
 	digest = hashlib.sha256()
 	for path in sorted((PUBLIC / folder).iterdir()):
 		digest.update(path.name.encode() + path.read_bytes())

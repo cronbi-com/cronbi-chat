@@ -89,13 +89,36 @@ Sayfa kapalıyken de bildirim gelir. Bunun için bilgisayarda tarayıcı açık 
 
 iPhone ve iPad için önce şunları yapın:
 
-1. Safari'de “Paylaş” düğmesine basın.
-2. “Ana Ekrana Ekle” seçeneğine basın.
-3. Sohbeti ana ekrandaki simgeden açın.
+1. `https://chat.cronbi.com` adresini Safari'de açın.
+2. “Paylaş” düğmesine basın. Düğmeyi görmüyorsanız önce “…” düğmesine basın.
+3. “Ana Ekrana Ekle” seçeneğine basın. Seçeneği görmüyorsanız önce “Daha Fazla” seçeneğine basın.
+4. Sohbeti ana ekrandaki simgeden açın.
+5. Yeniden giriş yapın. Ana ekrandaki sohbet, Safari'deki girişinizi bilmez.
+6. “Bildirimleri aç” düğmesine basın.
 
 Kişi sohbetten çıkış yaparsa o tarayıcıya bildirim gelmez. Oturumun süresi dolunca da bildirim durur. Kişi yeniden girince bildirim yeniden başlar. Sessize alınan kanal da bildirim göndermez. O kanalda size yanıt verilirse bildirim gelir.
 
 Bildirimi panelden giren kişi de alabilir. O kişi `chat.cronbi.com` adresine parolayla girer ve bildirimi açar.
+
+## Telefonda sohbeti yenileme
+
+Bu özellik sohbeti ana ekrandan açınca çalışır.
+
+1. Sayfanın en üst kısmına parmağınızı koyun.
+2. Parmağınızı aşağı çekin.
+3. “Bırakın, yenilensin” yazınca parmağınızı kaldırın.
+
+Yeni mesajlar gelir. Açık kanal değişmez. Yarım kalan yazınız silinmez.
+
+Mesaj listesini aşağı çekince eski mesajlar görünür. Bu yüzden mesajların ortasında yenileme başlamaz.
+
+## Dosya gönderme
+
+Bir dosya en çok 25 MB olabilir. Sunucu dosyayı kaydetmeden önce virüs taraması yapar. Dosya kutusunda taramanın sonucu yazar.
+
+Dosyada virüs varsa dosya kaydedilmez. Kutuda “Virüs bulundu, dosya kaydedilmedi” yazar. Bu dosyayı başka yoldan da göndermeyin.
+
+Virüs taramasını DevOps mühendisi açar. Tarama açılmadan önce kutuda sonuç yazmaz.
 
 ## Canlı destek görüşmesini silme
 

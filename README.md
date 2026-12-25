@@ -53,6 +53,7 @@ Yerel deneme ortamının adımları `deploy/local/README.md` dosyasındadır.
 | `docs/KOPRU.md` | CRM sitesi sohbet sitesine nasıl bildirim gönderir? |
 | `docs/TEK-OTURUM.md` | Tek oturum nasıl çalışır? |
 | `docs/CANLI-DESTEK.md` | Web sitesindeki canlı destek nasıl açılır ve çalışır? |
+| `docs/VIRUS-TARAMASI.md` | Yüklenen dosya nasıl taranır ve tarama nasıl açılır? |
 | `docs/URUN-SECIMI.md` | Mesaja “/” ile ürün nasıl eklenir? |
 | `docs/AI-ONERI.md` | AI özellikleri ve kuralları |
 | `docs/YAYIN-NOTU.md` | “Kurulum sabahı” listesi, canlıya alma adımları ve zamanlayıcının hazır işleri |

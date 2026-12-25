@@ -23,7 +23,7 @@ before_request = [
 	"cronbi_chat.live.cors.allow_live_site_origin",
 ]
 
-# Raven's own page gets the product picker of "/" and the switch for notifications.
+# Raven's own page gets the product picker of "/", the switch for notifications and pull to refresh.
 after_request = ["cronbi_chat.raven_page.add_scripts"]
 
 # The OAuth client of single sign-on is made here, never by a visitor's request.
@@ -42,6 +42,7 @@ after_migrate = [
 	"cronbi_chat.setup.migrate.warn_about_closed_panels",
 	"cronbi_chat.setup.live_sites.apply_on_migrate",
 	"cronbi_chat.live.retention.apply_on_migrate",
+	"cronbi_chat.antivirus.tell_state",
 ]
 
 # The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.
@@ -60,6 +61,9 @@ has_permission = {
 	"Raven Workspace": "cronbi_chat.owner.may",
 	"Raven Message": "cronbi_chat.live.retention.may_delete_message",
 }
+
+# A file is scanned for viruses before it is stored. The site config names the scanner.
+extend_doctype_class = {"File": ["cronbi_chat.antivirus.ScannedFile"]}
 
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.

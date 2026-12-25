@@ -101,7 +101,7 @@ Komut parolaları ekrana yazmaz. Komutu yeniden çalıştırabilirsiniz. Parolas
 bench --site chat.cronbi.com execute cronbi_chat.setup.passwords.prepare --kwargs '{"folder": "/home/frappe/parola", "users": ["kisi@ornek.com"]}'
 ```
 
-**11. Siteyi deneyin.**
+**11. Virüs taramasını açın ve siteyi deneyin.** Tarama için DevOps mühendisi önce `docs/VIRUS-TARAMASI.md` belgesindeki dört adımı uygular. Tarama açılmazsa dosyalar taranmadan kaydedilir.
 
 | Deneme | Beklenen sonuç |
 |---|---|
@@ -109,6 +109,9 @@ bench --site chat.cronbi.com execute cronbi_chat.setup.passwords.prepare --kwarg
 | Kişi giriş yapar. | Raven açılır. `/desk` açılmaz. |
 | Kişi bir kanala mesaj yazar. | Mesaj kanalda görünür. |
 | Kişi “Bildirimleri aç” düğmesine basar. Başka biri mesaj yazar. | Kişiye tarayıcı bildirimi gelir. |
+| Kişi sohbete PDF ekler. | Kutuda önce “Virüs taraması yapılıyor”, sonra “Virüs bulunmadı” yazar. |
+| Kişi sohbeti telefonun ana ekranından açar. Sayfanın üst kısmını aşağı çeker. | “Yenileniyor” yazısı çıkar. Yeni mesajlar gelir. |
+| Kişi soldaki çalışma alanlarına bakar. | Beş alanın da kendi simgesi vardır. |
 | Kişi panelde sohbeti açar. | Aynı kanal ve aynı mesaj görünür. |
 | CRM'de bir deneme talebi açılır. | Bildirim ilgili Helpdesk kanalına düşer. |
 | Kişi “thoptan istoc crm” kanalında `/ürün` ve bir ürün adı yazar. | Ürün listesi açılır. |
@@ -282,6 +285,8 @@ bench --site chat.cronbi.com execute cronbi_chat.setup.structure.complete_site_s
 ```
 
 Komut Raven'in kendi bildirim servisini de düzenler. Raven Cloud hesabı yoksa o servis kapanır. Komut bunu yapmazsa her mesaj bir hata kaydı yazar.
+
+Çalışma alanlarının simgelerini `bench migrate` komutu yerleştirir. Ayrı bir işlem gerekmez.
 
 Tarayıcı bildirimini bu uygulama gönderir. Ayrı bir hesap gerekmez. Bunun için iki koşul vardır:
 
@@ -487,6 +492,8 @@ Deneme betikleri anahtarı özel bir dosyadan okur. Bu dosyayı sunucuda bırakm
 
 ## Henüz bilinmeyenler
 
+- Bildirimin gerçek iPhone'da gelip gelmediği. iPhone simülatörü bildirim kaydını kabul etmiyor. Bunu canlıda bir iPhone ile deneyin.
+- Aşağı çekince yenilemenin gerçek Android telefondaki davranışı.
 - Press'in bu depoyu `cronbi_chat` klasörüne kopyalayıp kopyalamadığı.
 - Press'in vekil sunucusunun başka adresten gelen canlı bağlantıya (socket) izin verip vermediği.
 - Vekil sunucunun arkasında istemci IP adresinin doğru görünüp görünmediği. Hız sınırı bu adrese göre çalışır.

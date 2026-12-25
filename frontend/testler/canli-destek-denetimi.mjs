@@ -121,14 +121,18 @@ const olcuDenetle = (ad, o) => {
 async function klavyeArkasi() {
   const { context, page } = await ac('/', 320, 568, { hasTouch: true });
   await bekle(kulakcikBul(page));
+  await page.evaluate(() => { document.body.style.minHeight = '3000px'; window.scrollTo(0, 100); });
   await kulakcikBul(page).click();
   await bekle(panelBul(page));
   const saydamlik = () => page.evaluate(() => document.body.style.opacity);
   adim('320: yazı alanına dokunmadan sayfa olduğu gibi durur', (await saydamlik()) === '');
   await yazmaYeri(page).tap();
   adim('320: yazarken klavyenin arkasında site görünmez', (await saydamlik()) === '0');
+  // iOS, yazı alanına odaklanırken arkadaki sayfayı kaydırır.
+  await page.evaluate(() => window.scrollTo(0, 700));
   await page.getByRole('button', { name: 'Kapat' }).tap();
   adim('320: panel kapanınca site geri gelir', (await saydamlik()) === '');
+  adim('320: panel kapanınca sayfa eski yerinde', (await page.evaluate(() => window.scrollY)) === 100, await page.evaluate(() => window.scrollY));
   await context.close();
 }
 

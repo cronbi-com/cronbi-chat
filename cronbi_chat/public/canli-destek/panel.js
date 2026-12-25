@@ -224,7 +224,7 @@
 
     // --- Ekrana yerleşme -------------------------------------------------------------------
     const dar = matchMedia(TAM_EKRAN);
-    const eskiBody = { inert: false, tasma: '', saydamlik: '' };
+    const eskiBody = { inert: false, tasma: '', saydamlik: '', kayma: 0 };
     let sayfaKapali = false;
     function sayfayiAyarla() {
       const kapali = acik && dar.matches;
@@ -232,13 +232,15 @@
       if (kapali !== sayfaKapali) {
         const html = document.documentElement;
         if (kapali) {
-          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow, saydamlik: document.body.style.opacity });
+          Object.assign(eskiBody, { inert: document.body.inert, tasma: html.style.overflow, saydamlik: document.body.style.opacity, kayma: window.scrollY });
           document.body.inert = true;
           html.style.overflow = 'hidden';
         } else {
           document.body.inert = eskiBody.inert;
           html.style.overflow = eskiBody.tasma;
           document.body.style.opacity = eskiBody.saydamlik;
+          // iOS yazı alanına odaklanırken arkadaki sayfayı kaydırır. Ziyaretçi kaldığı yere döner.
+          window.scrollTo({ top: eskiBody.kayma, behavior: 'instant' });
         }
         sayfaKapali = kapali;
       }

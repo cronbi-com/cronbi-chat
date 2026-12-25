@@ -61,6 +61,16 @@ class TestValidateConfig(UnitTestCase):
 		self.assertTrue(any("twice" in p for p in structure.validate_config(config)))
 
 
+class TestCommittedIcons(UnitTestCase):
+	def test_every_committed_workspace_has_an_icon_file(self):
+		public = frappe.get_app_path("cronbi_chat", "public")
+		with open(frappe.get_app_path("cronbi_chat", "setup", "data", "structure.json"), encoding="utf-8") as handle:
+			workspaces = json.load(handle)["workspaces"]
+		for ws in workspaces:
+			path = ws["logo"].replace("/assets/cronbi_chat/", "")
+			self.assertTrue(os.path.isfile(os.path.join(public, path)), ws["name"])
+
+
 class TestBuildPlan(UnitTestCase):
 	def test_admin_is_first_member_everywhere(self):
 		plan = structure.build_plan(example_config())
@@ -112,6 +122,17 @@ class TestApply(IntegrationTestCase):
 		self.assertEqual(channel[1], "Private")
 		members = frappe.get_all("Raven Channel Member", {"channel_id": channel[0]}, pluck="user_id")
 		self.assertCountEqual(members, ["yonetici@ornek.test", "destek1@ornek.test"])
+
+	def test_workspace_gets_its_icon_and_a_chosen_picture_stays(self):
+		structure.apply(example_config())
+		config = example_config()
+		for ws in config["workspaces"]:
+			ws["logo"] = "/assets/cronbi_chat/alan-simgeleri/helpdesk.svg"
+		frappe.db.set_value("Raven Workspace", "Test Helpdesk", "logo", "/files/kendi.png")
+		other = next(ws["name"] for ws in config["workspaces"] if ws["name"] != "Test Helpdesk")
+		structure.apply(config)
+		self.assertEqual(frappe.db.get_value("Raven Workspace", "Test Helpdesk", "logo"), "/files/kendi.png")
+		self.assertEqual(frappe.db.get_value("Raven Workspace", other, "logo"), config["workspaces"][0]["logo"])
 
 	def test_second_run_creates_nothing(self):
 		structure.apply(example_config())

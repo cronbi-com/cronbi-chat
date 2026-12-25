@@ -53,6 +53,7 @@ class WorkspacePlan:
 	members: list[str]
 	channels: list[ChannelPlan] = field(default_factory=list)
 	description: str = ""
+	logo: str = ""
 
 
 @dataclass
@@ -188,6 +189,7 @@ def build_plan(config: dict, allow_empty: bool = False) -> Plan:
 				members=admins_first(ws_members),
 				channels=channels,
 				description=ws.get("description", ""),
+				logo=ws.get("logo", ""),
 			)
 		)
 	# A config that names no owner means the admins.
@@ -355,6 +357,9 @@ def _ensure_user(email: str, full_name: str, is_admin: bool, dry_run: bool) -> b
 
 def _ensure_workspace(ws: WorkspacePlan, dry_run: bool) -> bool:
 	if frappe.db.exists("Raven Workspace", ws.name):
+		# Raven shows a single letter without a picture. A picture that somebody chose stays.
+		if ws.logo and not dry_run and not frappe.db.get_value("Raven Workspace", ws.name, "logo"):
+			frappe.db.set_value("Raven Workspace", ws.name, "logo", ws.logo)
 		return False
 	if not dry_run:
 		frappe.get_doc(
@@ -363,6 +368,7 @@ def _ensure_workspace(ws: WorkspacePlan, dry_run: bool) -> bool:
 				"workspace_name": ws.name,
 				"type": ws.type,
 				"description": ws.description,
+				"logo": ws.logo,
 				# Raven then hides its "new channel" button from everybody who is not an admin.
 				"only_admins_can_create_channels": 1,
 			}

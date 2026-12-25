@@ -17,6 +17,7 @@
   "workspaces": [
     {
       "name": "Departmanlar",
+      "logo": "/assets/cronbi_chat/alan-simgeleri/departmanlar.svg",
       "type": "Private",
       "channels": [
         {
@@ -58,6 +59,7 @@
     },
     {
       "name": "Girişimler",
+      "logo": "/assets/cronbi_chat/alan-simgeleri/girisimler.svg",
       "type": "Private",
       "channels": [
         {
@@ -89,6 +91,7 @@
     },
     {
       "name": "Turksab",
+      "logo": "/assets/cronbi_chat/alan-simgeleri/turksab.svg",
       "type": "Private",
       "channels": [
         {
@@ -119,6 +122,7 @@
     },
     {
       "name": "Sistem bildirimleri",
+      "logo": "/assets/cronbi_chat/alan-simgeleri/sistem-bildirimleri.svg",
       "type": "Private",
       "channels": [
         {
@@ -152,6 +156,7 @@
     },
     {
       "name": "Helpdesk",
+      "logo": "/assets/cronbi_chat/alan-simgeleri/helpdesk.svg",
       "type": "Private",
       "channels": [
         {

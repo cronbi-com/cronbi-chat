@@ -20,6 +20,7 @@ class TestManagerRunsLiveSupport(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		structure.apply(example_config())
 		frappe.delete_doc_if_exists("Cronbi Chat Live Site", "deneme-sitesi", force=1)
+		bot = frappe.get_doc({"doctype": "Raven Bot", "bot_name": "Deneme botu"}).insert()
 		self.site = frappe.get_doc(
 			{
 				"doctype": "Cronbi Chat Live Site",
@@ -28,7 +29,7 @@ class TestManagerRunsLiveSupport(IntegrationTestCase):
 				"allowed_origins": "https://www.ornek.test",
 				"privacy_url": "https://www.ornek.test/gizlilik",
 				"channel": channel_id("a-sirketi-crm"),
-				"bot": frappe.db.get_value("Raven Bot", {}, "name"),
+				"bot": bot.name,
 			}
 		).insert()
 

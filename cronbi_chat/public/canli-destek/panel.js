@@ -11,6 +11,7 @@
       hizli: 'Çok sık mesaj yazdınız. Biraz bekleyin ve yeniden gönderin.', kopuk: 'Bağlantı kesildi. Yeniden bağlanmayı deniyoruz.',
       bitir: 'Görüşmeyi bitir', dolu: 'Bu görüşme doldu. Önce görüşmeyi bitirin. Sonra yeni bir görüşme başlatın.', soru: 'Görüşme bitsin mi? Mesajlar bu ekrandan silinir.', evet: 'Evet, bitir', vazgec: 'Vazgeç',
       bitmedi: 'Görüşme bitirilemedi. Yeniden deneyin.', bitti: 'Görüşme bitti.', yeni: 'Yeni görüşme başlat',
+      resim: 'Resim', indir: 'İndir', iniyor: 'Dosya iniyor…', inmedi: 'Dosya inmedi. Yeniden deneyin.',
     },
     en: {
       baslik: 'Live support', kapat: 'Close', karsilama: 'Hello. Write your question and our team will answer you here.',
@@ -21,12 +22,16 @@
       hizli: 'You are writing too fast. Wait a moment and send it again.', kopuk: 'The connection was lost. We are trying to reconnect.',
       bitir: 'End the conversation', dolu: 'This conversation is full. End it first. Then start a new one.', soru: 'End the conversation? The messages will leave this screen.', evet: 'Yes, end it', vazgec: 'Keep it',
       bitmedi: 'The conversation could not be ended. Try again.', bitti: 'The conversation has ended.', yeni: 'Start a new conversation',
+      resim: 'Picture', indir: 'Download', iniyor: 'The file is downloading…', inmedi: 'The file did not download. Try again.',
     },
   };
   // Dar ya da kısa ekranda panel tam ekrandır. Aynı sınır panel.css dosyasında da vardır.
   const TAM_EKRAN = '(max-width: 599.98px), (max-height: 479.98px)';
   // Başlık ve yazma yeri bu yüksekliğe birlikte sığar.
   const EN_AZ_YUKSEKLIK = 240;
+  // Daha büyük resim kendiliğinden inmez. Ziyaretçi onu düğmeyle indirir.
+  const ONIZLEME_BAYT = 2 * 1024 * 1024;
+  const ONIZLEME_PIKSEL = 640;
 
   /** Öğe kurar. Metin her zaman yazı olarak eklenir, HTML olarak okunmaz. */
   function oge(ad, ozellik = {}, ...cocuklar) {
@@ -44,6 +49,8 @@
 
   function panelKur({ kok, dil, ayar, isler }) {
     const m = METIN[dil];
+    const sayi = (unit, deger) => new Intl.NumberFormat(dil, { style: 'unit', unit, maximumFractionDigits: 1 }).format(deger);
+    const boyut = (bayt) => (bayt < 1e6 ? sayi('kilobyte', Math.max(1, Math.round(bayt / 1e3))) : sayi('megabyte', bayt / 1e6));
     const saat = new Intl.DateTimeFormat(dil, { hour: '2-digit', minute: '2-digit' });
     const bekleyenler = []; // Henüz sohbet sitesine ulaşmamış mesajlar
     let son = { gorusmeVar: false, mesajlar: [], kopuk: false, bitti: false };
@@ -98,14 +105,74 @@
       isler.kapat();
     });
 
+    const alttaMi = () => govde.scrollHeight - govde.scrollTop - govde.clientHeight < 60;
+    const altaKay = () => { govde.scrollTop = govde.scrollHeight; };
+
+    // --- Dosyalar --------------------------------------------------------------------------
+    /** Resim tuvale çizilir. Böylece sitenin CSP kuralına resim izni eklemek gerekmez. */
+    async function onizleme(blob, ad) {
+      const resim = await createImageBitmap(blob);
+      const oran = Math.min(1, ONIZLEME_PIKSEL / Math.max(resim.width, resim.height));
+      const tuval = oge('canvas', { class: 'onizleme', role: 'img', 'aria-label': ad });
+      tuval.width = Math.max(1, Math.round(resim.width * oran));
+      tuval.height = Math.max(1, Math.round(resim.height * oran));
+      tuval.getContext('2d').drawImage(resim, 0, 0, tuval.width, tuval.height);
+      resim.close();
+      return tuval;
+    }
+
+    function kaydet(blob, ad) {
+      // iPhone, PDF türündeki dosyayı indirmez, sitenin yerine açar. Bu tür bütün tarayıcılarda indirir.
+      const adres = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+      oge('a', { href: adres, download: ad }).click();
+      setTimeout(() => URL.revokeObjectURL(adres), 60_000);
+    }
+
+    // Resimler sırayla iner ve çizilir. Birlikte açılan çok sayıda resim telefonun belleğini doldurabilir.
+    let onizlemeZinciri = Promise.resolve();
+
+    function dosyaOgesi({ id, file }) {
+      let inen = null; // Önizleme için inen dosya, düğmeye basınca yeniden inmez.
+      const al = () => (inen ||= isler.dosya(id).catch((hata) => { inen = null; throw hata; }));
+      const durum = oge('p', { class: 'dosya-durum' });
+      let suruyor = false;
+      const indir = dugme('cizgili', m.indir, async () => {
+        if (suruyor) return;
+        suruyor = true;
+        durum.textContent = m.iniyor;
+        try {
+          kaydet(await al(), file.name);
+          durum.textContent = '';
+        } catch {
+          durum.textContent = m.inmedi;
+        } finally {
+          suruyor = false;
+        }
+      }, { 'aria-label': `${m.indir}: ${file.name}` });
+      const kart = oge('div', { class: 'dosya' },
+        oge('p', { class: 'dosya-ad', dir: 'auto' }, file.name),
+        oge('p', { class: 'kim' }, `${file.kind === 'image' ? m.resim : 'PDF'}, ${boyut(file.size)}`),
+        indir, durum);
+      if (file.kind === 'image' && file.size <= ONIZLEME_BAYT) {
+        onizlemeZinciri = onizlemeZinciri.then(async () => {
+          if (!kart.isConnected) return;
+          const tuval = await onizleme(await al(), file.name);
+          const altta = alttaMi();
+          kart.prepend(tuval);
+          if (altta) altaKay();
+        }).catch(() => {}); // Önizleme olmasa da dosya düğmeyle iner.
+      }
+      return kart;
+    }
+
     // --- Mesajlar --------------------------------------------------------------------------
     function mesajOgesi(mesaj) {
       const benim = mesaj.from === 'visitor';
-      const metin = oge('p', { class: 'metin', dir: 'auto' }, ...mesaj.parts.map((p) => (p.href
+      const metin = mesaj.parts.length > 0 && oge('p', { class: 'metin', dir: 'auto' }, ...mesaj.parts.map((p) => (p.href
         ? oge('a', { href: p.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, p.text)
         : p.text)));
       const kim = oge('p', { class: 'kim' }, benim ? m.siz : mesaj.name || m.ekip, mesaj.at ? ` ${saat.format(mesaj.at)}` : '');
-      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, metin);
+      return oge('li', { class: `mesaj ${benim ? 'benim' : 'ekibin'}` }, kim, mesaj.file ? dosyaOgesi(mesaj) : null, metin || null);
     }
 
     function bekleyenOgesi(b) {
@@ -117,7 +184,8 @@
 
     const ogeler = new Map();
     function ciz() {
-      const altta = govde.scrollHeight - govde.scrollTop - govde.clientHeight < 60;
+      const altta = alttaMi();
+      const odakli = kok.getRootNode().activeElement;
       const satirlar = [
         ...son.mesajlar.map((x) => [x.id, JSON.stringify(x), () => mesajOgesi(x)]),
         ...bekleyenler.map((b) => [b.client_id, JSON.stringify(b), () => bekleyenOgesi(b)]),
@@ -150,9 +218,9 @@
       if (!son.gorusmeVar) soruyuGoster(false);
       if (son.kopuk) uyari.textContent = m.kopuk;
       else if (uyari.textContent === m.kopuk) uyari.textContent = '';
-      if (altta) govde.scrollTop = govde.scrollHeight;
-      // Odaklı öğe gizlendiyse odak sayfaya düşmez, panelde kalır.
-      if (acik && kok.getRootNode().activeElement?.closest('[hidden]')) (son.bitti ? yeniDugmesi : baslik).focus();
+      if (altta) altaKay();
+      // Odaklı öğe gizlendiyse ya da kalktıysa odak sayfaya düşmez, panelde kalır.
+      if (acik && odakli && (!odakli.isConnected || odakli.closest('[hidden]'))) (son.bitti ? yeniDugmesi : baslik).focus();
     }
 
     function yolla() {
@@ -167,7 +235,7 @@
       bekleyenler.push(b);
       kutu.value = '';
       ciz();
-      govde.scrollTop = govde.scrollHeight;
+      altaKay();
       kutu.focus({ preventScroll: true });
       gonder(b);
     }
@@ -289,7 +357,7 @@
         panel.getBoundingClientRect(); // Geçiş kapalı durumdan başlasın.
         panel.dataset.acik = '';
         sayfayiAyarla();
-        govde.scrollTop = govde.scrollHeight;
+        altaKay();
         // Dokunmatik ekranda klavye kendiliğinden açılmaz. Ziyaretçi önce metni okur.
         (matchMedia('(pointer: coarse)').matches || form.hidden ? baslik : kutu).focus({ preventScroll: true });
       },

@@ -30,6 +30,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 22. Kanalı, çalışma alanını ve özel yazışmayı yalnız sohbetin sahibi açıyor. Kişiyi kanala yalnız sohbet yöneticisi ekliyor.
 23. Sohbet yöneticisi hesap kapatıyor, açıyor ve ilk parola bağlantısını veriyor. İlk parolaları tek komut hazırlıyor.
 24. Canlı desteğin cumartesi saati ve 3 yıllık saklama süresi eklendi.
+25. Ekip canlı destek ziyaretçisine PDF ve resim gönderiyor. Kurallar `docs/CANLI-DESTEK.md` dosyasındadır.
 25. Tarayıcı bildirimleri yazıldı. Bildirim Raven Cloud hesabı istemiyor.
 
 ## Kalan adımlar
@@ -70,10 +71,11 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Sohbet yöneticisinin işleri, izole Chromium ve WebKit | Her tarayıcıda 9 adımın 9'u geçti. |
 | Tek oturum, izole Chromium ve WebKit | 9 adımın 9'u geçti. Sayfa başka adresteydi. |
 | Canlı destek dahil bütün uygulama, 24 Aralık 2026 Perşembe günü | 517 testin 517'si geçti. |
-| Bütün uygulama, 25 Aralık 2026 Cuma günü | 685 testin 685'i geçti. |
+| Bütün uygulama, 25 Aralık 2026 Cuma günü | 711 testin 711'i geçti. |
 | Tarayıcı bildirimi, izole Chromium ve WebKit | Her tarayıcıda 11 adımın 11'i geçti. Google Chrome ile gerçek bildirimde 5 adımın 5'i geçti. |
-| Canlı destek, gerçek HTTP | 28 denetimin 28'i geçti. Aynı anda gelen istekler de denendi. |
-| Canlı destek, izole Chromium ve WebKit | Chromium'da 147, WebKit'te 146 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
+| Canlı destek, gerçek HTTP | 36 denetimin 36'sı geçti. Aynı anda gelen istekler de denendi. |
+| Canlı destek, izole Chromium ve WebKit | Chromium'da 208, WebKit'te 207 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
+| Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
 
 Test komutu `deploy/local/README.md` dosyasındadır.
 

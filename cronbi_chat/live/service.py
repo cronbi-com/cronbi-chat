@@ -4,9 +4,10 @@ A visitor has no account. The first message opens one message and its thread in
 the channel of the website, posted by a bot. People answer in that thread.
 
 What a visitor can read is decided in one place, `_visible_messages`: the own
-messages and the plain texts written by people in the own thread. Everything
-else stays inside: bot and system messages, files, forwarded messages and
-messages that start with "not:".
+messages and what people write in the own thread: plain texts, PDF files and
+pictures. Everything else stays inside: bot and system messages, other files,
+forwarded messages and messages that start with "not:", with the files sent
+together with them.
 
 The visitor's token travels in request and response bodies, never in an
 address. Only its hash is stored. The texts are stored in Raven only.
@@ -28,7 +29,7 @@ from frappe.utils import escape_html, get_system_timezone, now_datetime
 
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_live_site.cronbi_chat_live_site import SITE_KEY, usable_channel
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
-from cronbi_chat.live import limits, messages
+from cronbi_chat.live import files, limits, messages
 
 SITE = "Cronbi Chat Live Site"
 CONVERSATION = "Cronbi Chat Live Conversation"
@@ -77,7 +78,7 @@ def team_clock() -> datetime:
 	return datetime.now(TEAM_ZONE).replace(tzinfo=None)
 
 
-# --- The five actions -------------------------------------------------------
+# --- The six actions -------------------------------------------------------
 
 
 def _config(site, data: dict, address: str) -> dict:
@@ -212,6 +213,19 @@ def _poll(site, data: dict, address: str) -> dict:
 	return _state(conversation, data.get("cursor"))
 
 
+def _file(site, data: dict, address: str) -> dict:
+	"""One file of the own conversation. The rules are the ones of the list the visitor sees."""
+	conversation = _conversation_of(site, data)
+	_count(limits.FILES_PER_CONVERSATION, conversation.name)
+	wanted = data.get("message")
+	shown = _visible_messages(conversation, [row.name for row in _rows(conversation)])
+	if any(message["id"] == wanted and "file" in message for message in shown):
+		row = frappe.db.get_value("Raven Message", wanted, ["name", "owner", "file"], as_dict=True)
+		if row and (answer := files.read(row)):
+			return answer
+	raise LiveError(404, "no-file")
+
+
 def _close(site, data: dict, address: str) -> dict:
 	conversation = _conversation_of(site, data)
 	if not _wait_for_other_request(conversation.name):
@@ -223,7 +237,7 @@ def _close(site, data: dict, address: str) -> dict:
 	return {}
 
 
-ACTIONS = {"config": _config, "start": _start, "send": _send, "poll": _poll, "close": _close}
+ACTIONS = {"config": _config, "start": _start, "send": _send, "poll": _poll, "file": _file, "close": _close}
 
 
 # --- Who is asking? ----------------------------------------------------------
@@ -433,13 +447,30 @@ def _notice_html(lang: str) -> str:
 		f"<p>{line}</p>"
 		for line in (
 			"<strong>" + _("The visitor sees every text you write in this thread.", lang) + "</strong>",
-			_("A message that starts with “not:” is seen by the team only.", lang),
-			_("Files and forwarded messages do not reach the visitor.", lang),
+			_("A message that starts with “not:” and the files sent with it are seen by the team only.", lang),
+			_("The visitor gets PDF files and pictures of up to 10 MB.", lang),
+			_("Other files and forwarded messages do not reach the visitor.", lang),
 		)
 	)
 
 
 # --- Reading from Raven ------------------------------------------------------
+
+
+def _rows(conversation) -> list:
+	"""What may concern the visitor, newest first. A voice message is never shown, but it can be the
+	part of a send that answers a note."""
+	return frappe.get_all(
+		"Raven Message",
+		{
+			"channel_id": conversation.thread,
+			"message_type": ["in", ["Text", "File", "Image", "Voice"]],
+			"is_forwarded": 0,
+		},
+		["name", "modified"],
+		order_by="creation desc, name desc",
+		limit=MAX_SHOWN_MESSAGES,
+	)
 
 
 def _state(conversation, cursor) -> dict:
@@ -448,13 +479,7 @@ def _state(conversation, cursor) -> dict:
 	The answer holds the whole list, not only the new messages: a message that
 	was edited, deleted or turned into a note must also change on the website.
 	"""
-	rows = frappe.get_all(
-		"Raven Message",
-		{"channel_id": conversation.thread, "message_type": "Text", "is_forwarded": 0},
-		["name", "modified"],
-		order_by="creation desc, name desc",
-		limit=MAX_SHOWN_MESSAGES,
-	)
+	rows = _rows(conversation)
 	# Remembers which rows gave which answer. It holds no text.
 	fingerprint = _hash(json.dumps([[row.name, str(row.modified)] for row in rows]))
 	cache_key = f"cronbi_chat:live_cursor:{conversation.name}:{fingerprint}"
@@ -470,32 +495,68 @@ def _state(conversation, cursor) -> dict:
 def _visible_messages(conversation, names: list[str]) -> list[dict]:
 	if not names:
 		return []
-	own = set(
-		frappe.get_all(LINK, {"conversation": conversation.name, "message": ["in", names]}, pluck="message")
-	)
 	rows = frappe.get_all(
 		"Raven Message",
 		{"name": ["in", names]},
-		["name", "text", "owner", "is_bot_message", "bot", "creation", "linked_message", "replied_message_details"],
+		[
+			"name",
+			"message_type",
+			"text",
+			"file",
+			"owner",
+			"is_bot_message",
+			"bot",
+			"creation",
+			"linked_message",
+			"replied_message_details",
+			"message_batch_id",
+		],
 		order_by="creation asc, name asc",
 	)
+	if not rows:
+		return []
+	answered = {row.linked_message for row in rows if row.linked_message}
+	own = set(
+		frappe.get_all(
+			LINK, {"conversation": conversation.name, "message": ["in", [*names, *answered]]}, pluck="message"
+		)
+	)
+	# What the team keeps for itself: notes, replies to them and replies to those. A message that is
+	# deleted or older than this list may have been one of them, so a reply to it stays inside too.
+	inside = answered - own
+	if inside:
+		inside -= set(
+			frappe.get_all(
+				"Raven Message",
+				{"name": ["in", list(inside)], "creation": [">=", rows[0].creation]},
+				pluck="name",
+			)
+		)
 	people = {
 		person.user: person.full_name
 		for person in frappe.get_all(
 			"Raven User", {"user": ["in", list({row.owner for row in rows})], "type": "User"}, ["user", "full_name"]
 		)
 	}
+	sendable = files.of_messages([row for row in rows if row.message_type in ("File", "Image")])
+	# Raven sends files and their text as separate messages, the text last. One of them speaks for all.
+	sends = {}
+	for row in rows:
+		if row.message_batch_id and row.name not in own:
+			sends.setdefault(row.message_batch_id, []).append(row)
 	zone = ZoneInfo(get_system_timezone())
 	shown = []
-	inside = set()  # What the team keeps for itself: notes, replies to them and replies to those.
 	for row in rows:
-		if row.name not in own and _stays_inside(row, own, inside):
-			inside.add(row.name)
+		together = sends.get(row.message_batch_id) or [row]
+		if row.name not in own and any(_stays_inside(one, own, inside) for one in together):
+			inside.update(one.name for one in together)
 			continue
 		message = {"id": row.name, "at": int(row.creation.replace(tzinfo=zone).timestamp() * 1000)}
 		if row.name in own:
 			message |= {"from": "visitor", "parts": messages.to_parts(messages.without_author(row.text))}
 		elif row.is_bot_message or row.bot or row.owner not in people:
+			continue
+		elif row.message_type != "Text" and row.name not in sendable:
 			continue
 		else:
 			message |= {
@@ -503,7 +564,9 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 				"name": messages.first_name(people[row.owner]),
 				"parts": messages.to_parts(row.text),
 			}
-		if message["parts"]:
+		if row.name in sendable:
+			message["file"] = sendable[row.name]
+		if message["parts"] or "file" in message:
 			shown.append(message)
 	return shown
 
@@ -511,7 +574,7 @@ def _visible_messages(conversation, names: list[str]) -> list[dict]:
 def _stays_inside(row, own: set[str], inside: set[str]) -> bool:
 	"""Raven's reply button writes no quote in the text. It links the message and keeps a copy of its words.
 
-	The copy also covers a note that was deleted, stands under a file or is too old for this list.
+	The copy also covers a note that stands under a file.
 	"""
 	if messages.is_note(row.text) or row.linked_message in inside:
 		return True

@@ -57,6 +57,7 @@ STARTS_PER_SITE = Limit("start-site", 2000, 3600)
 MESSAGES_PER_CONVERSATION = Limit("message", 20, 60)
 # An open page asks 15 times a minute. A visitor may have more than one page open.
 POLLS_PER_CONVERSATION = Limit("poll", 60, 60)
+FILES_PER_CONVERSATION = Limit("file", 120, 60)
 
 
 def seconds_to_wait(limit: Limit, identity: str) -> int:

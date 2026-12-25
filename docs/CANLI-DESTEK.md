@@ -74,9 +74,37 @@ Kapatmak için “Etkin” kutusunun işaretini kaldırın. O andan sonra yeni m
 - Yalnız ekibin göreceği mesajın başına `not:` yazın. Örneğin `not: bu müşteriye dün kargo gönderdik` yazın.
 - Bir nota verilen yanıt da not sayılır. Ziyaretçi o yanıtı görmez. Raven'in yanıtla düğmesi için de böyledir.
 - Ziyaretçi yalnız ilk adınızı görür.
-- Dosyalar ve iletilen mesajlar ziyaretçiye ulaşmaz.
+- İletilen mesajlar ziyaretçiye ulaşmaz.
 - Bir mesajı düzeltirseniz ziyaretçideki mesaj da değişir.
 - Bir mesajı silerseniz mesaj ziyaretçiden de kalkar. Ziyaretçi mesajı daha önce okumuş olabilir.
+- Sildiğiniz mesaja bir ekip arkadaşınız yanıt vermiş olabilir. O yanıt da ziyaretçiden kalkar. Çünkü silinen mesaj bir not olabilirdi.
+- Bir nottaki `not:` sözünü silerseniz mesaj ziyaretçiye gider. Birlikte gönderilen dosyalar da gider.
+
+### Ziyaretçiye PDF ve resim gönderme
+
+1. Dosyayı konuya ekleyin. Raven'in kendi dosya düğmesini kullanın.
+2. İsterseniz yanına bir yazı yazın.
+3. Mesajı gönderin. Ziyaretçi dosyayı kulakçıkta görür ve indirir.
+
+| Dosya | Ziyaretçi alır mı? |
+|---|---|
+| PDF | Evet |
+| PNG, JPG, WEBP ve GIF resimleri | Evet |
+| Word, Excel, CSV, ses ve video | Hayır |
+| iPhone'un HEIC resmi | Hayır. Resmi önce JPG yapın. |
+| 10 MB'tan büyük dosya | Hayır |
+
+- 2 MB'a kadar olan resim mesajın içinde görünür. Daha büyük resmi ziyaretçi “İndir” düğmesiyle alır.
+- Ziyaretçi dosyanın adını da görür. Göndermeden önce dosyanın adına bakın.
+- Dosyayı yalnız ekip görecekse yanına yazdığınız yazıya `not:` ile başlayın.
+- Bir nota dosyayla yanıt verirseniz o dosya da ziyaretçiye gitmez.
+- Dosyayla birlikte giden notu tek başına silemezsiniz. Önce dosyayı silin. Not tek başına silinseydi dosya ziyaretçiye giderdi.
+- Bir nota verilen yanıtta da aynı kural geçerlidir.
+- Yanlış dosya gönderirseniz dosyanın mesajını silin. Ziyaretçi dosyayı daha önce indirmiş olabilir.
+
+Ziyaretçi ekibe dosya gönderemez.
+
+### Konuya kimler eklenir?
 
 Kanaldaki kişiler yeni konuya kendiliğinden eklenir. En çok 50 kişi eklenir. Kanalı sessize alan kişi eklenmez.
 
@@ -257,9 +285,9 @@ Bu yazı bir taslaktır. Hukukçu onaylamadan yayınlamayın. Köşeli ayraçlar
 >
 > Canlı destekte yazdığınız mesajları, isterseniz yazdığınız adı ve bulunduğunuz sayfanın adresini işleriz. Bu bilgileri sorunuza yanıt vermek için kullanırız.
 >
-> Mesajları [şirketin adı] ekibi okur. Mesajlar [ülke] içindeki sunucuda durur.
+> Mesajları [şirketin adı] ekibi okur. Ekip size dosya gönderebilir. Mesajlar ve dosyalar [ülke] içindeki sunucuda durur.
 >
-> Mesajları son mesajdan sonra 3 yıl saklarız. Süre dolunca mesajları kalıcı olarak sileriz.
+> Mesajları son mesajdan sonra 3 yıl saklarız. Süre dolunca mesajları ve dosyaları kalıcı olarak sileriz.
 >
 > Görüşmenin sürmesi için tarayıcınızda bir anahtar durur. Çerez kullanmayız.
 >
@@ -294,16 +322,21 @@ Bütün uçlar `POST /api/method/cronbi_chat.live.api.<ad>` biçimindedir. Gövd
 | `start` | `site`, `text`, `client_id`, `name`, `page` | `token`, `cursor`, `messages` |
 | `send` | `site`, `token`, `text`, `client_id`, `cursor` | `cursor`, `messages` |
 | `poll` | `site`, `token`, `cursor` | `cursor`, `messages` |
+| `file` | `site`, `token`, `message` | Dosyanın kendisi |
 | `close` | `site`, `token` | Yalnız `ok` |
 
 - `messages` değeri `null` ise bir şey değişmemiştir. Değer doluysa ekranda görünecek bütün mesajları taşır.
 - Mesajın parçaları düz yazıdır. Hiçbir yanıt HTML taşımaz.
+- Dosyalı mesajda `file` alanı vardır. Alan dosyanın adını, türünü ve boyutunu taşır. Dosyanın adresi hiçbir yanıtta yoktur.
+- `file` ucu yalnız ziyaretçinin kendi listesindeki dosyayı verir. İçerik PDF ya da resim değilse dosyayı vermez.
+- Bir görüşme dakikada en çok 120 dosya isteyebilir.
 - Aynı `client_id` ile gelen ikinci istek mesajı ikinci kez yazmaz.
 
 | Durum kodu | `code` | Anlamı |
 |---|---|---|
 | 400 | `invalid` | İstek yanlış yazılmış. |
 | 403 | `unavailable` | Site kapalı, adres izinli değil ya da kişi giriş yapmış. |
+| 404 | `no-file` | Dosya yok ya da ziyaretçiye gitmez. |
 | 409 | `full` | Görüşme 300 mesaja ulaştı. |
 | 410 | `gone` | Görüşme bitmiş ya da anahtar yanlış. |
 | 413 | `too-large` | Gövde 16 KB sınırını aştı. |

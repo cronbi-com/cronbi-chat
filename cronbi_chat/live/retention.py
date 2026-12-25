@@ -18,6 +18,7 @@ from frappe import _
 from frappe.utils import add_years, now_datetime
 
 from cronbi_chat.live import service
+from cronbi_chat.live.messages import is_note
 from cronbi_chat.people import CHAT_MANAGER
 from cronbi_chat.sso import membership
 
@@ -84,9 +85,31 @@ def holds_texts(channel: str) -> bool:
 
 def may_delete_message(doc, user=None, ptype=None) -> bool:
 	"""`has_permission` of a message. In Raven an admin of the channel may delete what a bot wrote,
-	and a bot writes the texts of the visitor."""
-	if ptype != "delete" or not doc.is_bot_message:
+	and a bot writes the texts of the visitor.
+
+	Files sent together stay inside if their last message is a note or answers one. That message
+	goes together with them or after them.
+	"""
+	if ptype != "delete":
 		return True
+	if not doc.is_bot_message:
+		return not (
+			doc.message_batch_id
+			and (
+				is_note(doc.text)
+				or (doc.linked_message and not frappe.db.exists(service.LINK, {"message": doc.linked_message}))
+			)
+			and frappe.db.exists(
+				"Raven Message",
+				{
+					"channel_id": doc.channel_id,
+					"message_batch_id": doc.message_batch_id,
+					"name": ["!=", doc.name],
+					"message_type": ["in", ["File", "Image"]],
+				},
+			)
+			and frappe.db.exists(service.CONVERSATION, {"thread": doc.channel_id})
+		)
 	return not frappe.db.exists(
 		service.CONVERSATION, {"thread": ["in", [doc.name, doc.channel_id]], "status": ["!=", "Deleted"]}
 	)

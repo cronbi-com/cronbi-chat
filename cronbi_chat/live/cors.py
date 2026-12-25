@@ -1,7 +1,7 @@
 """Lets the listed websites call the live support endpoints from a visitor's browser.
 
 This door is separate from the one of the panels (`sso/cors.py`). It opens for
-the five live support methods only and never for a request with a login cookie.
+the six live support methods only and never for a request with a login cookie.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import frappe
 
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_live_site.cronbi_chat_live_site import ORIGINS_CACHE_KEY
 
-METHODS = ("config", "start", "send", "poll", "close")
+METHODS = ("config", "start", "send", "poll", "file", "close")
 PATHS = frozenset(f"/api/method/cronbi_chat.live.api.{name}" for name in METHODS)
 CACHE_SECONDS = 300
 

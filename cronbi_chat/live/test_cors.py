@@ -7,8 +7,8 @@ POLL = "/api/method/cronbi_chat.live.api.poll"
 
 
 class TestLiveCors(LiveTestCase):
-	def test_the_site_may_call_the_five_methods_only(self):
-		for name in ("config", "start", "send", "poll", "close"):
+	def test_the_site_may_call_the_six_methods_only(self):
+		for name in ("config", "start", "send", "poll", "file", "close"):
 			self.assertTrue(cors.should_allow(ORIGIN, f"/api/method/cronbi_chat.live.api.{name}", {}))
 		for path in (
 			"/api/method/raven.api.raven_message.send_message",

@@ -1,6 +1,8 @@
 """The public HTTP endpoints of live support. Each one takes a JSON body by POST.
 
-POST /api/method/cronbi_chat.live.api.{config,start,send,poll,close}
+POST /api/method/cronbi_chat.live.api.{config,start,send,poll,file,close}
+
+The answer is JSON. Only `file` answers with the content of a file.
 """
 
 from __future__ import annotations
@@ -28,6 +30,20 @@ def send():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def poll():
 	return _answer("poll")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def file():
+	answer = _answer("file")
+	if not answer["ok"]:
+		return answer
+	# The website names the file itself: Frappe spoils letters like "ş" in this name.
+	frappe.local.response.update(
+		type="download", filename="dosya", filecontent=answer["content"], content_type=answer["type"]
+	)
+	# A browser may save the content, but it never guesses a type and never opens it as a page of this site.
+	frappe.local.response_headers["X-Content-Type-Options"] = "nosniff"
+	frappe.local.response_headers["Cache-Control"] = "no-store"
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

@@ -15,12 +15,13 @@
   if (window.CronbiDestek) return;
 
   // Bu klasördeki bir dosya değişince artırın. Yoksa tarayıcı eski dosyayı kullanabilir.
-  const SURUM = '1.0.2';
+  const SURUM = '1.1.0';
   const OLAY = 'cronbi-destek:durum';
   const ACIK_ARALIK = 4000;
   const KAPALI_ARALIK = 20000;
   const EN_UZUN_ARALIK = 60000;
   const ISTEK_SURESI = 12000;
+  const DOSYA_SURESI = 120000;
   const AYAR_OMRU = 5 * 60 * 1000;
   const GORUSME_OMRU = 24 * 60 * 60 * 1000;
   const SAGDAN_SOLA = ['ar', 'fa', 'he', 'ur'];
@@ -187,9 +188,11 @@
     }
 
     // --- Sohbet sitesi -------------------------------------------------------------------
+    /** Yanıt JSON'dur. Yalnız `file` ucu dosyanın kendisini verir. */
     async function cagir(uc, govde = {}) {
+      const dosya = uc === 'file';
       const durdurucu = new AbortController();
-      const sure = setTimeout(() => durdurucu.abort(), ISTEK_SURESI);
+      const sure = setTimeout(() => durdurucu.abort(), dosya ? DOSYA_SURESI : ISTEK_SURESI);
       try {
         const yanit = await fetch(new URL(`/api/method/cronbi_chat.live.api.${uc}`, sohbet), {
           method: 'POST',
@@ -200,6 +203,7 @@
           cache: 'no-store',
           signal: durdurucu.signal,
         });
+        if (dosya && yanit.ok) return await yanit.blob();
         const sonuc = (await yanit.json().catch(() => null))?.message;
         if (sonuc?.ok) return sonuc;
         throw Object.assign(new Error('canli-destek'), { kod: sonuc?.code || 'baglanti', bekle: sonuc?.retry_after || 0 });
@@ -278,6 +282,16 @@
         } finally {
           yolda -= 1;
           planla();
+        }
+      },
+      /** Ekibin gönderdiği dosyanın içeriği. */
+      async dosya(message) {
+        const sorulan = gorusme?.t;
+        try {
+          return await cagir('file', { token: sorulan, message });
+        } catch (hata) {
+          if (hata.kod === 'gone' && sorulan && gorusme?.t === sorulan) bitti();
+          throw hata;
         }
       },
       async bitir() {

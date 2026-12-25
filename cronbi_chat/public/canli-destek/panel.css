@@ -83,6 +83,13 @@
 .kim { margin: 0 0 4px; color: var(--kd-metin-ikinci); font-size: var(--kd-boyut-kucuk); }
 .benim .kim { text-align: right; }
 .metin + .kim { margin: 4px 0 0; }
+.dosya { display: grid; justify-items: start; gap: 4px; padding: var(--kd-bosluk-ic); border-radius: var(--kd-kose); background: var(--kd-zemin-ikinci); }
+.dosya .cizgili:hover { background: var(--kd-ayrac); }
+.dosya + .metin { margin-top: 4px; }
+.dosya-ad { overflow-wrap: anywhere; }
+.dosya-durum:empty { display: none; }
+/* Uzun ya da geniş resim, oranı bozulmadan mesajın içine sığar. */
+.onizleme { display: block; max-width: 100%; max-height: 240px; margin-bottom: 4px; }
 
 .yaz { display: grid; flex: none; gap: var(--kd-bosluk-dar); padding: var(--kd-bosluk-ic) var(--kd-bosluk); border-top: 1px solid var(--kd-ayrac); }
 .alan-satiri { display: grid; gap: 4px; }

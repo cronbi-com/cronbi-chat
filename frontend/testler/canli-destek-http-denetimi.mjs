@@ -3,7 +3,7 @@
 // Ortam değişkenleri canli-destek-ortak.mjs dosyasında yazılıdır.
 import { request } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { AJAN, SOHBET, konular, oku } from './canli-destek-ortak.mjs';
+import { AJAN, SOHBET, ekipGonder, konular, oku, pdf } from './canli-destek-ortak.mjs';
 
 const SITE = 'http://localhost:8582';
 const TABAN = '/api/method/cronbi_chat.live.api.';
@@ -18,12 +18,13 @@ function iste(yol, { yontem = 'POST', govde, origin = SITE, adres = yeniAdres(),
   return new Promise((tamam, olmadi) => {
     const metin = govde === undefined ? undefined : typeof govde === 'string' ? govde : JSON.stringify(govde);
     const r = request(new URL(yol, SOHBET), { method: yontem, agent: false, headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': adres, ...(origin ? { Origin: origin } : {}), ...(metin ? { 'Content-Length': Buffer.byteLength(metin) } : {}), ...baslik } }, (y) => {
-      let ham = '';
-      y.setEncoding('utf8').on('data', (p) => { ham += p; }).on('end', () => {
+      const parcalar = [];
+      y.on('data', (p) => parcalar.push(p)).on('end', () => {
+        const icerik = Buffer.concat(parcalar), ham = icerik.toString();
         let veri = null;
         try { veri = JSON.parse(ham); } catch { /* boş yanıt */ }
         if (y.statusCode !== 417 && y.statusCode !== 403 && ham.includes('_server_messages')) adim(`${yol}: Frappe'nin iç mesajı sızmadı`, false, ham.slice(0, 200));
-        tamam({ durum: y.statusCode, cors: y.headers['access-control-allow-origin'], izin: y.headers, ham, m: veri?.message });
+        tamam({ durum: y.statusCode, cors: y.headers['access-control-allow-origin'], izin: y.headers, ham, icerik, m: veri?.message });
       });
     });
     r.on('error', olmadi).end(metin);
@@ -93,6 +94,34 @@ for (let tur = 0; tur < 6; tur++) {
   }
 }
 adim('aynı anda üç ilk mesaj: tek görüşme, tek metin, her yanıt dolu', temiz, ayrinti);
+
+// --- Dosya --------------------------------------------------------------------------------------
+{
+  const damga = `ds${Date.now()}`, belge = pdf(70);
+  const { token } = (await cagir('start', { text: damga, client_id: randomUUID() })).m;
+  const konu = (await konular(damga))[0];
+  await ekipGonder(konu, [['Teklif şğı.pdf', belge]]);
+  await ekipGonder(konu, [['gizli.pdf', pdf(71)]], '<p>not: içeride kalsın</p>');
+  const gelen = (await cagir('poll', { token })).m.messages.filter((x) => x.file);
+  adim('dosya: listede yalnız ziyaretçiye giden PDF var', gelen.length === 1 && JSON.stringify(gelen[0].file) === JSON.stringify({ name: 'Teklif şğı.pdf', kind: 'pdf', size: belge.length }), JSON.stringify(gelen));
+  const message = gelen[0]?.id;
+  y = await cagir('file', { token, message });
+  adim('dosya: içerik eksiksiz ve CORS başlığı var', y.durum === 200 && y.icerik.equals(belge) && y.cors === SITE, `${y.durum} ${y.cors}`);
+  adim('dosya: tarayıcı içeriği sayfa olarak açmaz ve saklamaz', y.izin['content-type'] === 'application/pdf' && /^attachment/.test(y.izin['content-disposition']) && y.izin['x-content-type-options'] === 'nosniff' && /no-store/.test(y.izin['cache-control']), JSON.stringify(y.izin));
+  const icerideki = (await oku(konu)).filter((x) => x.name !== message);
+  const yanitlar = await Promise.all(icerideki.map((x) => cagir('file', { token, message: x.name })));
+  adim('dosya: konunun başka hiçbir mesajı dosya vermez', yanitlar.length >= 3 && yanitlar.every((x) => x.durum === 404 && x.m?.code === 'no-file'), yanitlar.map((x) => x.durum).join());
+  const baska = (await cagir('start', { text: 'Başka', client_id: randomUUID() })).m.token;
+  y = await cagir('file', { token: baska, message });
+  adim('dosya: başka görüşme alamaz', y.durum === 404 && y.m?.code === 'no-file', `${y.durum}`);
+  y = await cagir('file', { token, message }, { origin: 'https://kotu.example' });
+  adim('dosya: yabancı adres alamaz', y.durum === 403 && !y.cors && !y.icerik.includes('%PDF'), `${y.durum} ${y.cors}`);
+  y = await iste(`${TABAN}file?message=${message}`, { yontem: 'GET' });
+  adim('dosya: GET 403', y.durum === 403, String(y.durum));
+  await cagir('close', { token });
+  y = await cagir('file', { token, message });
+  adim('dosya: biten görüşmede 410', y.durum === 410, String(y.durum));
+}
 
 // --- Sınır ve bitiş -----------------------------------------------------------------------------
 const tek = yeniAdres();

@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { SOHBET, ekipYaz, konular, oku, raven } from './canli-destek-ortak.mjs';
+import { SOHBET, ekipGonder, ekipYaz, konular, oku, pdf, raven } from './canli-destek-ortak.mjs';
 const require = createRequire(process.env.PLAYWRIGHT_KOK || import.meta.url);
 const { chromium, webkit } = require('@playwright/test');
 
@@ -239,6 +239,96 @@ async function telefonYolculugu() {
   adim('320: HTML çalışmadı', await page.evaluate(() => !window.__kotu && !document.querySelector('cronbi-destek').shadowRoot.querySelector('img')));
   adim('320: konsolda hata ve CSP uyarısı yok', hatalar.length === 0, hatalar.slice(0, 3).join(' || '));
   await context.close();
+}
+
+async function dosyalar() {
+  const cizim = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await cizim.setContent('<body style="margin:0;background:rgb(200,40,40)">');
+  const resim = await cizim.screenshot();
+  await cizim.close();
+
+  for (const [ad, g, y] of [['320', 320, 568], ['1280', 1280, 800]]) {
+    const { context, page, istekler, hatalar } = await ac('/', g, y, { hasTouch: g < 600, acceptDownloads: true });
+    await kulakcikBul(page).click();
+    await bekle(panelBul(page));
+    const damga = `dosya${g}${Date.now()}`, uzun = `Uzun_dosya_adı_${'x'.repeat(50)}_şğı.pdf`;
+    await yazmaYeri(page).fill(damga);
+    await page.getByRole('button', { name: 'Gönder' }).click();
+    await bekle(page.getByText('Mesajınız ekibe ulaştı.'));
+    const konu = (await konular(damga))[0];
+    const icerik = pdf(g);
+    await ekipGonder(konu, [['gizli-maliyet.pdf', pdf(g + 1)]], '<p>not: müşteriye göstermeyin</p>');
+    await ekipGonder(konu, [['liste.csv', Buffer.from('ad,tutar\n')]]);
+    await ekipGonder(konu, [[uzun, icerik], ['Örnek ürün.png', resim]], '<p>Teklif ve resim ekte</p>');
+    adim(`${ad} dosya: PDF, resim ve yazı geldi`, (await bekle(page.getByText('Teklif ve resim ekte'))) && (await page.getByText(uzun, { exact: true }).isVisible()));
+    const tuval = page.getByRole('img', { name: 'Örnek ürün.png' });
+    adim(`${ad} dosya: resim mesajın içinde göründü`, await bekle(tuval));
+    const cizilen = await tuval.evaluate((e) => ({ renk: [...e.getContext('2d').getImageData(20, 20, 1, 1).data].slice(0, 3), oran: e.clientWidth / e.clientHeight, boy: e.clientHeight, sagi: e.getBoundingClientRect().right <= innerWidth }));
+    adim(`${ad} dosya: resim doğru, oranı ve boyu yerinde`, Math.abs(cizilen.renk[0] - 200) < 12 && cizilen.renk[1] < 60 && Math.abs(cizilen.oran - 1.5) < 0.05 && cizilen.boy <= 240 && cizilen.sagi, JSON.stringify(cizilen));
+    const metin = await panelBul(page).innerText();
+    adim(`${ad} dosya: nota eklenen dosya ve başka türden dosya görünmüyor`, !/gizli-maliyet|liste\.csv|göstermeyin/.test(metin));
+    adim(`${ad} dosya: tür ve boyut yazıyor`, /PDF, 1 kB/.test(metin) && /Resim, \d+ kB/.test(metin), metin.match(/(PDF|Resim), .*/g)?.join(' | '));
+    adim(`${ad} dosya: son mesaj görünen yerde`, await page.getByText('Teklif ve resim ekte').evaluate((e) => e.getBoundingClientRect().bottom <= e.closest('.govde').getBoundingClientRect().bottom + 1));
+    olcuDenetle(`${ad} dosya`, await page.evaluate(OLCUM));
+    await goruntu(page, `${g}-dosya`);
+
+    // İkinci inişte hata olur. Ziyaretçi bunu görür ve yeniden dener.
+    const dugme = page.getByRole('button', { name: `İndir: ${uzun}` });
+    const uc = '**/cronbi_chat.live.api.file';
+    await context.route(uc, (rota) => rota.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': SITE }, contentType: 'application/json', body: '{"message":{"ok":false,"code":"unavailable"}}' }));
+    await dugme.click();
+    adim(`${ad} dosya: inmeyen dosya için yazı çıktı`, await bekle(page.getByText('Dosya inmedi. Yeniden deneyin.')));
+    await context.unroute(uc);
+    await page.evaluate(() => { window.turler = []; const asil = URL.createObjectURL; URL.createObjectURL = (b) => { turler.push(b.type); return asil.call(URL, b); }; });
+    const [inen] = await Promise.all([page.waitForEvent('download', { timeout: 9000 }), dugme.click()]).catch(() => []);
+    // macOS, "ğ" gibi harfleri dosya adında iki parça olarak yazar. Ad yine aynıdır.
+    adim(`${ad} dosya: PDF kendi adıyla indi`, inen?.suggestedFilename().normalize('NFC') === uzun, inen?.suggestedFilename());
+    adim(`${ad} dosya: PDF eksiksiz indi`, !!inen && icerik.equals(await readFile(await inen.path())));
+    // iPhone, PDF türündeki dosyayı indirmez, sitenin yerine açar. Bu, simülatörde görüldü.
+    adim(`${ad} dosya: iPhone'da site açık kalsın diye dosya indirme türüyle verilir`, (await page.evaluate(() => turler.join())) === 'application/octet-stream');
+    adim(`${ad} dosya: hata yazısı kalktı`, !(await page.getByText('Dosya inmedi. Yeniden deneyin.').isVisible()));
+    const once = istekler.filter((i) => i.url.endsWith('.file')).length;
+    const [resimInen] = await Promise.all([page.waitForEvent('download', { timeout: 9000 }), page.getByRole('button', { name: 'İndir: Örnek ürün.png' }).click()]).catch(() => []);
+    adim(`${ad} dosya: görünen resim ikinci kez istenmeden indi`, !!resimInen && resim.equals(await readFile(await resimInen.path())) && istekler.filter((i) => i.url.endsWith('.file')).length === once);
+    const belirtec = await page.evaluate(() => JSON.parse(localStorage.getItem('cronbi-destek:deneme')).t);
+    adim(`${ad} dosya: adreslerde anahtar ve dosya yolu yok`, !istekler.some((i) => i.url.includes(belirtec) || i.url.includes('/files/')));
+    const zemin = () => dugme.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('.dosya')).backgroundColor]);
+    if (g > 600) {
+      await dugme.hover();
+      await page.waitForTimeout(400);
+      const [ustunde, kart] = await zemin();
+      adim(`${ad} dosya: fare düğmenin üstündeyken düğme belli olur`, ustunde !== kart, `${ustunde} ${kart}`);
+    }
+
+    // Resimler sırayla iner. Yoksa çok sayıda resim telefonun belleğini doldurur.
+    const resimler = page.locator('.onizleme');
+    let acikIstek = 0, enCok = 0;
+    await context.route(uc, async (rota) => {
+      enCok = Math.max(enCok, ++acikIstek);
+      await new Promise((tamam) => setTimeout(tamam, 150));
+      await rota.continue({ headers: { ...rota.request().headers(), 'x-forwarded-for': `198.18.${ag}.250` } });
+      acikIstek--;
+    });
+    await ekipGonder(konu, ['bir', 'iki', 'üç', 'dört'].map((x) => [`${x}.png`, resim]));
+    adim(`${ad} dosya: dört resim de göründü ve sırayla indi`, (await bekle(resimler.nth(4), 20000)) && enCok === 1, `${await resimler.count()} resim, aynı anda ${enCok}`);
+    await context.unroute(uc);
+
+    // Görüşme başka yerde bitmişse düğme ekrandan kalkar. Odak yine panelde kalır.
+    let bitik = false;
+    await context.route(uc, (rota) => !bitik ? rota.fallback() : rota.fulfill({ status: 410, headers: { 'Access-Control-Allow-Origin': SITE }, contentType: 'application/json', body: '{"message":{"ok":false,"code":"gone"}}' }));
+    await page.reload({ waitUntil: 'load' });
+    await kulakcikBul(page).click();
+    await bekle(dugme);
+    await bekle(resimler.nth(4), 20000);
+    await dugme.focus();
+    bitik = true;
+    await page.keyboard.press('Enter');
+    adim(`${ad} dosya: biten görüşmede odak panelde kaldı`, (await bekle(page.getByText('Görüşme bitti.').first())) && (await page.evaluate(() => !!document.querySelector('cronbi-destek').shadowRoot.activeElement)));
+
+    const beklenmeyen = hatalar.filter((h) => !/503|410/.test(h));
+    adim(`${ad} dosya: sıkı CSP altında hata yok`, beklenmeyen.length === 0, beklenmeyen[0]);
+    await context.close();
+  }
 }
 
 async function digerTelefonlar() {
@@ -552,7 +642,7 @@ async function aksakliklar() {
   await eksik.context.close();
 }
 
-const isler = { telefonYolculugu, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
+const isler = { telefonYolculugu, dosyalar, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

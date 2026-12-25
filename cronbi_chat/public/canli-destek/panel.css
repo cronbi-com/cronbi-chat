@@ -122,6 +122,9 @@ textarea.alan { height: 68px; resize: none; }
 }
 /* Ad alanı ve gizlilik satırı yer bulamayınca form kendi içinde kayar. */
 .yaz { max-height: 70%; overflow-y: auto; }
+/* Klavye açık yatay telefon: başlık, mesajlar ve form tek parça kayar. */
+.panel[data-sigmiyor] { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.panel[data-sigmiyor] :is(.govde, .yaz) { max-height: none; overflow: visible; }
 
 /* Geniş ekran: sayfa açık kalır, panel alt köşede durur. */
 @media (min-width: 600px) and (min-height: 480px) {

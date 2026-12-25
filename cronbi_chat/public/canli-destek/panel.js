@@ -25,6 +25,8 @@
   };
   // Dar ya da kısa ekranda panel tam ekrandır. Aynı sınır panel.css dosyasında da vardır.
   const TAM_EKRAN = '(max-width: 599.98px), (max-height: 479.98px)';
+  // Başlık ve yazma yeri bu yüksekliğe birlikte sığar.
+  const EN_AZ_YUKSEKLIK = 240;
 
   /** Öğe kurar. Metin her zaman yazı olarak eklenir, HTML olarak okunmaz. */
   function oge(ad, ozellik = {}, ...cocuklar) {
@@ -253,10 +255,22 @@
         panel.style.removeProperty('--kd-yukseklik');
         panel.style.removeProperty('--kd-ust');
       }
+      // Yatay telefonda klavye açılınca başlık ve form birlikte sığmaz. O zaman panelin tamamı kayar.
+      const sigmiyor = kapali && gorunen?.scale === 1 && gorunen.height < EN_AZ_YUKSEKLIK;
+      if (!sigmiyor && 'sigmiyor' in panel.dataset) panel.scrollTop = 0;
+      panel.toggleAttribute('data-sigmiyor', Boolean(sigmiyor));
+      yaziyiGoster();
+    }
+    // Yazılan alan, klavyenin üstünde kalan bölümde görünür.
+    function yaziyiGoster() {
+      if (!('sigmiyor' in panel.dataset)) return;
+      const satir = panel.getRootNode().activeElement?.closest?.('.alan-satiri');
+      if (satir) panel.scrollTop += satir.getBoundingClientRect().bottom + 8 - panel.getBoundingClientRect().bottom;
     }
     // iPhone'da ekran klavyesi saydamdır. Yazarken arkada site görünmesin diye sayfa gizlenir.
     panel.addEventListener('focusin', (o) => {
       if (sayfaKapali && o.target.matches('input, textarea') && matchMedia('(pointer: coarse)').matches) document.body.style.opacity = '0';
+      yaziyiGoster();
     });
     dar.addEventListener('change', sayfayiAyarla);
     window.visualViewport?.addEventListener('resize', sayfayiAyarla);

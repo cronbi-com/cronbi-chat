@@ -136,6 +136,29 @@ async function klavyeArkasi() {
   await context.close();
 }
 
+// Yatay iPhone'da klavye açılınca panele yaklaşık 126 piksel yükseklik kalır.
+async function yatayKlavye() {
+  const { context, page } = await ac('/', 874, 402, { hasTouch: true });
+  await bekle(kulakcikBul(page));
+  await kulakcikBul(page).click();
+  await bekle(panelBul(page));
+  const gorunuyor = async (oge) => { const k = await oge.boundingBox(); return k.y >= 0 && k.y + k.height <= 126; };
+  const ad = page.getByRole('textbox', { name: /Adınız/ }), gonder = page.getByRole('button', { name: 'Gönder' }), kapat = page.getByRole('button', { name: 'Kapat' });
+  await yazmaYeri(page).tap();
+  await page.setViewportSize({ width: 874, height: 126 });
+  await page.waitForTimeout(300);
+  adim('yatay: klavye açıkken yazı alanı görünür', await gorunuyor(yazmaYeri(page)), JSON.stringify(await yazmaYeri(page).boundingBox()));
+  adim('yatay: klavye açıkken “Gönder” düğmesi görünür', await gorunuyor(gonder));
+  await ad.focus();
+  await page.waitForTimeout(300);
+  adim('yatay: klavye açıkken ad alanı görünür', await gorunuyor(ad), JSON.stringify(await ad.boundingBox()));
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.waitForTimeout(300);
+  const k = await kapat.boundingBox();
+  adim('yatay: klavye kapanınca panelin başı geri gelir', k.y >= 0 && k.y < 20, `${k.y}`);
+  await context.close();
+}
+
 async function telefonYolculugu() {
   const { context, page, istekler, hatalar } = await ac('/', 320, 568, { hasTouch: true, reducedMotion: 'no-preference' });
   const kulakcik = kulakcikBul(page);
@@ -173,7 +196,7 @@ async function telefonYolculugu() {
   const konu = (await konular(damga))[0];
   adim('320: kanalda konu açıldı', !!konu);
   const satirlar = await oku(konu);
-  adim('320: konunun ilk mesajı ekibi uyarıyor', /ziyaretçi görür/.test(satirlar[0].text) && /not:/.test(satirlar[0].text));
+  adim('320: konunun ilk mesajı ekibi uyarıyor', /ziyaretçi görür/.test(satirlar[0].text) && /not:/.test(satirlar[0].text), satirlar.map((x) => `${x.creation} ${x.text.replace(/<[^>]+>/g, '').slice(0, 24)}`).join(' | '));
   adim('320: ziyaretçinin HTML metni Raven\'de yazı olarak duruyor', satirlar.some((s) => s.text.includes('&lt;img')) && !satirlar.some((s) => s.text.includes('<img')));
 
   await ekipYaz(konu, '<p>not: iç bilgi ' + damga + '</p>');
@@ -529,7 +552,7 @@ async function aksakliklar() {
   await eksik.context.close();
 }
 
-const isler = { telefonYolculugu, klavyeArkasi, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
+const isler = { telefonYolculugu, klavyeArkasi, yatayKlavye, digerTelefonlar, genisEkran, klavyeVeHareket, siteBaglantisi, soruSikligi, aksakliklar };
 const secilen = process.argv[3] ? { [process.argv[3]]: isler[process.argv[3]] } : isler;
 // Bölümler birbirinden bağımsızdır ve birlikte çalışır.
 await Promise.all(Object.entries(secilen).map(([ad, is]) => is().catch((hata) => adim(`${ad} yarıda kaldı`, false, String(hata).split('\n')[0].slice(0, 260)))));

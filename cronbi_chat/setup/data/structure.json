@@ -9,7 +9,8 @@
     "istoc-saha": "iStoc saha ekibi",
     "istoc-destek": "iStoc CRM ve destek masası",
     "segika-satis": "Segika pazarlama ve satış",
-    "segika-destek": "Segika satış sonrası destek"
+    "segika-destek": "Segika satış sonrası destek",
+    "her-is": "Her işte görev alır. Müşteri kanallarını görmez."
   },
   "workspaces": [
     {
@@ -21,6 +22,7 @@
           "type": "Private",
           "members": [
             "yazilim",
+            "her-is",
             "patron"
           ]
         },
@@ -29,6 +31,7 @@
           "type": "Private",
           "members": [
             "yazilim",
+            "her-is",
             "patron"
           ]
         },
@@ -37,6 +40,7 @@
           "type": "Private",
           "members": [
             "istoc-saha",
+            "her-is",
             "patron"
           ]
         },
@@ -44,6 +48,7 @@
           "name": "marketing digital",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         }
@@ -58,6 +63,7 @@
           "type": "Private",
           "members": [
             "istoc-saha",
+            "her-is",
             "patron"
           ]
         },
@@ -65,6 +71,7 @@
           "name": "jobiers",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         },
@@ -72,6 +79,7 @@
           "name": "great doers",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         }
@@ -85,6 +93,7 @@
           "name": "geyik",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         },
@@ -92,6 +101,7 @@
           "name": "toplantı planlama",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         },
@@ -99,6 +109,7 @@
           "name": "genel",
           "type": "Private",
           "members": [
+            "her-is",
             "patron"
           ]
         }
@@ -113,6 +124,7 @@
           "type": "Private",
           "members": [
             "yazilim",
+            "her-is",
             "patron"
           ]
         },
@@ -121,6 +133,7 @@
           "type": "Private",
           "members": [
             "yazilim",
+            "her-is",
             "patron"
           ]
         },
@@ -129,6 +142,7 @@
           "type": "Private",
           "members": [
             "yazilim",
+            "her-is",
             "patron"
           ]
         }

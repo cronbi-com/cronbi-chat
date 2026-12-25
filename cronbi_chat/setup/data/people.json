@@ -81,7 +81,9 @@
     {
       "email": "seyfullah.yapici@turksab.com",
       "full_name": "Seyfullah Yapici",
-      "groups": []
+      "groups": [
+        "her-is"
+      ]
     }
   ]
 }

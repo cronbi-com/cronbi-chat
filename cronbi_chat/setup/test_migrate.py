@@ -65,6 +65,24 @@ class TestCommittedStructure(UnitTestCase):
 			self.assertIsNone(re.search(r"\d{7,}", json.dumps(row)), "a phone-like number is in the people file")
 			self.assertIsInstance(row["groups"], list)
 
+	def test_nobody_on_the_committed_list_is_left_without_a_channel(self):
+		plan = migrate.structure_setup.build_plan(
+			migrate._as_config(migrate.committed_structure(), migrate.committed_people())
+		)
+		placed = {email for ws in plan.workspaces for ch in ws.channels for email in ch.members}
+		self.assertEqual(set(plan.people) - placed, set())
+
+	def test_the_all_round_group_sees_every_team_channel_but_no_customer_channel(self):
+		people = [
+			{"email": "yonetici@ornek.test", "full_name": "Deniz Yönetici", "groups": ["yonetici"]},
+			{"email": "her.is@ornek.test", "full_name": "Ada Destek", "groups": ["her-is"]},
+		]
+		plan = migrate.structure_setup.build_plan(migrate._as_config(migrate.committed_structure(), people))
+		for ws in plan.workspaces:
+			for ch in ws.channels:
+				with self.subTest(workspace=ws.name, channel=ch.name):
+					self.assertEqual("her.is@ornek.test" in ch.members, ws.name != "Helpdesk")
+
 	def test_unknown_keys_and_types_are_reported(self):
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "", "channels": []}]}))
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "A", "channels": [{"name": "x", "type": "Gizli"}]}]}))

@@ -72,7 +72,7 @@ class TestCommittedStructure(UnitTestCase):
 		placed = {email for ws in plan.workspaces for ch in ws.channels for email in ch.members}
 		self.assertEqual(set(plan.people) - placed, set())
 
-	def test_the_all_round_group_sees_every_team_channel_but_no_customer_channel(self):
+	def test_the_all_round_group_sees_every_channel_but_the_trial_one(self):
 		people = [
 			{"email": "yonetici@ornek.test", "full_name": "Deniz Yönetici", "groups": ["yonetici"]},
 			{"email": "her.is@ornek.test", "full_name": "Ada Destek", "groups": ["her-is"]},
@@ -81,7 +81,7 @@ class TestCommittedStructure(UnitTestCase):
 		for ws in plan.workspaces:
 			for ch in ws.channels:
 				with self.subTest(workspace=ws.name, channel=ch.name):
-					self.assertEqual("her.is@ornek.test" in ch.members, ws.name != "Helpdesk")
+					self.assertEqual("her.is@ornek.test" in ch.members, ch.name != "panel-deneme")
 
 	def test_unknown_keys_and_types_are_reported(self):
 		self.assertTrue(migrate.structure_problems({"workspaces": [{"name": "", "channels": []}]}))

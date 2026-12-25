@@ -10,7 +10,7 @@
     "istoc-destek": "iStoc CRM ve destek masası",
     "segika-satis": "Segika pazarlama ve satış",
     "segika-destek": "Segika satış sonrası destek",
-    "her-is": "Her işte görev alır. Müşteri kanallarını görmez."
+    "her-is": "Her işte görev alır. Ekip kanallarını ve müşteri kanallarını görür."
   },
   "workspaces": [
     {
@@ -158,6 +158,7 @@
           "members": [
             "segika-satis",
             "segika-destek",
+            "her-is",
             "patron"
           ]
         },
@@ -166,6 +167,7 @@
           "type": "Private",
           "members": [
             "istoc-destek",
+            "her-is",
             "patron"
           ]
         },

@@ -114,7 +114,7 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Bir kişi aynı adlı iki dosyayı aynı anda yüklerse Frappe dosyaları karıştırabilir. Biri hata verir ya da bozuk kaydedilir. Kusur Frappe'nin kendi yükleme kodundadır.
 - Aynı içerikli dosya başka adla yeniden gönderilirse ekranda ilk dosyanın adı çıkar. Frappe aynı içeriği iki kez saklamaz.
 - “/” ile ürün seçimi bu değişiklikten sonra denenmedi. Yerelde ürün sitesi yoktu. Ürün seçimi dosyaları değişmedi.
-- Canlı sitede şifre e-postası gelmiyor. Kurulum adımları `docs/EPOSTA-KURULUMU.md` dosyasındadır.
+- Kişi eski adresiyle şifre isteyince e-posta yeni adresine gider. Eski adresle giriş yine çalışmaz. Ayrıntı `docs/SIFRE-EPOSTASI.md` dosyasındadır.
 - Paneldeki sohbet doğrudan mesajları göstermez. Arama da doğrudan mesajlara bakmaz.
 - Aşağı çekme hareketinin düğmesi yoktur. Parmağını sürükleyemeyen kişi sayfayı kapatıp yeniden açmalıdır.
 - Konu dizisine yazılan yanıt kanal üyelerine bildirim göndermeyebilir. Ekranda denenmedi.

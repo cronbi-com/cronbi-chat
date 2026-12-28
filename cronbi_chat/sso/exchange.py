@@ -121,7 +121,7 @@ def issue(headers: Mapping[str, str], body: bytes, now: float | None = None, ip:
 	if not origin or origin not in source.origins():
 		refuse(422, "bad-origin")
 
-	user = _allowed_user(source, _account_address(email))
+	user = _allowed_user(source, account_address(email))
 	if not user:
 		refuse(403, "not-allowed")
 	if not _is_active(user):
@@ -305,7 +305,7 @@ def _parse(body: bytes, request_id: str) -> dict:
 	return data
 
 
-def _account_address(email: str) -> str:
+def account_address(email: str) -> str:
 	"""The address of the person's account here. It moved if the people list says so and
 	nobody has an account with the old address."""
 	if frappe.db.exists("User", email):

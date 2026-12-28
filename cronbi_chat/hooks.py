@@ -54,7 +54,12 @@ website_redirects = [{"source": "/", "target": "/raven", "redirect_http_status":
 # After signing in as well. A manager opens /desk by typing it.
 role_home_page = {"Raven User": "raven"}
 # Raven's "add people" window works for a chat manager too.
-override_whitelisted_methods = {"raven.api.raven_users.invite_user": "cronbi_chat.people.invite_user"}
+override_whitelisted_methods = {
+	"raven.api.raven_users.invite_user": "cronbi_chat.people.invite_user",
+	# A person who still writes the former address gets the mail too.
+	"frappe.core.doctype.user.user.reset_password": "cronbi_chat.sign_in_mail.reset_password",
+	"frappe.www.login.send_login_link": "cronbi_chat.sign_in_mail.send_login_link",
+}
 
 # Buttons that close, open and start an account, on the person's record.
 doctype_js = {"Raven User": "public/yonetim/raven_user.js"}

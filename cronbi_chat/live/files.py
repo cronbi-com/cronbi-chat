@@ -36,7 +36,7 @@ def read(row) -> dict | None:
 		content = Path(frappe.get_doc("File", file.name).get_full_path()).read_bytes()
 	except (OSError, frappe.ValidationError):
 		return None
-	mime = _type_of(content)
+	mime = type_of(content)
 	if len(content) > MAX_BYTES or not mime or (mime == "application/pdf") != (_kind(file) == "pdf"):
 		return None
 	return {"content": content, "type": mime}
@@ -87,7 +87,7 @@ def _kind(file) -> str | None:
 	return KINDS.get(_extension(file))
 
 
-def _type_of(content: bytes) -> str | None:
+def type_of(content: bytes) -> str | None:
 	"""The type the content itself shows. A page or a script has none of these beginnings."""
 	if b"%PDF-" in content[:1024]:  # Some programs write an empty line first. Readers accept it.
 		return "application/pdf"

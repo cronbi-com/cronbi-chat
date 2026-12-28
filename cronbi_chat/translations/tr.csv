@@ -231,3 +231,7 @@
 "A person hears of a message only in the channels the person is in. A team opens no channel to anybody.","Kişi yalnız üyesi olduğu kanalda bildirim alır. Takım kimseye kanal açmaz.",""
 "{0} cannot be a team name. Use one word of letters and numbers, 40 characters at most.","{0} takım adı olamaz. Harf ve rakamdan oluşan tek bir sözcük yazın. En çok 40 karakter yazın.",""
 "Another team already has the name {0}.","{0} adını başka bir takım kullanıyor.",""
+"Only your own text messages can be edited.","Yalnız kendi yazdığınız metin mesajını düzenleyebilirsiniz.",""
+"The message is empty.","Mesaj boş. Bir şey yazın.",""
+"The message is too long.","Mesaj çok uzun. Mesajı kısaltın.",""
+"Write between {0} and {1} characters.","En az {0}, en çok {1} karakter yazın.",""

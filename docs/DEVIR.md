@@ -84,7 +84,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Canlı destek, gerçek HTTP | 36 denetimin 36'sı geçti. Aynı anda gelen istekler de denendi. |
 | Canlı destek, izole Chromium ve WebKit | Chromium'da 208, WebKit'te 207 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 | Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
-| Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 835 testin 835'i geçti. |
+| Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 841 testin 841'i geçti. |
 | Paneldeki yeni özellikler, gerçek yerel sunucu | Chromium'da ve WebKit'te 19 adımın 19'u geçti. Takım adı `@devs` de denendi. |
 | Paneldeki yeni özellikler, taklit sunucu | Chromium'da ve WebKit'te 412 adımın 412'si geçti. |
 | Modülün eski denetimi, gerçek yerel sunucu | Chromium'da ve WebKit'te 82 adımın 82'si geçti. |

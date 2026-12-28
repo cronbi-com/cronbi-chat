@@ -166,6 +166,8 @@ async function ekran(en, boy, ayar = {}) {
   adim(`${ad}: vurgunun yazısı okunuyor`, oran >= 4.5 && stil.boyut >= 14, `${oran.toFixed(2)}, ${stil.boyut}px`);
   await u.resim('uye');
 
+  // Sayfa açılırken sohbet en alta kayar. Kayma açık kutuyu kapatır, bu yüzden önce durması beklenir.
+  for (let once = -1, simdi = 0; Math.abs(once - simdi) > 0.5; await u.page.waitForTimeout(400)) { once = simdi; simdi = (await benim.boundingBox())?.y ?? 0; }
   const kart = u.page.locator('.takim-kutu');
   const kartAcik = u.page.locator('.takim-kutu[data-acik]');
   const kapandi = () => bekle(kart.waitFor({ state: 'hidden', timeout: 3000 }));
@@ -214,6 +216,8 @@ async function ekran(en, boy, ayar = {}) {
     adim(`${ad}: kutunun içine basınca kutu açık kaldı`, (await kartAcik.count()) === 1);
     await u.page.keyboard.press('Escape');
     adim(`${ad}: Escape kutuyu kapattı`, await kapandi());
+    await u.page.waitForTimeout(400);
+    adim(`${ad}: fare oynamadan başka kutu açılmadı`, (await kartAcik.count()) === 0);
     await u.kutu.hover();
     await benim.hover();
     await gorunur(kartAcik);
@@ -316,6 +320,23 @@ async function yavas() {
   await g.context.close();
 }
 
+/** Takım sayfa açıkken kurulursa ad yine tanınır. İlk yanıt takımsız verilir. */
+async function yeniTakim() {
+  const u = await ac('uye', {
+    once: () => {
+      const asil = window.fetch;
+      let ilk = true;
+      window.fetch = async (yer, ...kalan) => {
+        if (!String(yer).includes('teams.of_channel') || !ilk) return asil(yer, ...kalan);
+        ilk = false;
+        return new Response(JSON.stringify({ message: { teams: [], mine: [] } }), { headers: { 'Content-Type': 'application/json' } });
+      };
+    },
+  });
+  adim('yeni takım: ad sayfa yenilenmeden tanındı', await gorunur(u.page.locator(`[data-message-row] ${AD}[data-takim-benim][role=button]`).last(), 15000));
+  await u.context.close();
+}
+
 /** Zorunlu renk kipinde odağı yalnız çerçeve gösterir. */
 async function zorunluRenk() {
   const u = await ac('uye', { forcedColors: 'active' });
@@ -338,6 +359,8 @@ async function buyukYazi() {
   await gorunur(liste);
   await g.page.waitForTimeout(200);
   adim('büyük yazı: liste ekranın içinde', await icinde(liste), JSON.stringify(await liste.boundingBox()));
+  const adi = await liste.locator('[data-takim-bilgi] > :last-child').first().evaluate((e) => [e.clientWidth, e.scrollWidth]);
+  adim('büyük yazı: takımın adı kesilmedi', adi[0] > 0 && adi[0] >= adi[1], adi.join('/'));
   await g.resim('buyuk-yazi-liste');
   await g.temizle();
   await g.context.close();
@@ -364,6 +387,7 @@ const isler = [
   ['düzenleme', duzenleme],
   ['bağsız', bagsiz],
   ['yavaş', yavas],
+  ['yeni takım', yeniTakim],
   ['zorunlu renk', zorunluRenk],
   ['büyük yazı', buyukYazi],
 ].filter(([ad]) => !YALNIZ || YALNIZ === ad);

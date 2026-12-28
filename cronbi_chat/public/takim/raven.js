@@ -31,6 +31,7 @@ const sade = (yazi) => yazi.replaceAll('İ', 'i').toLowerCase().replaceAll('ı',
 
 // --- Takım bilgisi -------------------------------------------------------------
 const bilinen = new Map();
+const arandi = new Set(); // sayfa açıkken kurulan takım. Her ad bir kez erken sorulur.
 
 /** Kanalın bilinen takımlarını hemen döner. Bilgi yoksa ya da eskidiyse arkada yeniler. */
 function bilgi(kimlik = kanal()) {
@@ -185,6 +186,11 @@ function adlariIsaretle() {
   if (acik && !acik.isConnected) kapat();
   const adlar = document.querySelectorAll(AD);
   if (!adlar.length) return;
+  const yeni = [...adlar].filter((ad) => ad.closest('[data-message-row]') && !takimi(ad) && !arandi.has(kanal() + ad.dataset.id));
+  if (yeni.length && bilgi().geldi) {
+    yeni.forEach((ad) => arandi.add(kanal() + ad.dataset.id));
+    bilgi().son = 0;
+  }
   const { mine } = bilgi();
   for (const ad of adlar) {
     // Kanala katılmadan okuyan kişiye bildirim gitmez. Ona “siz de” denmez.
@@ -267,6 +273,8 @@ const bas = (ad) => (ad === acik && sabit ? kapat() : ac(ad, true));
 function dinle() {
   let basladi = 0;
   let uzun = false;
+  let fareYeri = '';
+  let kapandigiYer = '';
   let kutuda = false; // kişi kutunun içine bastı, örneğin bir adı kopyalıyor
   document.addEventListener('pointerup', (olay) => { uzun = olay.timeStamp - basladi >= (DAR.matches ? UZUN_BASIS_MS.dar : UZUN_BASIS_MS.genis); }, true);
   document.addEventListener('click', (olay) => {
@@ -277,11 +285,17 @@ function dinle() {
   });
   document.addEventListener('pointerover', (olay) => {
     if (olay.pointerType === 'touch') return;
+    // Kutu Escape ile kapanınca altından başka bir ad çıkabilir. Fare oynamadıysa o ad açılmaz.
+    const yer = `${olay.clientX},${olay.clientY}`;
+    if (yer === kapandigiYer) return;
+    kapandigiYer = '';
+    fareYeri = yer;
     const ad = bul(olay.target);
     clearTimeout(sayac);
     if (ad) sayac = setTimeout(() => ad.isConnected && ac(ad, false), GEZINME_MS);
     else if (acik && !sabit && !kutu.contains(olay.target)) sayac = setTimeout(kapat, GEZINME_MS);
   });
+  document.addEventListener('pointermove', (olay) => { fareYeri = `${olay.clientX},${olay.clientY}`; }, { passive: true });
   document.addEventListener('pointerdown', (olay) => {
     basladi = olay.timeStamp;
     uzun = false;
@@ -296,7 +310,7 @@ function dinle() {
     kutuda = false;
     if (olay.key === 'Tab') document.documentElement.dataset.takimKlavye = 'acik';
     const ad = bul(olay.target);
-    if (olay.key === 'Escape' && acik) kapat();
+    if (olay.key === 'Escape' && acik) { kapandigiYer = fareYeri; kapat(); }
     else if (ad && (olay.key === 'Enter' || olay.key === ' ')) bas(ad);
     else if (ad && ad === acik && /^Arrow(Up|Down)$/.test(olay.key)) kutu.scrollBy({ top: olay.key === 'ArrowDown' ? 40 : -40 });
     else return;

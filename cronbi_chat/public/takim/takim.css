@@ -103,7 +103,8 @@ span[data-type="teamMention"][role="button"] { cursor: pointer; }
   max-height: min(18rem, calc(var(--takim-yer, 100vh) - 2 * var(--takim-bosluk)));
 }
 [data-takim-liste] [role="option"] { flex: none; min-height: var(--takim-hedef); }
-/* Takım satırında yüz resmi yoktur. Yerinde “@” durur. */
+/* Takım satırında yüz resmi yoktur. Yerinde “@” durur. Yazı büyüyünce ad kısalmaz, kişi sayısı alta iner. */
+[data-takim-bilgi] { flex-wrap: wrap; }
 [data-takim-bilgi] > :first-child { display: none; }
 [data-takim-bilgi]::before {
   content: "@";

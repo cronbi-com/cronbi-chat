@@ -11,6 +11,7 @@ Bu rehber sohbetin sahibi ve sohbet yöneticisi içindir. Adres `https://chat.cr
 | Özel yazışma başlatmak | Yapar | Yapamaz | Yapamaz |
 | Yeni kişi eklemek | Yapar | Yapar | Yapamaz |
 | Kişiyi kanala eklemek ve kanaldan çıkarmak | Yapar | Yapar | Yapamaz |
+| Takım kurmak ve üyelerini değiştirmek | Yapar | Yapar | Yapamaz |
 | Hesabı kapatmak ve yeniden açmak | Yapar | Yapar | Yapamaz |
 | Canlı desteği açmak ve saatini değiştirmek | Yapar | Yapar | Yapamaz |
 
@@ -78,6 +79,33 @@ Sohbet yöneticisi bu bağlantıyı yalnız hiç kullanılmamış hesap için al
 Kişi hemen sohbetten çıkar. Panelden de sohbete giremez. Eski mesajları kalır. Kişi geri dönerse “Hesabı açın” düğmesine basın. Kişi eski kanallarına döner.
 
 Sohbet yöneticisi başka bir yöneticinin hesabını kapatamaz. O hesabı sohbetin sahibi kapatır.
+
+## Takım adıyla seslenme
+
+Mesajda takımın adını yazınca takımın kanaldaki üyeleri bildirim alır. Örneğin `@devs` yazın. `@dev` de aynı takımı çağırır.
+
+- `@` yazınca takım, kişilerle aynı listede çıkar. Adı elle de yazabilirsiniz.
+- Bildirim yalnız o kanalın üyesi olan kişilere gider. Takım kimseyi kanala eklemez.
+- Mesajda takım adı vurgulu görünür. Takımdaysanız adın yanında “(siz de)” yazar.
+- Mesajdaki takım adına basın. Takımın o kanaldaki üyeleri görünür.
+- Mesajı yazan kişiye bildirim gitmez.
+- Takımdan kimse kanalda değilse ad düz yazı olarak kalır. Bildirim gitmez.
+- Mesajı başka kanala iletirseniz takımın o kanaldaki üyeleri de bildirim alır.
+- Site ziyaretçisi canlı destekte takım adını görmez.
+- Mesajı sonradan düzenleyip takım adı ekleyebilirsiniz. O zaman bildirim sohbetin içindeki listeye düşer. Telefon çalmaz. Kişi adını sonradan eklemek de böyle çalışır.
+
+Takımı sohbet yöneticisi ve sistem yöneticisi değiştirir:
+
+1. `https://chat.cronbi.com/desk/cronbi-chat-team` adresini açın.
+2. Yeni takım için “Ekle” düğmesine basın. Var olan takım için takımın adına basın.
+3. “Takım adı” alanına tek sözcük yazın. Örneğin `marketer` yazın.
+4. İsterseniz “Diğer adlar” alanına aynı takımın diğer adlarını yazın. Adların arasına virgül koyun.
+5. “Kişiler” tablosuna üyeleri ekleyin.
+6. Kaydı saklayın.
+
+Takımın adı sonradan değişmez. Adı değiştirmek için takımı silin ve yeni takım açın.
+
+İlk takım `devs` takımıdır. Sunucu bu takımı bir kez kurar. Üyeleri yazılım grubundan alır.
 
 ## Bildirim alma
 

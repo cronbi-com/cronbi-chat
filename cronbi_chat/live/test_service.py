@@ -341,6 +341,18 @@ class TestConversation(LiveTestCase):
 		frappe.cache.delete_keys("cronbi_chat:live_cursor")
 		self.assertNotIn("appointment", json.dumps(self.poll()))
 
+	def test_the_name_of_a_team_never_reaches_the_visitor(self):
+		"""Nobody of this team is in the channel, so the message itself holds no mark."""
+		frappe.set_user("Administrator")
+		frappe.get_doc(
+			{"doctype": "Cronbi Chat Team", "team_name": "uzakekip", "members": [{"user": "Administrator"}]}
+		).insert()
+		self.agent_writes("<p>Merhaba, @uzakekip bakacak.</p>")
+		self.send(self.token, "Kime sordunuz, @uzakekip mi?")
+		self.assertEqual(
+			texts(self.poll())[1:], [("agent", "Merhaba, bakacak."), ("visitor", "Kime sordunuz, @uzakekip mi?")]
+		)
+
 	def test_notes_never_reach_the_visitor(self):
 		before = self.poll()
 		self.agent_writes("<p>not: indirim yapmayın</p>")

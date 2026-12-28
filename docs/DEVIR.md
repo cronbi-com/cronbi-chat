@@ -35,6 +35,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 27. Beş çalışma alanının simgesi eklendi. Alanın ilk harfi artık görünmüyor.
 28. Ana ekrandan açılan sohbet aşağı çekince yenileniyor. Yarım yazı ve açık kanal korunuyor.
 29. Sunucu yüklenen her dosyada virüs taraması yapıyor. Kurallar `docs/VIRUS-TARAMASI.md` dosyasındadır.
+30. Takım adıyla seslenme yazıldı. `@devs` yazınca takımın kanaldaki üyeleri bildirim alıyor. Kurallar `docs/SOHBET-YONETIMI.md` dosyasındadır. Tarayıcı denetimi `scripts/takim-denetimi.mjs` dosyasındadır. Gerçek telefon ve gerçek ekran okuyucu denenmedi.
 
 ## Kalan adımlar
 

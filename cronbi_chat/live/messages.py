@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 from frappe.utils import escape_html
 
 from cronbi_chat.cronbi_chat.doctype.cronbi_chat_source.cronbi_chat_source import normalise_origin
+from cronbi_chat.teams import CALL, MARK, fold
 
 DROPPED_TAGS = ("script", "style", "template", "iframe", "object", "embed", "svg", "math", "img", "video", "audio")
 BLOCK_TAGS = ("p", "div", "ul", "ol", "blockquote", "pre", "table", "h1", "h2", "h3", "h4", "h5", "h6")
@@ -27,7 +28,8 @@ BOOKING = re.compile(r"randevu/[A-Za-z0-9_-]{20,100}")
 # Characters that can turn the reading direction of the text around them.
 DIRECTION_CONTROLS = re.compile("[\u202a-\u202e\u2066-\u2069]")
 # Colons of other keyboards count as well: a note must not reach a visitor over a typing difference.
-NOTE = re.compile(r"[\W_]*not\s*[:\ua789\u2236\u02d0]", re.IGNORECASE)
+# The name of a team or a person in front of it changes nothing.
+NOTE = re.compile(r"(?:[^\w@]*@(?=_*[^\W_])\w+(?:-\w+)*(?!\w))*[\W_]*not\s*[:\ua789\u2236\u02d0]", re.IGNORECASE)
 
 
 def clean_text(value: str) -> str:
@@ -66,7 +68,7 @@ def is_note(html: str) -> bool:
 	that quotes a note would show it to the visitor.
 	"""
 	soup = BeautifulSoup(html or "", "html.parser")
-	for node in soup.find_all("span", attrs={"data-type": ["userMention", "channelMention"]}):
+	for node in soup.find_all("span", attrs={"data-type": ["userMention", "channelMention", MARK]}):
 		node.extract()
 	# From the innermost quote to the outermost, each one without the quotes in it.
 	for quote in reversed(soup.find_all("blockquote")):
@@ -75,9 +77,15 @@ def is_note(html: str) -> bool:
 	return _starts_as_note(soup)
 
 
-def to_parts(html: str, crm_origins: set[str] | frozenset[str] = frozenset()) -> list[dict]:
-	"""Turn a Raven message into plain parts for the website."""
+def to_parts(html: str, crm_origins: set[str] | frozenset[str] = frozenset(), team_names=()) -> list[dict]:
+	"""Turn a Raven message into plain parts for the website.
+
+	A visitor sees no team. A name that called nobody has no mark, so `team_names` are taken out as well.
+	"""
 	soup = BeautifulSoup(html or "", "html.parser")
+	if team_names:
+		for node in soup.find_all(string=CALL):
+			node.replace_with(CALL.sub(lambda call: "" if fold(call[1]) in team_names else call[0], node))
 	parts: list[dict] = []
 	_walk(soup, parts)
 	parts = _tidy(parts)
@@ -114,7 +122,7 @@ def _walk(node, parts: list[dict]) -> None:
 			continue
 		if child.name == "br":
 			parts.append({"text": "\n"})
-		elif child.get("data-type") == "channelMention":
+		elif child.get("data-type") in ("channelMention", MARK):
 			continue
 		elif child.get("data-type") == "userMention":
 			parts.append({"text": first_name(child.get_text().lstrip("@ "))})

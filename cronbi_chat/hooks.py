@@ -14,6 +14,8 @@ ignore_links_on_delete = [
 	"Cronbi Chat Live Conversation",
 	"Cronbi Chat Live Message",
 	"Cronbi Chat Push Subscription",
+	"Cronbi Chat Team",
+	"Cronbi Chat Team Member",
 ]
 
 # A panel on another address may call this site only if it belongs to a source.
@@ -78,8 +80,15 @@ doc_events = {
 		"validate": "cronbi_chat.owner.kind_stays",
 		"before_rename": "cronbi_chat.sso.membership.only_managers_rename",
 	},
-	"Raven Message": {"after_insert": "cronbi_chat.push.sender.on_message"},
+	"Raven Message": {
+		"before_validate": "cronbi_chat.teams.mark",
+		"after_insert": "cronbi_chat.push.sender.on_message",
+		"on_update": "cronbi_chat.teams.bring_into_thread",
+	},
 	"Raven Workspace": {"before_insert": "cronbi_chat.owner.only_owner_opens"},
-	"Raven User": {"before_rename": "cronbi_chat.sso.membership.only_managers_rename"},
+	"Raven User": {
+		"before_rename": "cronbi_chat.sso.membership.only_managers_rename",
+		"after_delete": "cronbi_chat.teams.forget_person",
+	},
 	"User": {"on_update": "cronbi_chat.sso.exchange.revoke_tokens_of_disabled_user"},
 }

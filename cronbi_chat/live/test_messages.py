@@ -1,3 +1,5 @@
+import time
+
 from frappe.tests import UnitTestCase
 
 from cronbi_chat.live import messages
@@ -57,6 +59,12 @@ class TestNoteRule(UnitTestCase):
 	def test_messages_the_visitor_sees(self):
 		for html in ("<p>Notu aldım: teşekkürler</p>", "<p>notlar: x</p>", "<p>Merhaba, not: x</p>", "<p>not</p>", "<blockquote><p>Kargom nerede?</p></blockquote><p>Yolda</p>"):
 			self.assertFalse(messages.is_note(html), html)
+
+	def test_a_strange_text_takes_no_time(self):
+		for text in ("@_" * 20_000, "@a" * 20_000, "@a-" * 20_000, "_@a " * 20_000):
+			started = time.perf_counter()
+			messages.is_note(f"<p>{text}</p>")
+			self.assertLess(time.perf_counter() - started, 1, text[:8])
 
 
 class TestAgentParts(UnitTestCase):

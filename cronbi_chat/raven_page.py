@@ -1,4 +1,4 @@
-"""Adds small scripts to Raven's own page: product picker, notifications, pull to refresh, virus scan state.
+"""Adds small scripts to Raven's own page: product picker, team names, notifications, pull to refresh, virus scan state.
 
 Raven has no place for a plugin, and this app does not fork Raven. So the scripts are
 added to the page of a signed-in person. A script does nothing when it does not know
@@ -16,7 +16,7 @@ import frappe
 from cronbi_chat import antivirus
 
 PUBLIC = Path(__file__).resolve().parent / "public"
-SCRIPTS = ("urun-secimi", "bildirim", "yenileme")
+SCRIPTS = ("urun-secimi", "takim", "bildirim", "yenileme")
 SCAN_SCRIPT = "tarama"  # only on a site whose files are scanned
 PAGE = "/raven"
 

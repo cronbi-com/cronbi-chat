@@ -14,6 +14,14 @@
     "segika-destek": "Segika satış sonrası destek",
     "her-is": "Her işte görev alır. Ekip kanallarını ve müşteri kanallarını görür."
   },
+  "_teams": "Yazan kişi @devs yazınca grubun kanaldaki üyeleri bildirim alır. Takım bir kez kurulur. Sonra yönetici onu sitede değiştirir.",
+  "teams": [
+    {
+      "name": "devs",
+      "aliases": ["dev"],
+      "group": "yazilim"
+    }
+  ],
   "workspaces": [
     {
       "name": "Departmanlar",

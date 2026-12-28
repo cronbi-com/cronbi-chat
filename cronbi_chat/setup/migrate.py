@@ -12,7 +12,8 @@ Two sources, on purpose:
 
 People are managed in Raven. The list only opens new accounts and fills new
 channels: a person who was taken out of a channel in Raven stays out. Nothing
-is deleted and nobody gets a password or an e-mail. A row with `former_email`
+is deleted and nobody gets a password or an e-mail. The first teams (see
+`cronbi_chat.teams`) are made from groups of this list, once. A row with `former_email`
 moves that account to the new address. Without a people list only the workspaces
 and channels are created. A broken people list changes nothing and never stops a
 migration.
@@ -31,10 +32,12 @@ import os
 
 import frappe
 
+from cronbi_chat import teams
 from cronbi_chat.setup import structure as structure_setup
 
 STRUCTURE_PATH = os.path.join(os.path.dirname(__file__), "data", "structure.json")
 PEOPLE_PATH = os.path.join(os.path.dirname(__file__), "data", "people.json")
+FIRST_TEAMS = "cronbi_chat_first_teams"
 COUNTED = ("users", "workspaces", "workspace_members", "channels", "channel_members")
 
 
@@ -69,6 +72,13 @@ def apply(structure: dict, people: list | None) -> dict:
 	except Exception:
 		frappe.db.rollback(save_point="cronbi_chat_structure")
 		raise
+	frappe.db.savepoint("cronbi_chat_teams")
+	try:
+		make_first_teams(structure.get("teams") or [], config["people"])
+	except Exception:
+		# The channels stay. The error log has the details.
+		frappe.db.rollback(save_point="cronbi_chat_teams")
+		frappe.log_error(title="Cronbi Chat: the first teams could not be made")
 	return {"status": "applied", "people": len(people), **{kind: report[kind] for kind in COUNTED}}
 
 
@@ -82,6 +92,34 @@ def _move_accounts(people: list[dict]) -> None:
 		old, new = row.get("former_email"), row["email"].strip().lower()
 		if old and frappe.db.exists("User", old) and not frappe.db.exists("User", new):
 			frappe.rename_doc("User", old, new, force=True, show_alert=False)
+
+
+def make_first_teams(rows: list[dict], people: list[dict]) -> None:
+	"""A team is made once, from the people of a group. After that a manager changes it on the site.
+
+	A team that was deleted there does not come back.
+	"""
+	done = set(json.loads(frappe.db.get_default(FIRST_TEAMS) or "[]"))
+	for row in rows:
+		members = [
+			email
+			for email in (person["email"].strip().lower() for person in people if row["group"] in (person.get("groups") or []))
+			if frappe.db.exists("Raven User", email)
+		]
+		if row["name"] in done or not members:
+			continue
+		done.add(row["name"])
+		if {teams.fold(name) for name in (row["name"], *(row.get("aliases") or []))} & set(teams.names()):
+			continue
+		frappe.get_doc(
+			{
+				"doctype": teams.TEAM,
+				"team_name": row["name"],
+				"aliases": ", ".join(row.get("aliases") or []),
+				"members": [{"user": email} for email in members],
+			}
+		).insert(ignore_permissions=True)
+	frappe.db.set_default(FIRST_TEAMS, json.dumps(sorted(done)))
 
 
 def check() -> list[str]:
@@ -180,6 +218,10 @@ def structure_problems(structure) -> list[str]:
 			for group in channel.get("members") or []:
 				if groups and group not in groups and group != structure_setup.EVERYONE:
 					problems.append(f"Unknown group in a channel: {group}")
+	for team in structure.get("teams") or []:
+		names = [str(name or "") for name in (team.get("name"), *(team.get("aliases") or []))]
+		if not all(map(teams.NAME.fullmatch, names)) or (groups and team.get("group") not in groups):
+			problems.append(f"A team has a wrong name or an unknown group: {team.get('name')}")
 	return problems
 
 

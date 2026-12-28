@@ -1,0 +1,130 @@
+/* Takım adı, üyelerin kutusu ve öneri satırı. Renkler Raven'in kendi değişkenlerinden gelir. */
+:root {
+  --takim-zemin: var(--surface-gray-2, #f3f3f3);
+  --takim-metin: var(--ink-gray-9, #171717);
+  /* Raven'in kendi adınızı gösterdiği zemin. Yazı, okunması için daha koyu tondadır. */
+  --takim-benim-zemin: var(--surface-amber-1, #fdf8ed);
+  --takim-benim-metin: var(--ink-amber-9, #91400d);
+  --takim-kutu-zemin: var(--surface-elevation-2, #ffffff);
+  --takim-ikinci: var(--ink-gray-7, #383838);
+  --takim-golge: 0 0 0 1px var(--outline-gray-2, #e2e2e2), 0 0.5rem 1.75rem rgb(0 0 0 / 0.22);
+  --takim-boyut: max(1rem, 14px);
+  --takim-boyut-kucuk: max(0.875rem, 14px);
+  --takim-bosluk: 0.75rem;
+  --takim-kose: 0.75rem;
+  --takim-kose-ad: 0.25rem;
+  --takim-hedef: max(2.75rem, 44px); /* en küçük dokunma hedefi */
+  --takim-kutu-en: 18rem;
+  --takim-kutu-boy: 20rem;
+  --takim-odak: 3px;
+  --takim-sure: 160ms;
+  --takim-egri: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Mesajdaki ad */
+span[data-type="teamMention"] {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: 0.25rem;
+  border-radius: var(--takim-kose-ad);
+  background-color: var(--takim-zemin);
+  color: var(--takim-metin);
+  font-weight: 600;
+  overflow-wrap: break-word;
+  outline: none; /* odağı aşağıdaki alt çizgi gösterir */
+}
+span[data-type="teamMention"][data-takim-benim] {
+  background-color: var(--takim-benim-zemin);
+  color: var(--takim-benim-metin);
+}
+/* Kişi yalnız renge bakmadan da takımın kendisini kapsadığını görür. */
+span[data-type="teamMention"][data-takim-benim]::after { content: " (siz de)"; }
+span[data-type="teamMention"][role="button"] { cursor: pointer; }
+@media (hover: hover) {
+  span[data-type="teamMention"][role="button"]:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+}
+/* Parmakla basılan alan addan büyüktür. Satır aralığı değişmez. */
+@media (any-pointer: coarse) {
+  span[data-type="teamMention"][role="button"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--takim-hedef));
+    height: max(100%, var(--takim-hedef));
+    transform: translate(-50%, -50%);
+  }
+  /* Bu alan yan satırdaki bağlantının üstüne binmez. */
+  [data-message-row] :has(span[data-type="teamMention"][role="button"]) a[href] { position: relative; z-index: 1; }
+}
+/* Klavye odağı yalnız Tab ile görünür. Öğeyi çevreleyen halka yoktur. */
+[data-takim-klavye] span[data-type="teamMention"]:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--takim-odak);
+  text-underline-offset: 0.2em;
+}
+
+/* Üyelerin kutusu */
+.takim-kutu {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(var(--takim-kutu-en), calc(100vw - 2 * var(--takim-bosluk)));
+  max-height: var(--takim-kutu-boy);
+  padding: var(--takim-bosluk);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--takim-kose);
+  background: var(--takim-kutu-zemin);
+  box-shadow: var(--takim-golge);
+  color: var(--takim-metin);
+  font-size: var(--takim-boyut);
+  line-height: 1.5;
+  text-align: start;
+  overflow-wrap: break-word;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--takim-sure) var(--takim-egri), visibility var(--takim-sure) var(--takim-egri);
+}
+.takim-kutu[data-acik] { opacity: 1; visibility: visible; pointer-events: auto; }
+.takim-kutu :where(p, ul, li) { margin: 0; padding: 0; list-style: none; }
+.takim-kutu .takim-kutu-ad { font-weight: 600; }
+.takim-kutu .takim-kutu-sayi { color: var(--takim-ikinci); font-size: var(--takim-boyut-kucuk); }
+.takim-kutu .takim-kutu-kisiler { margin-top: 0.5rem; }
+
+.takim-duyuru { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Raven'in öneri listesi */
+[data-takim-liste] [role="listbox"] {
+  max-width: calc(100vw - 2 * var(--takim-bosluk));
+  max-height: min(18rem, calc(var(--takim-yer, 100vh) - 2 * var(--takim-bosluk)));
+}
+[data-takim-liste] [role="option"] { flex: none; min-height: var(--takim-hedef); }
+/* Takım satırında yüz resmi yoktur. Yerinde “@” durur. */
+[data-takim-bilgi] > :first-child { display: none; }
+[data-takim-bilgi]::before {
+  content: "@";
+  flex: none;
+  width: 1.25rem;
+  color: var(--takim-ikinci);
+  font-weight: 600;
+  text-align: center;
+}
+[data-takim-bilgi] > :last-child { color: var(--takim-metin); font-weight: 600; }
+[data-takim-bilgi]::after {
+  content: attr(data-takim-bilgi);
+  flex: none;
+  color: var(--takim-ikinci);
+  font-size: var(--takim-boyut-kucuk);
+}
+
+@media (forced-colors: active) {
+  .takim-kutu { border: 1px solid CanvasText; }
+  [data-takim-klavye] span[data-type="teamMention"]:focus-visible { outline: 2px solid CanvasText; text-decoration: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .takim-kutu { transition: none; }
+}

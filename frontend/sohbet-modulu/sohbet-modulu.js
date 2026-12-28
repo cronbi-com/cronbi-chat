@@ -38,6 +38,7 @@ const MESAJ_YENILEME_MS = 5000;
 const LISTE_YENILEME_MS = 15000;
 const OLMAYAN_UC_SURESI_MS = 10 * 60 * 1000;
 const OTURUM_BEKLEME_MS = 15 * 1000;
+const TAKIM_BEKLEME_MS = 60 * 1000;
 const KISI_YENILEME_MS = 60 * 1000;
 const ISTEK_SURESI_MS = 12000;
 const DOSYA_SURESI_MS = 120000;
@@ -298,9 +299,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
   const takimlar = new Map();
   let takimUcuYok = false;
   const TAKIMSIZ = { teams: [], mine: [] };
-  /** Kanalın takımları. Uç yoksa liste boştur. Bu istek oturumu hiçbir zaman yenilemez. */
+  const takimBekler = new Map();
+  /** Kanalın takımları. Uç yoksa liste boştur. İstek olmadıysa `olmadi` doğrudur ve bir dakika yeniden sorulmaz. Bu istek oturumu hiçbir zaman yenilemez. */
   function takimlariAl(kanal) {
     if (takimUcuYok) return Promise.resolve(TAKIMSIZ);
+    if (takimBekler.get(kanal) > Date.now()) return Promise.resolve({ ...TAKIMSIZ, olmadi: true });
     if (!takimlar.has(kanal)) {
       takimlar.set(kanal, cagir('cronbi_chat.teams.of_channel', { channel: kanal }, false).then(
         (yanit) => {
@@ -308,9 +311,13 @@ export function sohbetModulunuBagla(kap, secenekler) {
           return { teams, mine: kendiTakimlari(teams, Array.isArray(yanit?.mine) ? yanit.mine : []) };
         },
         (hata) => {
-          if ([404, 417].includes(hata?.durum)) takimUcuYok = true;
-          else takimlar.delete(kanal);
-          return TAKIMSIZ;
+          if ([404, 417].includes(hata?.durum)) {
+            takimUcuYok = true;
+            return TAKIMSIZ;
+          }
+          takimlar.delete(kanal);
+          takimBekler.set(kanal, Date.now() + TAKIM_BEKLEME_MS);
+          return { ...TAKIMSIZ, olmadi: true };
         },
       ));
     }
@@ -400,6 +407,7 @@ export function sohbetModulunuBagla(kap, secenekler) {
 
   /** Kişi başka yerdeyken bir kanalda hata çıktı. Kişi hatayı bulunduğu ekranda okur. */
   function baskaYerdeSoyle(kanal, yazi) {
+    if (durum.kapandi || durum.gizli || !kanalIzinli(kanal)) return;
     const kanalAdi = durum.kanallar.find((k) => k.name === kanal)?.channel_name;
     const cumle = `${kanalAdi || 'Başka bir'} kanalında ${yazi}`;
     if (konusma) konusma.uyar(cumle);
@@ -454,6 +462,20 @@ export function sohbetModulunuBagla(kap, secenekler) {
     durum.bildirim = 'Bu kanal artık size açık değil.';
     konusmayiKapat();
     izinsizleriSil(kapanan);
+  }
+
+  /** Açık konu dizisinin kök mesajı silindi. Yalnız dizi kapanır. Üst kanalın yazısı ve yüklemesi sürer. */
+  function diziyiKapat() {
+    const { hedef } = konusma;
+    const odakVardi = mesajBolmesi.contains(document.activeElement);
+    konusmayiAc(durum.yigin[0]);
+    taslaklar.delete(hedef.kimlik);
+    gonderimler.delete(hedef.kimlik);
+    kuyruklar.get(hedef.kimlik)?.kuyruk.kapat();
+    kuyruklar.delete(hedef.kimlik);
+    listeyiCiz();
+    konusma.uyar('Bu konu dizisi silinmiş.');
+    if (odakVardi && !mesajBolmesi.contains(document.activeElement)) konusma.odakVer();
   }
 
   // --- Konuşma ----------------------------------------------------------------
@@ -543,7 +565,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
       try {
         yanit = await iste();
       } catch (ikinci) {
-        if (erisimYok(ikinci) && k === konusma) erisimiKapat();
+        if (erisimYok(ikinci) && k === konusma) {
+          // Liste az önce yenilendi. Kişi üst kanalı hâlâ görüyorsa yalnız konu dizisi yok olmuştur.
+          if (durum.yigin.length > 1 && kanalIzinli(k.ust)) return diziyiKapat();
+          erisimiKapat();
+        }
         throw ikinci;
       }
     }
@@ -559,14 +585,16 @@ export function sohbetModulunuBagla(kap, secenekler) {
       if (!duruyor) k.asagi = true;
       k.bakildi = true;
     }
+    k.eskiPencere = Boolean(k.eski);
     k.eskiSeridi.hidden = !k.eski;
     k.ciz(k.asagi);
     k.asagi = false;
-    if (ilkBakis) k.liste.ortala(aranan);
+    // Kişi bu arada yazmaya başladıysa odak kutuda kalır.
+    if (ilkBakis) k.liste.ortala(aranan, !document.activeElement?.classList.contains('cs-kutu'));
     if (k.mesajlar.some((m) => String(m.text || '').includes('teamMention')) && !k.takimlarim) {
       k.takimlarim = [];
-      takimlariAl(k.hedef.kimlik).then(({ mine }) => {
-        k.takimlarim = mine;
+      takimlariAl(k.hedef.kimlik).then(({ mine, olmadi }) => {
+        k.takimlarim = olmadi ? null : mine;
         if (k === konusma && mine.length) k.ciz();
       });
     }
@@ -619,6 +647,16 @@ export function sohbetModulunuBagla(kap, secenekler) {
     // --- Yanıt ve düzenleme kipleri. İkisi de kutunun üstünde bir şerit gösterir.
     let yanitlanan = null;
     let duzenlenen = null;
+    /** Kaydetme sürerken düzenleme bırakılmaz. Kaydetme başarısız olursa kişinin yazısı elinde kalır. */
+    const kaydediliyorMu = () => {
+      const g = gonderimler.get(hedef.kimlik);
+      return Boolean(duzenlenen && g?.suruyor && g.duzenleme);
+    };
+    const vazgeciAyarla = () => {
+      const dugme = seritYeri.querySelector('.cs-duzenle-seridi .cs-vazgec');
+      if (dugme) dugme.disabled = kaydediliyorMu();
+    };
+    const BEKLEYIN = 'Değişiklik kaydediliyor. Biraz bekleyin.';
     const seridiCiz = () => {
       gonderDugmesi.textContent = duzenlenen ? 'Kaydet' : 'Gönder';
       kutu.setAttribute('aria-label', duzenlenen ? 'Mesajı düzenleyin' : 'Mesaj');
@@ -630,6 +668,7 @@ export function sohbetModulunuBagla(kap, secenekler) {
         seritYeri.replaceChildren(oge('div', { class: 'cs-duzenle-seridi' },
           oge('p', { class: 'cs-duzenle-yazi', id: 'cs-duzenle-yazisi' }, 'Mesajı düzenliyorsunuz'),
           oge('button', { type: 'button', class: 'cs-vazgec', 'aria-label': 'Düzenlemekten vazgeç', onclick: () => duzenlemeyiBitir() }, 'Vazgeç')));
+        vazgeciAyarla();
       } else if (yanitlanan) {
         seritYeri.replaceChildren(oge('div', { class: 'cs-yanit-seridi' },
           oge('span', { class: 'cs-yanit-metin' },
@@ -652,12 +691,14 @@ export function sohbetModulunuBagla(kap, secenekler) {
       seridiCiz();
     };
     const yanitiBaslat = (m) => {
+      if (kaydediliyorMu()) return uyar(BEKLEYIN);
       if (duzenlenen) duzenlemeyiBitir();
-      yanitlanan = { kimlik: m.name, kim: kisiAdi(m), metin: iletiOzeti(m) };
+      yanitlanan = { kimlik: m.name, mesaj: m, kim: kisiAdi(m), metin: iletiOzeti(m) };
       seridiCiz();
       kutu.focus();
     };
     const duzenlemeyiBaslat = (m) => {
+      if (kaydediliyorMu()) return uyar(BEKLEYIN);
       uyar('');
       const icerik = duzenlemeMetni(m.text);
       if (!icerik) return uyar('Bu mesajda özel biçim var. Mesajı sohbet sitesinde düzenleyin.');
@@ -666,10 +707,12 @@ export function sohbetModulunuBagla(kap, secenekler) {
       kutu.focus();
     };
     /** Düzenleme biter. Kişinin düzenlemeden önce yazdığı yarım mesaj ve seçtiği yanıt geri gelir. */
-    const duzenlemeyiBitir = (odak = true) => {
+    const duzenlemeyiBitir = () => {
+      if (kaydediliyorMu()) return;
+      uyar('');
       taslagiKoy(duzenlenen.taslak);
       listeleriGuncelle();
-      if (odak) kutu.focus();
+      kutu.focus();
     };
 
     // --- Dosyalar
@@ -682,7 +725,8 @@ export function sohbetModulunuBagla(kap, secenekler) {
         duyur: (yazi) => { if (acikMi()) konusma.duyur(yazi); },
         degisti: (gonderildi) => {
           if (!acikMi()) return;
-          if (gonderildi) konusma.sonaDon();
+          // Dosya arka planda biter. Kişi yukarıyı ya da eski mesajları okuyorsa yeri değişmez.
+          if (gonderildi && !konusma.eski && konusma.liste.alttaMi()) konusma.sonaDon();
           else mesajlariYenile().catch(() => {});
         },
         uyar: (yazi) => { if (acikMi()) konusma.uyar(yazi); },
@@ -763,7 +807,7 @@ export function sohbetModulunuBagla(kap, secenekler) {
         await cagir('cronbi_chat.panel.messages.edit', { message: duzenlenen.kimlik, text: govdeyiKur(kutu.value, isaretler).outerHTML });
       }
       gonderildi(an);
-      await mesajlariYenile().catch(() => {});
+      mesajlariYenile().catch(() => {});
     };
     /** `yazi` konuşmada, `satir` kanal satırında, `uzakta` kişi başka yerdeyken görünür. */
     const gonderimHatasi = (neden, duzenleme) => {
@@ -782,6 +826,7 @@ export function sohbetModulunuBagla(kap, secenekler) {
         olay.preventDefault();
         if (gonderimler.get(hedef.kimlik)?.suruyor) return;
         const yazi = kutu.value.trim();
+        if (duzenlenen?.silindi) return uyar('Mesaj silinmiş. Değişiklik kaydedilemez. Yazınızı kopyalayın, sonra “Vazgeç” düğmesine basın.');
         if (duzenlenen && !yazi) return uyar('Mesaj boş kaydedilemez.');
         if (!duzenlenen && kuyruk.hazirVar()) {
           uyar('');
@@ -798,9 +843,10 @@ export function sohbetModulunuBagla(kap, secenekler) {
         if (!yazi) return;
         const duzenleme = Boolean(duzenlenen);
         // Süren gönderim ekrana değil kanala bağlıdır. Konuşma yeniden kurulsa da düğme kapalı kalır.
-        const gonderim = { ust: ustKanal, suruyor: true, hata: null };
+        const gonderim = { ust: ustKanal, duzenleme, suruyor: true, hata: null };
         gonderimler.set(hedef.kimlik, gonderim);
         gonderDugmesi.disabled = true;
+        vazgeciAyarla();
         uyar('');
         let hata = null;
         try {
@@ -870,6 +916,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
 
     // --- Mesajların eylemleri
     const benimMi = (m) => Boolean(durum.ben) && m.owner === durum.ben && !Number(m.is_bot_message);
+    /** Geç gelen hata. Kişi bu kanaldaysa kısa cümleyi, başka yerdeyse kanalın adıyla yazılmış cümleyi okur. */
+    const gecSoyle = (yazi, uzakta) => {
+      if (konusma?.hedef.kimlik === hedef.kimlik) konusma.uyar(yazi);
+      else baskaYerdeSoyle(ustKanal, uzakta);
+    };
     const sonTepkiler = new Set();
     const tepkiVer = async (mesaj, tepki) => {
       // Çift basış aynı tepkiyi ekleyip hemen kaldırmasın.
@@ -887,9 +938,9 @@ export function sohbetModulunuBagla(kap, secenekler) {
         const eklendi = tepkileriOku(mesajBul(mesaj)?.message_reactions).some((t) => t.anahtar === tepki.anahtar && t.kisiler.includes(durum.ben));
         duyuru.textContent = eklendi ? 'Tepki eklendi.' : 'Tepki kaldırıldı.';
       } catch (hata) {
-        if (!belirsizSonucMu(hata)) return uyar('Tepki kaydedilemedi. Yeniden deneyin.');
+        if (!belirsizSonucMu(hata)) return gecSoyle('Tepki kaydedilemedi. Yeniden deneyin.', 'tepki kaydedilemedi.');
         await mesajlariYenile().catch(() => {});
-        uyar('Tepki kaydedilmiş olabilir.');
+        gecSoyle('Tepki kaydedilmiş olabilir.', 'tepki kaydedilmiş olabilir.');
       } finally {
         sonTepkiler.delete(anahtar);
       }
@@ -937,17 +988,21 @@ export function sohbetModulunuBagla(kap, secenekler) {
     const silmeOnayi = silmeOnayiKur({
       kok,
       sil: (kimlik) => cagir('raven.api.raven_message.delete_messages', { message_ids: [kimlik] }),
-      kapandi: (kimlik, silindi) => (silindi ? silindiyiSoyle(kimlik, true) : liste.odakla(kimlik, 'diger')),
+      kapandi: (kimlik, silindi) => (silindi ? silindiyiSoyle(kimlik) : liste.odakla(kimlik, 'diger')),
       gecSonuc: (kimlik, silindi) => {
-        if (konusma !== bu) return;
-        if (silindi) silindiyiSoyle(kimlik, liste.odakBurada(kimlik));
-        else uyar('Mesaj silinemedi. Yeniden deneyin.');
+        if (!silindi) gecSoyle('Mesaj silinemedi. Yeniden deneyin.', 'mesaj silinemedi.');
+        else if (konusma === bu) silindiyiSoyle(kimlik);
       },
     });
-    const silindiyiSoyle = async (kimlik, odakTasi) => {
+    const silindiyiSoyle = async (kimlik) => {
       const komsu = liste.komsu(kimlik);
+      const icindeydi = liste.odakBurada(kimlik);
       await mesajlariYenile().catch(() => {});
-      if (odakTasi) liste.odakla(komsu, 'yanitla');
+      if (konusma !== bu) return;
+      // Kişi bu arada yazmaya ya da başka düğmeye geçtiyse odağı alınmaz.
+      // Silinen mesaj odaktaysa liste odağı geçici olarak kendine alır.
+      const bos = [document.body, null, ...(icindeydi ? [liste.liste] : [])];
+      if (bos.includes(document.activeElement) || liste.odakBurada(kimlik)) liste.odakla(komsu, 'yanitla');
       duyuru.textContent = 'Mesaj silindi.';
     };
 
@@ -969,14 +1024,13 @@ export function sohbetModulunuBagla(kap, secenekler) {
     };
 
     const geri = oge('button', {
-      type: 'button', class: 'cs-geri', 'aria-label': 'Kanallara dön',
+      type: 'button', class: 'cs-geri', 'aria-label': durum.yigin.length > 1 ? 'Geri, kanala dön' : 'Geri, kanallara dön',
       onclick: () => {
         // En çok iki kat vardır: kanal ve konu dizisi.
         if (durum.yigin.length > 1) konusmayiAc(durum.yigin[durum.yigin.length - 2]);
         else konusmayiKapat();
       },
     }, oge('span', { 'aria-hidden': 'true' }, '‹'), oge('span', { class: 'cs-geri-yazi' }, 'Geri'));
-    if (durum.yigin.length > 1) geri.setAttribute('aria-label', 'Kanala dön');
     mesajBolmesi.replaceChildren(
       oge('header', { class: 'cs-ust' }, geri,
         oge('div', { class: 'cs-ust-metin' },
@@ -991,11 +1045,13 @@ export function sohbetModulunuBagla(kap, secenekler) {
     const bilinen = new Map();
     if (duzenlenen) bilinen.set(duzenlenen.kimlik, duzenlenen.mesaj);
     const bu = {
-      hedef, ust: ustKanal, liste, eskiSeridi, uyar, agUyarisi, sonaDon, taslakAl, taslagiKoy, basarisiz: 0, eski: aranan, bakildi: false, asagi: false, sira: 0, uygulanan: 0, mesajlar: [], takimlarim: null,
+      hedef, ust: ustKanal, liste, eskiSeridi, uyar, agUyarisi, sonaDon, taslakAl, taslagiKoy, basarisiz: 0, eski: aranan, eskiPencere: false, bakildi: false, asagi: false, sira: 0, uygulanan: 0, mesajlar: [], takimlarim: null,
       duyur: (yazi) => { duyuru.textContent = yazi; },
       odakVer: () => kutu.focus(),
       gonderimBitti() {
         gonderDugmesi.disabled = false;
+        vazgeciAyarla();
+        if (uyari.textContent === BEKLEYIN) uyar('');
         // Kişi bu arada başka düğmeye geçtiyse odağı geri alınmaz.
         if ([document.body, gonderDugmesi].includes(document.activeElement)) kutu.focus();
       },
@@ -1024,9 +1080,11 @@ export function sohbetModulunuBagla(kap, secenekler) {
         else taslagiKoy(birlesik);
       },
       ciz(asagi = false) {
+        // İlk yanıt gelmeden hangi mesajın silindiği bilinmez.
+        if (!bu.uygulanan) return;
         const { mesajlar } = bu;
         mesajlar.forEach((m) => bilinen.set(m.name, m));
-        const silindiMi = (kimlik) => bilinen.has(kimlik) && silinmisMi(bilinen.get(kimlik), mesajlar);
+        const silindiMi = (kimlik, kendisi = bilinen.get(kimlik)) => Boolean(kendisi) && silinmisMi(kendisi, mesajlar, bu.eskiPencere);
         liste.ciz(mesajlar, asagi);
         acilir.yenilendi();
         gosterici.denetle(silindiMi);
@@ -1034,11 +1092,16 @@ export function sohbetModulunuBagla(kap, secenekler) {
           silmeOnayi.kapat();
           uyar('Bu mesaj zaten silinmiş.');
         }
-        if (duzenlenen && !gonderDugmesi.disabled && silindiMi(duzenlenen.kimlik)) {
-          // Kişinin yazdığı kaybolmaz: yarım mesajı yoksa düzenlediği yazı kutuda kalır.
-          if (!duzenlenen.taslak.metin) duzenlenen.taslak = { ...duzenlenen.taslak, metin: kutu.value, isaretler };
-          duzenlemeyiBitir(false);
-          uyar('Düzenlediğiniz mesaj silinmiş.');
+        if (duzenlenen && !duzenlenen.silindi && !gonderDugmesi.disabled && silindiMi(duzenlenen.kimlik)) {
+          // Kip açık kalır. Yoksa düğme “Gönder” olur ve yazı kazara yeni mesaj olarak gider.
+          duzenlenen.silindi = true;
+          uyar('Düzenlediğiniz mesaj silinmiş. Yazınız kutuda duruyor.');
+        }
+        if (yanitlanan && !gonderDugmesi.disabled && silindiMi(yanitlanan.kimlik, yanitlanan.mesaj)) {
+          const odakSeritte = seritYeri.contains(document.activeElement);
+          yanitiKapat();
+          if (odakSeritte) kutu.focus();
+          uyar(`Yanıtladığınız mesaj silinmiş.${kutu.value ? ' Yazınız duruyor.' : ''}`);
         }
       },
       birakilacaklar: [

@@ -21,7 +21,9 @@
 /* Gönderilecek dosyalar. Liste kısa kalır, uzunsa kendi içinde kayar. Mesajlar görünür kalır. */
 .cronbi-sohbet .cs-dosya-alani { flex: none; padding-top: 0.5rem; border-top: 1px solid var(--cs-cizgi); }
 .cronbi-sohbet .cs-dosya-alani:not([hidden]) ~ .cs-yaz { border-top: 0; }
-.cronbi-sohbet .cs-dosya-alani[data-kip="duzenleme"] { display: none; }
+/* Düzenlerken gönderilmemiş dosyalar gizlenir. Süren ve hatalı dosyalar görünür kalır. */
+.cronbi-sohbet .cs-dosya-alani[data-kip="duzenleme"]:not(:has(.cs-dosya-satiri:not([data-durum="hazir"]))),
+.cronbi-sohbet .cs-dosya-alani[data-kip="duzenleme"] .cs-dosya-satiri[data-durum="hazir"] { display: none; }
 .cronbi-sohbet .cs-dosya-sayisi { margin: 0; padding: 0 var(--cs-bosluk-genis); font-size: max(var(--cs-boyut-kucuk), 14px); font-weight: 600; }
 .cronbi-sohbet .cs-dosyalar {
   /* Bölme 23rem'den alçaksa iç içe iki kaydırma olmaz: ikinci değer çok büyür, bölmenin kendisi kayar. */
@@ -38,9 +40,14 @@
 .cronbi-sohbet .cs-dosya-metin { display: flex; flex: 1 1 8rem; flex-direction: column; min-width: 0; }
 .cronbi-sohbet .cs-dosya-ad { font-weight: 500; overflow-wrap: anywhere; }
 .cronbi-sohbet .cs-dosya-durum { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); overflow-wrap: break-word; }
-.cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-metin { flex-basis: 100%; }
+/* Hatalı dosyanın adı ile "Çıkar" aynı hizada başlar. Liste kayınca ikisi birlikte görünür. */
+.cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] { align-items: flex-start; }
+.cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-metin { padding-top: 0.625rem; }
 .cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-durum { color: var(--cs-hata); }
 .cronbi-sohbet .cs-dosya-dugmeler { display: flex; flex-wrap: wrap; margin-inline: auto calc(var(--cs-bosluk) * -1); }
+@container cs-konusma (max-width: 30rem) {
+  .cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-dugmeler { flex-direction: column; align-items: flex-end; }
+}
 .cronbi-sohbet .cs-dosya-satiri .cs-yazi-dugmesi:hover { background: var(--cs-zemin-ikinci); }
 
 .cronbi-sohbet .cs-cubuk { display: block; height: 0.25rem; margin-top: 0.25rem; overflow: hidden; background: var(--cs-cizgi); }

@@ -77,6 +77,12 @@ export function seslenmeKur({ alan, yer, kaynak, oku, gecerli, yaz, acilinca }) 
   let komut = null;
   let kapatilan = -1;
   let sira = 0;
+  /** Yeni liste beklenirken eski satır seçilmez. */
+  let bekliyor = false;
+  const bekle = (evet) => {
+    bekliyor = evet;
+    liste.setAttribute('aria-busy', String(evet));
+  };
 
   const simdiki = () => {
     const bulunan = seslenmeyiCoz(oku());
@@ -96,6 +102,7 @@ export function seslenmeKur({ alan, yer, kaynak, oku, gecerli, yaz, acilinca }) 
 
   function kapat() {
     sira += 1;
+    bekle(false);
     if (!acik) return;
     acik = false;
     kok.dataset.acik = 'hayir';
@@ -117,6 +124,7 @@ export function seslenmeKur({ alan, yer, kaynak, oku, gecerli, yaz, acilinca }) 
 
   function goster(yeni, yazi = '') {
     satirlar = yeni;
+    bekle(false);
     liste.replaceChildren(...yeni.map((s, i) => oge('li', { class: 'us-satir', role: 'option', id: `${liste.id}-${i}`, 'aria-selected': 'false' },
       oge('span', { class: 'us-metin' },
         oge('span', { class: 'us-ad' }, s.takim ? `@${s.ad}` : s.ad),
@@ -141,6 +149,7 @@ export function seslenmeKur({ alan, yer, kaynak, oku, gecerli, yaz, acilinca }) 
     if (acik && komut?.bas === yeni.bas && komut.metin === yeni.metin) return;
     komut = yeni;
     const benimSiram = (sira += 1);
+    bekle(true);
     // Kişiler geç gelirse kişi boş bir ekrana bakmaz.
     const sayac = setTimeout(() => { if (benimSiram === sira && !satirlar.length) goster([], 'Kişiler getiriliyor…'); }, 200);
     try {
@@ -157,7 +166,7 @@ export function seslenmeKur({ alan, yer, kaynak, oku, gecerli, yaz, acilinca }) 
 
   function sec(i) {
     const secilen = satirlar[i];
-    if (!secilen) return;
+    if (!secilen || bekliyor) return;
     const yeni = simdiki();
     // İmleç bu arada oynadıysa kişinin yazısı silinmez.
     if (!yeni || yeni.bas !== komut.bas || yeni.metin !== komut.metin) {

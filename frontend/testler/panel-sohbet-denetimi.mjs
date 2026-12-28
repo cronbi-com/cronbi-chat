@@ -66,9 +66,13 @@ const gorundu = async (yer, kaydir) => {
 };
 const odakta = (yer) => yer.evaluate((e) => e === document.activeElement).catch(() => false);
 
+// PARCA=1/3 verilirse bölümlerin üçte biri çalışır. Böylece test birkaç süreçte koşulabilir.
+const [PARCA, PARCALAR] = (process.env.PARCA || '1/1').split('/').map(Number);
+let bolumNo = 0;
 /** Bir bölüm çökerse öteki bölümler yine çalışır. */
 async function bolum(ad, is) {
   const bas = performance.now();
+  if (bolumNo++ % PARCALAR !== PARCA - 1) return;
   if (process.env.YALNIZ && !ad.includes(process.env.YALNIZ)) return;
   try { await is(); } catch (hata) { adim(`${ad}: bölüm tamamlandı`, false, String(hata).split('\n')[0].slice(0, 200)); }
   if (process.env.SURE) console.log(`SURE | ${ad} | ${Math.round(performance.now() - bas)} ms`);
@@ -703,6 +707,267 @@ await bolum('kanal değişince gönderim', async () => {
     adim(`${en} düzenleme: kanala dönünce düzenlenen yazı duruyor`, (await kutu.inputValue()).endsWith(' ek ek') && (await gonder.innerText()) === 'Kaydet');
     await p.bitir(`${en} gönderim`);
   }
+});
+
+const tutucu = (d) => (uc) => {
+  let birak;
+  d.ariza[uc] = () => new Promise((r) => { birak = r; });
+  return { geldi: () => olur(() => Boolean(birak)), birak: (yanit) => { delete d.ariza[uc]; birak(yanit); } };
+};
+
+await bolum('silinen konu dizisi', async () => {
+  for (const en of [320, 1280]) {
+    const p = await ac({ saat: true, en, hazirla: (d) => ({ kok: d.mesaj({ text: '<p>Dizi kökü</p>', is_thread: 1 }), ...ornekKonusma(d) }) });
+    const { s, d, kutu, kok } = p;
+    d.mesaj({ channel_id: kok.name, text: '<p>Dizideki yanıt</p>' });
+    const yukleme = tutucu(d)('upload_file_with_message');
+    await p.dosyaSec(dosya('ust.txt', 'x'));
+    await p.gonder();
+    await yukleme.geldi();
+    await kutu.fill('üst taslak');
+    await p.dugme('Yanıtları göster', p.mesaj('Dizi kökü')).click();
+    await gorunur(p.mesaj('Dizideki yanıt'));
+    await kutu.fill('dizi taslağı');
+    d.mesajlar = d.mesajlar.filter((m) => m !== kok && m.channel_id !== kok.name);
+    await s.clock.runFor(5100);
+    adim(`${en} dizi: kök silinince üst kanal açıldı ve nedeni yazdı`, await gorunur(s.locator('.cs-uyari', { hasText: 'Bu konu dizisi silinmiş.' }), 3000) && (await s.locator('.cs-konusma .cs-baslik').first().innerText()) === 'destek');
+    adim(`${en} dizi: üst kanalın taslağı ve süren yüklemesi durdu`, (await kutu.inputValue({ timeout: 1000 }).catch(() => '')) === 'üst taslak' && (await s.locator('.cs-dosya-satiri', { hasText: 'ust.txt' }).count()) === 1);
+    adim(`${en} dizi: “size açık değil” yazmadı`, (await s.getByText('size açık değil').count()) === 0 && (await s.locator('[data-kanal="destek"]').count()) === 1);
+    yukleme.birak(undefined);
+    adim(`${en} dizi: üst kanalın yüklemesi bitti`, await olur(() => d.mesajlar.some((m) => m.content === 'ust.txt')));
+    await p.bitir(`${en} dizi`);
+  }
+  const p = await ac({ saat: true, hazirla: (d) => ({ kok: d.mesaj({ text: '<p>Dizi kökü</p>', is_thread: 1 }) }) });
+  p.d.mesaj({ channel_id: p.kok.name, text: '<p>Dizideki yanıt</p>' });
+  await p.dugme('Yanıtları göster', p.mesaj('Dizi kökü')).click();
+  await gorunur(p.mesaj('Dizideki yanıt'));
+  p.d.kanallar.shift();
+  await p.s.clock.runFor(5100);
+  adim('dizi: kanaldan gerçekten çıkarılınca hemen kapandı', await gorunur(p.s.getByText('Bu kanal artık size açık değil.'), 3000) && (await p.s.getByText('Dizideki yanıt').count()) === 0);
+  await p.bitir('dizi');
+});
+
+await bolum('düzenlerken eski mesaj', async () => {
+  const p = await ac({ saat: true, en: 1280, boy: 800, hazirla: (d) => {
+    d.mesaj({ text: '<p>Eski pusula mesajı</p>' });
+    for (let i = 0; i < 90; i += 1) d.mesaj({ text: `<p>Dolgu mesajı ${i}</p>` });
+    return { benim: d.mesaj({ owner: BEN, text: '<p>Yeni mesajım</p>' }) };
+  } });
+  const { s, d, kutu, benim } = p;
+  await p.dugme('Diğer', p.mesaj('Yeni mesajım')).click();
+  await s.getByRole('menuitem', { name: 'Düzenle' }).click();
+  await kutu.press('End');
+  await kutu.pressSequentially(' ek');
+  await s.getByRole('searchbox').fill('pusula');
+  await s.locator('.cs-sonuc').first().click();
+  await gorunur(p.mesaj('Eski pusula'));
+  for (let i = 0; i < 2; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(80); }
+  adim('eski mesaj: düzenleme kipi durdu, “silinmiş” yazmadı', (await kutu.inputValue()) === 'Yeni mesajım ek' && (await s.locator('.cs-gonder').innerText()) === 'Kaydet' && (await s.locator('.cs-uyari').innerText()) === '');
+  await p.gonder();
+  adim('eski mesaj: Kaydet yalnız düzenleme ucunu çağırdı', await olur(() => benim.is_edited === 1) && p.say('send_message') === 0);
+  await p.dugme('Son mesajlara dön').click();
+  await gorunur(p.mesaj('Yeni mesajım ek'));
+  await p.dugme('Diğer', p.mesaj('Yeni mesajım ek')).click();
+  await s.getByRole('menuitem', { name: 'Düzenle' }).click();
+  await kutu.press('End');
+  await kutu.pressSequentially(' iki');
+  d.mesajlar = d.mesajlar.filter((m) => m !== benim);
+  await s.clock.runFor(5100);
+  adim('silinen düzenleme: kişi okudu, yazısı ve kipi durdu', await gorunur(s.locator('.cs-uyari', { hasText: 'Düzenlediğiniz mesaj silinmiş.' })) && (await kutu.inputValue()) === 'Yeni mesajım ek iki' && (await s.locator('.cs-gonder').innerText()) === 'Kaydet');
+  await kutu.press('Enter');
+  await s.waitForTimeout(100);
+  adim('silinen düzenleme: yazı yeni mesaj olarak gitmedi', p.say('send_message') === 0 && p.say('messages.edit') === 1 && await gorunur(s.locator('.cs-uyari', { hasText: 'Değişiklik kaydedilemez.' }), 1000));
+  await p.dugme('Düzenlemekten vazgeç').click();
+  adim('silinen düzenleme: “Vazgeç” kipi kapattı', (await kutu.inputValue()) === '' && (await s.locator('.cs-gonder').innerText()) === 'Gönder');
+  await p.bitir('eski mesaj');
+});
+
+await bolum('kanal değişince tepki ve silme', async () => {
+  const p = await ac({ hazirla: ornekKonusma });
+  const { s, d } = p;
+  const uyari = (yazi) => gorunur(s.locator('.cs-uyari', { hasText: yazi }), 2000);
+  let istek = tutucu(d)('reactions.react');
+  await p.mesaj('Rafın son hâli').locator('.cs-tepki').first().click();
+  await istek.geldi();
+  await kanalaGec(s, 'satis');
+  istek.birak(HATA_500);
+  adim('uzakta: tepki hatası öteki kanalda göründü', await uyari('destek kanalında tepki kaydedilemedi.'));
+  await kanalaGec(s, 'destek');
+  istek = tutucu(d)('reactions.react');
+  await p.mesaj('Rafın son hâli').locator('.cs-tepki').first().click();
+  await istek.geldi();
+  await kanalaGec(s, 'satis');
+  istek.birak({ durum: 503, govde: {} });
+  adim('uzakta: belirsiz tepki öteki kanalda göründü', await uyari('destek kanalında tepki kaydedilmiş olabilir.'));
+  await kanalaGec(s, 'destek');
+  istek = tutucu(d)('delete_messages');
+  await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+  await s.getByRole('menuitem', { name: 'Sil' }).click();
+  await p.dugme('Mesajı sil').click();
+  await istek.geldi();
+  await s.locator('dialog[open]').evaluate((e) => e.close());
+  await kanalaGec(s, 'satis');
+  istek.birak(HATA_500);
+  adim('uzakta: silme hatası öteki kanalda göründü', await uyari('destek kanalında mesaj silinemedi.'));
+  await p.bitir('uzakta');
+});
+
+await bolum('arka planda biten dosya', async () => {
+  const p = await ac({ saat: true, en: 1280, hazirla: (d) => {
+    d.mesaj({ text: '<p>Eski pusula mesajı</p>' });
+    for (let i = 0; i < 90; i += 1) d.mesaj({ text: `<p>Dolgu mesajı ${i}</p>` });
+  } });
+  const { s, d } = p;
+  const liste = s.locator('.cs-mesajlar');
+  const yukle = async (ad) => {
+    const istek = tutucu(d)('upload_file_with_message');
+    await p.dosyaSec(dosya(ad, 'x'));
+    await p.gonder();
+    await istek.geldi();
+    return async () => { const once = p.say('get_messages'); istek.birak(undefined); await olur(() => p.say('get_messages') > once); await s.waitForTimeout(150); };
+  };
+  let bitir = await yukle('bir.txt');
+  await liste.evaluate((l) => { l.scrollTop = 300; });
+  await s.waitForTimeout(60);
+  const once = await liste.evaluate((l) => l.scrollTop);
+  await bitir();
+  const kayma = Math.abs((await liste.evaluate((l) => l.scrollTop)) - once);
+  adim('arka plan: okuyan kişinin yeri korundu', kayma < 200 && await liste.evaluate((l) => l.scrollHeight - l.scrollTop - l.clientHeight > 300), `kayma ${kayma}`);
+  bitir = await yukle('iki.txt');
+  await s.getByRole('searchbox').fill('pusula');
+  await s.locator('.cs-sonuc').first().click();
+  await gorunur(p.mesaj('Eski pusula'));
+  await bitir();
+  adim('arka plan: eski mesaja bakan kişi yerinde kaldı', await gorunur(s.getByText('Eski mesajlara bakıyorsunuz')) && (await p.mesaj('Eski pusula').count()) === 1);
+  await p.dugme('Son mesajlara dön').click();
+  await gorunur(p.mesaj('iki.txt'));
+  bitir = await yukle('uc.txt');
+  await bitir();
+  adim('arka plan: en alttaki kişi yeni dosyayı gördü', await gorunur(p.mesaj('uc.txt')) && await olur(() => liste.evaluate((l) => l.scrollHeight - l.scrollTop - l.clientHeight < 80)));
+  await p.bitir('arka plan');
+});
+
+await bolum('geç yanıt ve odak', async () => {
+  const p = await ac({ en: 1280, hazirla: ornekKonusma });
+  const { s, d, kutu } = p;
+  await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+  await s.getByRole('menuitem', { name: 'Sil' }).click();
+  const istek = tutucu(d)('chat_stream.get_messages');
+  await p.dugme('Mesajı sil').click();
+  await istek.geldi();
+  await kutu.click();
+  await kutu.pressSequentially('yazıyorum');
+  istek.birak(undefined);
+  adim('odak: geç biten silme odağı kutudan almadı', await olur(async () => (await s.locator('.cs-konusma > .cs-gizli-yazi').textContent()) === 'Mesaj silindi.') && await odakta(kutu));
+  await s.getByRole('searchbox').fill('teklif');
+  await gorunur(s.locator('.cs-sonuc').first());
+  const gec = tutucu(d)('chat_stream.get_messages');
+  await s.locator('.cs-sonuc').last().click();
+  await gec.geldi();
+  await kutu.click();
+  gec.birak(undefined);
+  adim('odak: geç açılan eski mesaj odağı kutudan almadı', await gorunur(s.locator('.cs-mesaj[data-aranan]')) && await odakta(kutu));
+  await p.bitir('odak');
+});
+
+await bolum('kaydetme sürerken vazgeçme', async () => {
+  const p = await ac({ hazirla: ornekKonusma });
+  const { s, d, kutu } = p;
+  const vazgec = p.dugme('Düzenlemekten vazgeç');
+  await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+  await s.getByRole('menuitem', { name: 'Düzenle' }).click();
+  await kutu.press('End');
+  await kutu.pressSequentially(' ek');
+  const istek = tutucu(d)('panel.messages.edit');
+  await p.gonder();
+  await istek.geldi();
+  const kapali = await vazgec.isDisabled();
+  await kutu.press('Escape');
+  await p.dugme('Yanıtla', p.mesaj('çizime bakabilir')).click();
+  adim('kaydetme: sürerken Vazgeç, Escape ve Yanıtla kipi kapatmadı', kapali && (await s.locator('.cs-gonder').innerText()) === 'Kaydet' && (await kutu.inputValue()).endsWith(' ek'), `kapalı ${kapali}`);
+  const yenileme = tutucu(d)('chat_stream.get_messages');
+  istek.birak(undefined);
+  await yenileme.geldi();
+  adim('kaydetme: düğme yenilemeyi beklemeden açıldı', await olur(async () => await s.locator('.cs-gonder').isEnabled() && (await s.locator('.cs-gonder').innerText()) === 'Gönder', 1500) && (await s.locator('.cs-uyari').innerText()) === '');
+  yenileme.birak(undefined);
+  await p.dosyaSec(dosya('bozuk.pdf', 'x'), dosya('kalan.txt', 'x'));
+  const yukleme = tutucu(d)('upload_file_with_message');
+  await p.gonder();
+  await yukleme.geldi();
+  await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+  await s.getByRole('menuitem', { name: 'Düzenle' }).click();
+  yukleme.birak(HATA_500);
+  adim('düzenleme kipi: dosya hatası göründü', await gorunur(s.locator('.cs-dosya-satiri', { hasText: 'bozuk.pdf' }).getByText('Dosya gönderilemedi.'), 2000));
+  await p.bitir('kaydetme');
+});
+
+await bolum('takım isteği başarısız', async () => {
+  const p = await ac({ saat: true, hazirla: (d) => { d.takimUcu = 'var'; d.ariza['teams.of_channel'] = () => HATA_500; d.mesaj({ text: '<p><span data-type="teamMention" data-id="devs">@devs</span> bakın</p>' }); } });
+  const { s, d } = p;
+  await olur(() => p.say('of_channel') === 1);
+  for (let i = 0; i < 6; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(30); }
+  adim('takım isteği: her yenilemede yeniden sorulmadı', p.say('of_channel') === 1, `${p.say('of_channel')}`);
+  delete d.ariza['teams.of_channel'];
+  for (let i = 0; i < 8; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(30); }
+  adim('takım isteği: sonra yeniden soruldu ve vurgu geldi', p.say('of_channel') === 2 && await gorunur(p.mesaj('bakın').getByText('Takımınıza seslenildi'), 2000), `${p.say('of_channel')}`);
+  await p.bitir('takım isteği');
+});
+
+await bolum('yenilenen seslenme listesi', async () => {
+  const p = await ac({ saat: true, hazirla: ornekKonusma });
+  const { s, d, kutu } = p;
+  await kutu.click();
+  await kutu.pressSequentially('@');
+  await gorunur(s.getByRole('option').first());
+  await s.clock.runFor(5 * 60 * 1000 + 1000);
+  const istek = tutucu(d)('get_channel_members');
+  await kutu.pressSequentially('ism');
+  await istek.geldi();
+  await s.keyboard.press('Enter');
+  adim('seslenme: liste yenilenirken Enter eski satırı seçmedi', (await kutu.inputValue()) === '@ism' && p.say('send_message') === 0, await kutu.inputValue());
+  istek.birak(undefined);
+  await olur(async () => (await s.getByRole('option').count()) === 1);
+  await s.keyboard.press('Enter');
+  adim('seslenme: yeni liste gelince Enter doğru kişiyi seçti', (await kutu.inputValue()) === '@İsmail Öz ');
+  await p.bitir('seslenme yenileme');
+});
+
+await bolum('geri düğmesi ve hatalı dosya', async () => {
+  const p = await ac({ en: 320, boy: 640, hazirla: (d) => { ornekKonusma(d); d.mesaj({ text: '<p>Dizi kökü</p>', is_thread: 1 }); } });
+  const { s } = p;
+  adim('geri: kanalda erişilebilir ad', (await s.locator('.cs-geri').getAttribute('aria-label')) === 'Geri, kanallara dön');
+  for (const ad of ['virus-belgesi.exe', 'tarayici-belgesi.txt']) {
+    const istek = (() => { let birak; p.d.ariza.upload_file_with_message = (g) => (g.file.ad === 'sonraki.png' ? new Promise((r) => { birak = r; }) : undefined); return { geldi: () => olur(() => Boolean(birak)), birak: () => birak(undefined) }; })();
+    await p.dosyaSec(dosya(ad, 'x'), dosya('sonraki.png', pngYap(60, 40), 'image/png'));
+    await p.gonder();
+    await istek.geldi();
+    await gorunur(s.locator('.cs-dosya-durum', { hasText: 'denetleniyor' }));
+    const satir = s.locator('.cs-dosya-satiri', { hasText: ad });
+    const ikisi = async () => [await gorundu(satir.locator('.cs-dosya-ad'), false), await gorundu(p.dugme(`Çıkar: ${ad}`), false)];
+    const ilk = await ikisi();
+    await satir.evaluate((e) => { e.parentElement.scrollTop = 0; });
+    const kayinca = await ikisi();
+    adim(`hatalı dosya: 320'de “${ad}” ile “Çıkar” birlikte görünüyor`, ilk[0] === ilk[1] && kayinca.every(Boolean), `${ilk} ${kayinca}`);
+    await p.cek(`320x640-hatali-${ad.split('-')[0]}`);
+    istek.birak();
+    await p.dugme(`Çıkar: ${ad}`).click();
+    await olur(async () => (await s.locator('.cs-dosya-satiri').count()) === 0);
+  }
+  await p.dugme('Yanıtları göster', p.mesaj('Dizi kökü')).click();
+  adim('geri: dizide erişilebilir ad', (await s.locator('.cs-geri').getAttribute('aria-label')) === 'Geri, kanala dön');
+  await p.bitir('geri');
+});
+
+await bolum('yanıtlanan mesaj silinirse', async () => {
+  const p = await ac({ saat: true, hazirla: ornekKonusma });
+  const { s, d, kutu } = p;
+  await p.dugme('Yanıtla', p.mesaj('çizime bakabilir')).click();
+  await kutu.fill('yanıt yazım');
+  await kanalaGec(s, 'satis');
+  d.mesajlar = d.mesajlar.filter((m) => !m.content.includes('çizime'));
+  await kanalaGec(s, 'destek');
+  adim('yanıt: mesaj silinince şerit kapandı, kişi okudu, yazısı durdu', await gorunur(s.locator('.cs-uyari', { hasText: 'Yanıtladığınız mesaj silinmiş. Yazınız duruyor.' }), 2000) && (await s.locator('.cs-yanit-seridi').count()) === 0 && (await kutu.inputValue()) === 'yanıt yazım');
+  await p.bitir('yanıt');
 });
 
 await bolum('belirsiz sonuç', async () => {

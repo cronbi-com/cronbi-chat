@@ -9,9 +9,13 @@ import { oge, ozet, zamanYaz } from './ortak.js';
 const PARCALAR = ['ust', 'alinti', 'dosya', 'govde', 'tepki', 'eylem'];
 const ALTTA_PAYI = 80;
 
-/** Mesaj listede yoksa silinmiş midir? Listenin en eski mesajından da eskiyse yalnız listeden düşmüştür. */
-export function silinmisMi(mesaj, mesajlar) {
+/**
+ * Mesaj listede yoksa silinmiş midir? Listenin en eski mesajından da eskiyse yalnız listeden düşmüştür.
+ * Listede eski mesajlar varsa (`eski`) listenin en yenisinden sonra yazılan mesaj da listede bulunmaz.
+ */
+export function silinmisMi(mesaj, mesajlar, eski = false) {
   if (mesajlar.some((m) => m.name === mesaj.name)) return false;
+  if (eski && mesajlar.length && String(mesaj.creation) >= String(mesajlar.at(-1).creation)) return false;
   return !mesajlar.length || String(mesaj.creation) >= String(mesajlar[0].creation);
 }
 
@@ -117,6 +121,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
   return {
     liste,
     altaIn,
+    alttaMi: altaYakin,
     dugmeBul,
     odakla,
     var: (kimlik) => kartlar.has(kimlik),
@@ -157,7 +162,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
       if (odakMesaji && !odakli.isConnected) odakla(odakMesaji, odakAdi?.startsWith('tepki:') && !dugmeBul(odakMesaji, odakAdi) ? 'tepki-ver' : odakAdi);
     },
     /** Mesajı listenin ortasına getirir. Ev sahibi sayfa kaymaz. */
-    ortala(kimlik) {
+    ortala(kimlik, odakAl = true) {
       const li = kartlar.get(kimlik)?.li;
       if (!li) return false;
       const l = liste.getBoundingClientRect(), k = li.getBoundingClientRect();
@@ -165,7 +170,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
       altta = altaYakin();
       li.dataset.aranan = 'evet';
       setTimeout(() => { delete li.dataset.aranan; }, 4000);
-      li.focus({ preventScroll: true });
+      if (odakAl) li.focus({ preventScroll: true });
       return true;
     },
     /** Silinen mesajın yerine en yakın mesajın ilk düğmesi odaklanır. */

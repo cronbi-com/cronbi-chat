@@ -149,3 +149,10 @@ test('baytlar gittikten sonra kopan yükleme belirsizdir, bilinen hata kesindir'
   assert.equal(belirsizMi({ durum: 500 }, true), false);
   assert.equal(belirsizMi({ durum: 503, tur: 'ScannerUnavailableError' }, true), false);
 });
+
+test('eski mesajlara bakarken pencereden yeni mesaj silinmiş sayılmaz', () => {
+  const pencere = [{ name: 'a', creation: '2026-12-01' }, { name: 'c', creation: '2026-12-03' }];
+  assert.equal(silinmisMi({ name: 'z', creation: '2026-12-09' }, pencere, true), false);
+  assert.equal(silinmisMi({ name: 'b', creation: '2026-12-02' }, pencere, true), true);
+  assert.equal(silinmisMi({ name: 'z', creation: '2026-12-09' }, pencere), true);
+});

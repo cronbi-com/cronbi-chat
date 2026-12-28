@@ -82,6 +82,8 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Mesaj sunucuya giderken kişi kanaldan çıkabilir. Sonuç gelene kadar o kanalda “Gönder” düğmesi kapalı kalır.
 - Mesaj gönderilemezse kişi bunu bulunduğu ekranda okur. Kanalın satırında da “Mesaj gönderilemedi” yazar.
 - Yanıt yolda kaybolursa “Mesaj gitmiş olabilir. Önce mesajlara bakın.” yazar.
+- Düzenlenen mesaj bu arada silinirse yazı kutuda kalır. Yazı yeni mesaj olarak gitmez.
+- Açık konu dizisi silinirse modül üst kanala döner. Üst kanalın yarım mesajı ve yüklemesi sürer.
 
 ## Takımlar
 
@@ -157,6 +159,7 @@ node frontend/testler/panel-sohbet-denetimi.mjs chromium
 - `chromium` yerine `webkit` yazabilirsiniz.
 - `KANIT=<klasör>` verirseniz son test ekran görüntülerini o klasöre yazar.
 - `YALNIZ=arama` gibi bir değer verirseniz yalnız adı eşleşen bölüm çalışır.
+- `PARCA=1/3` verirseniz bölümlerin üçte biri çalışır. Böylece testi üç süreçte koşabilirsiniz.
 - Taklit paneli elle açmak için `node frontend/testler/sahte-sohbet.mjs` komutunu çalıştırın. Komut adresi yazar.
 
 Taklit panel, İstoç panelinin güvenlik başlığını taşır. Taklit sohbet sitesi ayrı adrestedir.

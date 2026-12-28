@@ -1,0 +1,12 @@
+/* Arama sonuçları. Yalnız arama.js ile birlikte indirilir. */
+.cronbi-sohbet .cs-ara-durum { padding-block: 0.5rem; }
+.cronbi-sohbet .cs-ara-durum:empty { display: none; }
+.cronbi-sohbet .cs-ara-yeniden { margin-inline-start: calc(var(--cs-bosluk-genis) - var(--cs-bosluk)); }
+.cronbi-sohbet .cs-sonuclar { margin: 0; padding: 0; list-style: none; transition: opacity var(--cs-sure) var(--cs-egri); }
+.cronbi-sohbet .cs-sonuclar[aria-busy="true"] { opacity: 0.5; }
+.cronbi-sohbet .cs-sonuc-ozet { color: var(--cs-metin); font-weight: 400; overflow-wrap: anywhere; }
+.cronbi-sohbet .cs-sonuc-ozet mark { padding: 0 0.1em; background: var(--cs-zemin-secili); color: var(--cs-metin); font-weight: 700; }
+/* Üzerine gelinen satırın zemini, eşleşen yazının zeminiyle aynıdır. Kalın yazı ayrımı korur. */
+@media (prefers-reduced-motion: reduce) {
+  .cronbi-sohbet .cs-sonuclar { transition: none; }
+}

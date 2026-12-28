@@ -32,6 +32,8 @@
   --cs-sure: 160ms;
   --cs-egri: cubic-bezier(0.65, 0, 0.35, 1);
   --cs-odak: 3px;
+  --cs-perde: rgb(0 0 0 / 0.5);
+  --cs-golge: 0 0 0 1px var(--cs-cizgi), 0 0.5rem 1.75rem rgb(0 0 0 / 0.22);
 
   box-sizing: border-box;
   display: flex;
@@ -96,6 +98,7 @@
 /* Üst şerit */
 .cronbi-sohbet .cs-ust {
   display: flex;
+  flex: none; /* Yazı büyüyünce şerit de büyür, yazısı kesilmez. */
   align-items: center;
   gap: var(--cs-bosluk);
   min-height: var(--cs-satir);
@@ -158,6 +161,7 @@
 .cronbi-sohbet .cs-satir-metin { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .cronbi-sohbet .cs-satir-ad { font-weight: 500; overflow-wrap: break-word; }
 .cronbi-sohbet .cs-satir-alt { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); }
+.cronbi-sohbet .cs-satir-hata { color: var(--cs-hata); font-size: max(var(--cs-boyut-kucuk), 14px); font-weight: 500; }
 .cronbi-sohbet .cs-rozet {
   min-width: 1.75rem;
   padding: 0.125rem 0.5rem;
@@ -176,10 +180,11 @@
   flex: 1;
   flex-direction: column;
   gap: var(--cs-bosluk);
-  min-height: 0;
+  min-height: min(8rem, 26cqh); /* Yer yetmezse mesajlar ezilmez, bölme kayar (dosya.css). */
   margin: 0;
   padding: var(--cs-bosluk-genis);
   overflow-y: auto;
+  overflow-anchor: none; /* Bakılan yeri modül korur. Tarayıcı ikinci kez kaydırmaz. */
   overscroll-behavior: contain;
   list-style: none;
   outline: none;
@@ -191,7 +196,12 @@
   padding: var(--cs-bosluk);
   border-radius: var(--cs-kose);
   background: var(--cs-zemin-ikinci);
+  outline: none;
+  transition: background-color var(--cs-sure) var(--cs-egri);
 }
+/* Aramadan gelinen mesaj kısa süre koyu durur ve “Aranan mesaj” yazısını taşır. */
+.cronbi-sohbet .cs-mesaj[data-aranan] { background: var(--cs-zemin-secili); }
+.cronbi-sohbet .cs-mesaj[data-aranan] .cs-mesaj-ust::after { content: "Aranan mesaj"; font-size: max(var(--cs-boyut-kucuk), 14px); font-weight: 600; }
 .cronbi-sohbet .cs-mesaj-ust { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
 .cronbi-sohbet .cs-mesaj-kim { font-weight: 600; }
 .cronbi-sohbet .cs-mesaj-saat { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); }
@@ -207,9 +217,7 @@
   text-underline-offset: 0.2em;
 }
 .cronbi-sohbet .cs-dizi {
-  margin-top: 0.25rem;
   padding: 0 var(--cs-bosluk);
-  margin-inline-start: calc(var(--cs-bosluk) * -1);
   border-radius: var(--cs-kose);
   color: var(--cs-vurgu);
   font-weight: 500;
@@ -232,42 +240,81 @@
 .cronbi-sohbet .cs-alinti-kim { color: var(--cs-metin); font-weight: 600; }
 .cronbi-sohbet .cs-alinti-metin { overflow-wrap: break-word; }
 .cronbi-sohbet .cs-yanitla,
-.cronbi-sohbet .cs-vazgec {
+.cronbi-sohbet .cs-vazgec,
+.cronbi-sohbet .cs-yazi-dugmesi {
   padding: 0 var(--cs-bosluk);
   border-radius: var(--cs-kose);
   color: var(--cs-vurgu);
   font-weight: 500;
 }
-.cronbi-sohbet .cs-yanitla { margin-inline-start: calc(var(--cs-bosluk) * -1); }
+/* Mesajın altındaki düğmeler. Yazılar mesajın yazısıyla aynı hizada başlar. */
+.cronbi-sohbet .cs-eylemler { display: flex; flex-wrap: wrap; margin-inline: calc(var(--cs-bosluk) * -1); }
 .cronbi-sohbet .cs-yanitla:hover,
-.cronbi-sohbet .cs-vazgec:hover { background: var(--cs-zemin); }
-.cronbi-sohbet .cs-yanit-seridi {
+.cronbi-sohbet .cs-yazi-dugmesi:hover { background: var(--cs-zemin); }
+.cronbi-sohbet .cs-yazi-dugmesi[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+.cronbi-sohbet .cs-yanit-seridi,
+.cronbi-sohbet .cs-duzenle-seridi,
+.cronbi-sohbet .cs-eski-serit {
   display: flex;
   align-items: center;
   gap: var(--cs-bosluk);
   padding: var(--cs-bosluk) var(--cs-bosluk-genis) 0;
 }
-.cronbi-sohbet .cs-yanit-seridi .cs-yanit-metin { flex: 1; margin: 0; background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-yanit-seridi { flex-wrap: wrap; } /* Büyük yazıda “Vazgeç” alta iner, alıntı daralmaz. */
+.cronbi-sohbet .cs-yanit-seridi .cs-yanit-metin { flex: 1 1 9rem; margin: 0; background: var(--cs-zemin-ikinci); }
 .cronbi-sohbet .cs-vazgec:hover { background: var(--cs-zemin-ikinci); }
 
+.cronbi-sohbet .cs-duzenle-seridi,
+.cronbi-sohbet .cs-eski-serit { flex-wrap: wrap; justify-content: space-between; column-gap: var(--cs-bosluk); row-gap: 0; padding-top: 0; }
+.cronbi-sohbet .cs-eski-serit { background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-duzenle-yazi { margin: 0; font-weight: 600; }
+
+/* Kişiye ve takıma seslenme. Kişinin kendisine seslenildiyse zemin dolar, yazı kalınlaşır ve üstte bir cümle durur. */
+.cronbi-sohbet .cs-seslenme { padding: 0.05em 0.25em; border-radius: 0.25em; background: var(--cs-zemin-secili); color: var(--cs-metin); font-weight: 500; }
+.cronbi-sohbet .cs-seslenme[data-bana] { background: var(--cs-vurgu); color: var(--cs-vurgu-ustu); font-weight: 700; }
+.cronbi-sohbet .cs-bana { font-size: max(var(--cs-boyut-kucuk), 14px); font-weight: 600; }
+
+/* Arama kutusu. Sonuçların stili arama.css dosyasındadır. */
+.cronbi-sohbet .cs-ara { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.5rem var(--cs-bosluk-genis); }
+.cronbi-sohbet .cs-ara .cs-ara-kutu { flex-basis: 8rem; } /* Yazı büyüyünce “Temizle” alt satıra iner. */
+.cronbi-sohbet .cs-kanal-yeri { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cronbi-sohbet .cs-ara-yeri { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* Yalnız ekran okuyucunun okuduğu yazı. */
+.cronbi-sohbet .cs-gizli-yazi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Yazma alanı */
-.cronbi-sohbet .cs-uyari { margin: 0; padding: 0 var(--cs-bosluk-genis); color: var(--cs-hata); }
+.cronbi-sohbet .cs-uyari { flex: none; margin: 0; padding: 0 var(--cs-bosluk-genis); color: var(--cs-hata); }
 .cronbi-sohbet .cs-uyari:empty { display: none; }
 .cronbi-sohbet .cs-yaz {
-  position: relative; /* Ürün listesi bu şeridin üstünde açılır. */
+  flex: none;
+  position: relative; /* Ürün ve kişi listesi bu şeridin üstünde açılır. */
   display: flex;
+  flex-wrap: wrap; /* Yazı büyüyünce düğme alt satıra iner. */
+  justify-content: flex-end;
   align-items: flex-end;
-  gap: var(--cs-bosluk);
+  gap: 0.5rem var(--cs-bosluk);
   padding: var(--cs-bosluk) var(--cs-bosluk-genis);
   padding-bottom: calc(var(--cs-bosluk) + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--cs-cizgi);
 }
 /* Alanın köşesi düzdür: odak çizgisi alt kenara düz oturur. */
-.cronbi-sohbet .cs-kutu {
-  flex: 1;
+.cronbi-sohbet .cs-kutu,
+.cronbi-sohbet .cs-ara-kutu {
+  flex: 1 1 4.5rem;
   min-width: 0;
   min-height: var(--cs-hedef);
-  max-height: 8rem;
+  margin: 0;
   padding: 0.6rem 0.25rem;
   border: 0;
   border-bottom: 1px solid var(--cs-metin-ikinci);
@@ -277,7 +324,11 @@
   font: inherit;
   resize: none;
   outline: none;
+  appearance: none;
 }
+.cronbi-sohbet .cs-kutu { max-height: min(8rem, 20dvh); field-sizing: content; }
+.cronbi-sohbet .cs-ara-kutu::-webkit-search-cancel-button { display: none; } /* “Temizle” düğmesi vardır. */
+.cronbi-sohbet .cs-ara-kutu::placeholder,
 .cronbi-sohbet .cs-kutu::placeholder { color: var(--cs-metin-ikinci); opacity: 1; }
 .cronbi-sohbet .cs-gonder {
   min-width: 4.5rem;
@@ -303,10 +354,25 @@
   text-underline-offset: 0.3em;
 }
 .cronbi-sohbet a:focus-visible { outline: none; }
+.cronbi-sohbet[data-klavye="acik"] .cs-ara-kutu:focus-visible,
 .cronbi-sohbet[data-klavye="acik"] .cs-kutu:focus-visible {
   border-bottom-width: var(--cs-odak);
   border-bottom-color: var(--cs-vurgu);
   padding-bottom: calc(0.6rem - (var(--cs-odak) - 1px));
+}
+.cronbi-sohbet[data-klavye="acik"] .cs-mesaj:focus-visible .cs-mesaj-kim {
+  text-decoration: underline;
+  text-decoration-thickness: var(--cs-odak);
+  text-underline-offset: 0.3em;
+}
+/* Yazısı olmayan düğmenin altındaki düz çizgi. */
+.cronbi-sohbet[data-klavye="acik"] .cs-ekle:focus-visible::after,
+.cronbi-sohbet[data-klavye="acik"] .cs-resim-dugmesi:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--cs-odak);
+  background: var(--cs-vurgu);
 }
 .cronbi-sohbet[data-klavye="acik"] .cs-mesajlar:focus-visible { border-top: var(--cs-odak) solid var(--cs-vurgu); }
 
@@ -314,5 +380,5 @@
   .cronbi-sohbet[data-klavye="acik"] :focus-visible { outline: 2px solid CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cronbi-sohbet button { transition: none; }
+  .cronbi-sohbet button, .cronbi-sohbet .cs-mesaj { transition: none; }
 }

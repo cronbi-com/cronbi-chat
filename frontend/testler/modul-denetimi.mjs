@@ -69,7 +69,7 @@ async function ac(genislik, yukseklik, sorgu = '', ayar = {}) {
   let yazildi = true;
   try { await page.getByText(metin.slice(0, 27)).first().waitFor({ state: 'visible', timeout: 15000 }); } catch { yazildi = false; }
   adim('320: gönderilen mesaj listede göründü', yazildi);
-  adim('320: mesajdaki HTML çalışmadı', await page.evaluate(() => !window.__kotu && !document.querySelector('.cronbi-sohbet .cs-mesaj img')));
+  adim('320: mesajdaki HTML çalışmadı', await page.evaluate((aranan) => !window.__kotu && ![...document.querySelectorAll('.cronbi-sohbet .cs-mesaj')].some((e) => e.textContent.includes(aranan) && e.querySelector('img')), metin.slice(0, 27)));
   // Kısa konuşmada mesaj, yazma yerinin hemen üstünde durur. Yoksa ekran klavyesi açıkken görünmez.
   const aralik = await page.evaluate(() => {
     const liste = document.querySelector('.cs-mesajlar'), hepsi = [...liste.querySelectorAll('.cs-mesaj')], ilk = hepsi[0];

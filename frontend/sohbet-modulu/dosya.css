@@ -1,0 +1,110 @@
+/* Dosya gönderme ve gösterme. Değerler sohbet-modulu.css dosyasındaki değişkenlerden gelir. */
+/*
+ * Menü ve bırakma yüzeyi bu bölmeye göre yerleşir. Yer yetmezse bölme kendi içinde kayar.
+ * Böylece küçük ekranda ve büyük yazıda başlık, dosyalar ve "Gönder" düğmesi erişilebilir kalır.
+ */
+.cronbi-sohbet .cs-konusma { position: relative; container: cs-konusma / size; overflow: hidden auto; }
+
+.cronbi-sohbet .cs-simge { display: block; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentcolor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.cronbi-sohbet .cs-ekle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--cs-hedef);
+  padding: 0;
+  color: var(--cs-vurgu);
+}
+.cronbi-sohbet .cs-ekle:hover { background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-ekle:active { background: var(--cs-zemin-secili); }
+
+/* Gönderilecek dosyalar. Liste kısa kalır, uzunsa kendi içinde kayar. Mesajlar görünür kalır. */
+.cronbi-sohbet .cs-dosya-alani { flex: none; padding-top: 0.5rem; border-top: 1px solid var(--cs-cizgi); }
+.cronbi-sohbet .cs-dosya-alani:not([hidden]) ~ .cs-yaz { border-top: 0; }
+.cronbi-sohbet .cs-dosya-alani[data-kip="duzenleme"] { display: none; }
+.cronbi-sohbet .cs-dosya-sayisi { margin: 0; padding: 0 var(--cs-bosluk-genis); font-size: max(var(--cs-boyut-kucuk), 14px); font-weight: 600; }
+.cronbi-sohbet .cs-dosyalar {
+  /* Bölme 23rem'den alçaksa iç içe iki kaydırma olmaz: ikinci değer çok büyür, bölmenin kendisi kayar. */
+  max-height: max(7.5rem, (23rem - 100cqh) * 99);
+  margin: 0;
+  padding: 0 var(--cs-bosluk-genis);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.cronbi-sohbet .cs-dosya-satiri { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--cs-bosluk); }
+.cronbi-sohbet .cs-dosya-satiri + .cs-dosya-satiri { margin-top: 0.5rem; }
+.cronbi-sohbet .cs-dosya-resim { flex: none; width: var(--cs-hedef); height: var(--cs-hedef); object-fit: cover; }
+.cronbi-sohbet .cs-dosya-metin { display: flex; flex: 1 1 8rem; flex-direction: column; min-width: 0; }
+.cronbi-sohbet .cs-dosya-ad { font-weight: 500; overflow-wrap: anywhere; }
+.cronbi-sohbet .cs-dosya-durum { color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); overflow-wrap: break-word; }
+.cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-metin { flex-basis: 100%; }
+.cronbi-sohbet .cs-dosya-satiri[data-durum="hata"] .cs-dosya-durum { color: var(--cs-hata); }
+.cronbi-sohbet .cs-dosya-dugmeler { display: flex; flex-wrap: wrap; margin-inline: auto calc(var(--cs-bosluk) * -1); }
+.cronbi-sohbet .cs-dosya-satiri .cs-yazi-dugmesi:hover { background: var(--cs-zemin-ikinci); }
+
+.cronbi-sohbet .cs-cubuk { display: block; height: 0.25rem; margin-top: 0.25rem; overflow: hidden; background: var(--cs-cizgi); }
+.cronbi-sohbet .cs-cubuk::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--cs-vurgu);
+  transform: scaleX(var(--cs-oran, 0));
+  transform-origin: 0 50%;
+  transition: transform var(--cs-sure) var(--cs-egri);
+}
+
+/* Dosya sürüklenince bölmenin üstünde duran yüzey */
+.cronbi-sohbet .cs-birak {
+  position: absolute;
+  z-index: 70;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--cs-bosluk-genis);
+  background: var(--cs-zemin-secili);
+  color: var(--cs-metin);
+  font-size: max(var(--cs-boyut-baslik), 14px);
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--cs-sure) var(--cs-egri), visibility var(--cs-sure) var(--cs-egri);
+}
+.cronbi-sohbet .cs-konusma[data-birak] .cs-birak { opacity: 1; visibility: visible; }
+
+/* Mesajdaki dosya */
+.cronbi-sohbet .cs-dosya-yeri { margin-top: 0.25rem; }
+.cronbi-sohbet .cs-dosya { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--cs-bosluk); padding: 0.25rem 0 0.25rem var(--cs-bosluk); border-radius: calc(var(--cs-kose) / 2); background: var(--cs-zemin); }
+.cronbi-sohbet .cs-dosya .cs-yazi-dugmesi { display: inline-flex; align-items: center; min-height: var(--cs-hedef); margin-inline-start: auto; }
+.cronbi-sohbet .cs-dosya .cs-yazi-dugmesi:hover { background: var(--cs-zemin-ikinci); }
+
+/* Resmin yeri önceden ayrılır. Köşeler düzdür: odak çizgisi alt kenara düz oturur. */
+.cronbi-sohbet .cs-resim-yeri {
+  display: grid;
+  width: min(100%, var(--cs-resim-en));
+  min-width: min(100%, 8rem);
+  min-height: var(--cs-hedef);
+  aspect-ratio: var(--cs-resim-oran);
+  background: var(--cs-zemin);
+}
+.cronbi-sohbet .cs-resim-yeri > * { min-width: 0; min-height: 0; }
+.cronbi-sohbet .cs-resim-bekle { place-self: center; padding: 0.5rem; color: var(--cs-metin-ikinci); font-size: max(var(--cs-boyut-kucuk), 14px); text-align: center; }
+.cronbi-sohbet .cs-resim-dugmesi { position: relative; width: 100%; height: 100%; padding: 0; color: var(--cs-vurgu); font-weight: 500; }
+.cronbi-sohbet .cs-resim { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Büyük görünüm */
+.cronbi-sohbet .cs-buyuk { width: min(100% - 2rem, 64rem); }
+.cronbi-sohbet .cs-buyuk-ic { display: flex; flex-direction: column; gap: var(--cs-bosluk); max-height: calc(100dvh - 2rem); padding: var(--cs-bosluk-genis); }
+.cronbi-sohbet .cs-buyuk-yer { display: grid; flex: 1 1 auto; min-height: 0; place-items: center; overflow: hidden; }
+.cronbi-sohbet .cs-buyuk-resim { display: block; max-width: 100%; max-height: min(75dvh, 100%); object-fit: contain; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cronbi-sohbet .cs-birak, .cronbi-sohbet .cs-cubuk::after { transition: none; }
+}
+@media (forced-colors: active) {
+  .cronbi-sohbet .cs-cubuk { border: 1px solid CanvasText; }
+  .cronbi-sohbet .cs-cubuk::after { forced-color-adjust: none; background: Highlight; }
+}

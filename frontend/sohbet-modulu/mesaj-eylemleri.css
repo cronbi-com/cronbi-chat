@@ -1,0 +1,120 @@
+/* Tepkiler, açılan menü ve pencereler. Değerler sohbet-modulu.css dosyasındaki değişkenlerden gelir. */
+.cronbi-sohbet .cs-tepkiler { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.5rem; }
+.cronbi-sohbet .cs-tepki {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: var(--cs-hedef);
+  max-width: 100%;
+  padding: 0 0.625rem;
+  border-radius: 999px;
+  background: var(--cs-zemin);
+}
+.cronbi-sohbet .cs-tepki:hover { background: var(--cs-zemin-secili); }
+.cronbi-sohbet .cs-tepki[aria-pressed="true"] { background: var(--cs-zemin-secili); font-weight: 600; }
+.cronbi-sohbet .cs-tepki-isaret { overflow-wrap: anywhere; }
+.cronbi-sohbet .cs-tepki-sayi { font-size: max(var(--cs-boyut-kucuk), 14px); white-space: nowrap; }
+
+/* Düğmenin yanında açılan menü */
+.cronbi-sohbet .cs-acilir {
+  position: absolute;
+  z-index: 60;
+  top: var(--cs-y, 0);
+  left: var(--cs-x, 0);
+  display: flex;
+  flex-direction: column;
+  min-width: min(10rem, 100% - 1rem);
+  max-width: calc(100% - 1rem);
+  padding: 0.25rem;
+  border-radius: var(--cs-kose);
+  background: var(--cs-zemin);
+  box-shadow: var(--cs-golge);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.25rem);
+  transition: opacity var(--cs-sure) var(--cs-egri), transform var(--cs-sure) var(--cs-egri), visibility var(--cs-sure) var(--cs-egri);
+}
+.cronbi-sohbet .cs-acilir[data-acik="evet"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  /* Menü açılır açılmaz görünür sayılır. Yoksa odak ilk satıra gitmez. */
+  transition: opacity var(--cs-sure) var(--cs-egri), transform var(--cs-sure) var(--cs-egri);
+}
+.cronbi-sohbet .cs-acilir-satir { padding: 0 var(--cs-bosluk); border-radius: calc(var(--cs-kose) - 0.25rem); font-weight: 500; text-align: start; }
+.cronbi-sohbet .cs-acilir-satir:hover,
+.cronbi-sohbet .cs-acilir-satir:active,
+.cronbi-sohbet .cs-acilir-satir[aria-checked="true"] { background: var(--cs-zemin-secili); }
+.cronbi-sohbet .cs-tepki-menusu { flex-flow: row wrap; gap: 0.25rem; width: calc(var(--cs-hedef) * 4 + 1.25rem); min-width: 0; }
+.cronbi-sohbet .cs-tepki-menusu .cs-acilir-satir { position: relative; width: var(--cs-hedef); padding: 0; border-radius: 0; font-size: 1.375rem; text-align: center; }
+/* Kişinin verdiği tepkide onay işareti durur. Seçim yalnız zemin renginden anlaşılmaz. */
+.cronbi-sohbet .cs-tepki-menusu .cs-acilir-satir[aria-checked="true"]::before {
+  content: "✓";
+  position: absolute;
+  top: 0;
+  right: 0.125rem;
+  color: var(--cs-metin);
+  font-size: max(var(--cs-boyut-kucuk), 14px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/*
+ * Pencereler. Kapanınca durum hemen değişir, yalnız görüntü yumuşak kapanır.
+ * "allow-discrete" bilmeyen tarayıcıda pencere hemen kapanır.
+ */
+.cronbi-sohbet .cs-pencere {
+  width: min(100% - 2rem, 26rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--cs-kose);
+  background: var(--cs-zemin);
+  box-shadow: var(--cs-golge);
+  color: var(--cs-metin);
+  outline: none;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition:
+    opacity var(--cs-sure) var(--cs-egri),
+    transform var(--cs-sure) var(--cs-egri),
+    display var(--cs-sure) var(--cs-egri) allow-discrete,
+    overlay var(--cs-sure) var(--cs-egri) allow-discrete;
+}
+.cronbi-sohbet .cs-pencere[open] { opacity: 1; transform: none; }
+.cronbi-sohbet .cs-pencere::backdrop {
+  background: var(--cs-perde, rgb(0 0 0 / 0.5));
+  opacity: 0;
+  transition:
+    opacity var(--cs-sure, 160ms) var(--cs-egri, cubic-bezier(0.65, 0, 0.35, 1)),
+    display var(--cs-sure, 160ms) var(--cs-egri, cubic-bezier(0.65, 0, 0.35, 1)) allow-discrete,
+    overlay var(--cs-sure, 160ms) var(--cs-egri, cubic-bezier(0.65, 0, 0.35, 1)) allow-discrete;
+}
+.cronbi-sohbet .cs-pencere[open]::backdrop { opacity: 1; }
+@starting-style {
+  .cronbi-sohbet .cs-pencere[open] { opacity: 0; transform: translateY(0.5rem); }
+  .cronbi-sohbet .cs-pencere[open]::backdrop { opacity: 0; }
+}
+.cronbi-sohbet .cs-pencere-ic { display: flex; flex-direction: column; gap: var(--cs-bosluk); padding: var(--cs-bosluk-genis); }
+.cronbi-sohbet .cs-pencere-ozet { margin: 0; padding: 0.5rem var(--cs-bosluk); border-radius: calc(var(--cs-kose) / 2); background: var(--cs-zemin-ikinci); overflow-wrap: anywhere; }
+.cronbi-sohbet .cs-pencere-yazi { margin: 0; }
+.cronbi-sohbet .cs-pencere-hata { margin: 0; color: var(--cs-hata); }
+.cronbi-sohbet .cs-pencere-hata:empty { display: none; }
+.cronbi-sohbet .cs-pencere-dugmeler { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.cronbi-sohbet .cs-pencere .cs-yazi-dugmesi:hover { background: var(--cs-zemin-ikinci); }
+.cronbi-sohbet .cs-sil-dugmesi { padding: 0 var(--cs-bosluk-genis); border-radius: var(--cs-kose); background: var(--cs-hata); color: var(--cs-zemin); font-weight: 600; }
+.cronbi-sohbet .cs-sil-dugmesi:hover { background: color-mix(in srgb, var(--cs-hata) 88%, var(--cs-metin)); }
+.cronbi-sohbet .cs-sil-dugmesi:active { background: color-mix(in srgb, var(--cs-hata) 76%, var(--cs-metin)); }
+.cronbi-sohbet .cs-sil-dugmesi[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+
+@media (forced-colors: active) {
+  .cronbi-sohbet .cs-acilir, .cronbi-sohbet .cs-pencere { border: 1px solid CanvasText; }
+  .cronbi-sohbet .cs-tepki[aria-pressed="true"] { border: 1px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cronbi-sohbet .cs-acilir, .cronbi-sohbet .cs-acilir[data-acik="evet"], .cronbi-sohbet .cs-pencere, .cronbi-sohbet .cs-pencere::backdrop { transition: none; transform: none; }
+}

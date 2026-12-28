@@ -84,7 +84,10 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Canlı destek, gerçek HTTP | 36 denetimin 36'sı geçti. Aynı anda gelen istekler de denendi. |
 | Canlı destek, izole Chromium ve WebKit | Chromium'da 208, WebKit'te 207 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 | Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
-| Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 785 testin 785'i geçti. |
+| Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 835 testin 835'i geçti. |
+| Paneldeki yeni özellikler, gerçek yerel sunucu | Chromium'da ve WebKit'te 19 adımın 19'u geçti. Takım adı `@devs` de denendi. |
+| Paneldeki yeni özellikler, taklit sunucu | Chromium'da ve WebKit'te 366 adımın 366'sı geçti. |
+| Modülün eski denetimi, gerçek yerel sunucu | Chromium'da ve WebKit'te 82 adımın 82'si geçti. |
 | Panel uçlarını bilerek bozma | 16 bozmanın 15'ini testler yakaladı. Kalan bozmada ikinci denetim işi yine durdurdu. |
 
 Test komutu `deploy/local/README.md` dosyasındadır.
@@ -110,6 +113,8 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 
 - Bir kişi aynı adlı iki dosyayı aynı anda yüklerse Frappe dosyaları karıştırabilir. Biri hata verir ya da bozuk kaydedilir. Kusur Frappe'nin kendi yükleme kodundadır.
 - Aynı içerikli dosya başka adla yeniden gönderilirse ekranda ilk dosyanın adı çıkar. Frappe aynı içeriği iki kez saklamaz.
+- “/” ile ürün seçimi bu değişiklikten sonra denenmedi. Yerelde ürün sitesi yoktu. Ürün seçimi dosyaları değişmedi.
+- Canlı sitede şifre e-postası gelmiyor. Kurulum adımları `docs/EPOSTA-KURULUMU.md` dosyasındadır.
 - Paneldeki sohbet doğrudan mesajları göstermez. Arama da doğrudan mesajlara bakmaz.
 - Aşağı çekme hareketinin düğmesi yoktur. Parmağını sürükleyemeyen kişi sayfayı kapatıp yeniden açmalıdır.
 - Konu dizisine yazılan yanıt kanal üyelerine bildirim göndermeyebilir. Ekranda denenmedi.

@@ -86,7 +86,7 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
 | Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 835 testin 835'i geçti. |
 | Paneldeki yeni özellikler, gerçek yerel sunucu | Chromium'da ve WebKit'te 19 adımın 19'u geçti. Takım adı `@devs` de denendi. |
-| Paneldeki yeni özellikler, taklit sunucu | Chromium'da ve WebKit'te 366 adımın 366'sı geçti. |
+| Paneldeki yeni özellikler, taklit sunucu | Chromium'da ve WebKit'te 412 adımın 412'si geçti. |
 | Modülün eski denetimi, gerçek yerel sunucu | Chromium'da ve WebKit'te 82 adımın 82'si geçti. |
 | Panel uçlarını bilerek bozma | 16 bozmanın 15'ini testler yakaladı. Kalan bozmada ikinci denetim işi yine durdurdu. |
 

@@ -21,6 +21,11 @@ const HATALAR = {
 /** Aynı dosya yeniden gönderilince sonucu değişmeyen hatalar. */
 const kesinMi = ({ durum, tur }) => durum === 413 || ['VirusFoundError', 'MaxFileSizeReachedError'].includes(tur);
 
+const BELIRSIZ = 'Dosya gitmiş olabilir. Önce mesajlara bakın.';
+
+/** Baytların tümü gittiyse ve yanıt yolda kaybolduysa dosya kaydedilmiş olabilir. */
+export const belirsizMi = ({ durum, tur }, tumuGitti) => tumuGitti && [0, 502, 503, 504].includes(durum) && !Object.hasOwn(HATALAR, tur || '');
+
 /** Sunucunun hatasını kişinin anlayacağı cümleye çevirir. */
 export function yuklemeHatasi({ durum, tur } = {}) {
   if (Object.hasOwn(HATALAR, tur || '')) return HATALAR[tur];
@@ -67,7 +72,7 @@ export function dosyaYukle({ adres, belirtec, alanlar, ilerleme, gitti, isaret }
  * `gonder(alanlar, ayar)`  bir dosyayı gönderir. Hatada `{ durum, tur }` taşıyan hata fırlatır.
  * `duyur(yazi)`            ekran okuyucuya kısa bilgi verir
  * `uyar(yazi)`             herkesin gördüğü uyarıyı yazar
- * `hataDegisti(yeniHata)`  hatalı dosya sayısı değişti
+ * `hataDegisti(yeni)`      hatalı dosya sayısı değişti. `yeni`: 'yok', 'hata' ya da 'belirsiz'
  * `degisti(gonderildi)`    mesaj listesinin yenilenmesi gerekir
  * `yaziyiGeriVer(taslak)`  çıkarılan dosyayla birlikte gidecek yazı kutuya döner
  * `odakVer()`              kuyrukta odaklanacak düğme kalmadı
@@ -81,16 +86,17 @@ export function dosyaKuyruguKur({ kanal, gonder, duyur, uyar, hataDegisti, degis
   let kapandi = false;
 
   let hataliSayisi = 0;
+  const hatalilar = () => dosyalar.filter((d) => d.durum === 'hata');
   /** Liste kısadır ve kayar. Kaç dosya olduğunu ve kaçının gitmediğini üstteki satır söyler. */
-  function say() {
-    const hatali = dosyalar.filter((d) => d.durum === 'hata').length;
+  function say(yeni = 'hata') {
+    const hatali = hatalilar().length;
     alan.hidden = !dosyalar.length;
     sayi.hidden = dosyalar.length < 2;
     sayi.textContent = `${dosyalar.length} dosya${hatali ? `, ${hatali} hatalı` : ''}`;
     if (hatali === hataliSayisi) return;
-    const yeniHata = hatali > hataliSayisi;
+    const artti = hatali > hataliSayisi;
     hataliSayisi = hatali;
-    hataDegisti(yeniHata);
+    hataDegisti(artti ? yeni : 'yok');
   }
 
   function ciz(d) {
@@ -207,9 +213,10 @@ export function dosyaKuyruguKur({ kanal, gonder, duyur, uyar, hataDegisti, degis
     } catch (hata) {
       if (hata?.iptal || kapandi || !dosyalar.includes(d)) return;
       const neden = { durum: hata?.durum ?? 0, tur: hata?.tur };
-      Object.assign(d, { durum: 'hata', hata: yuklemeHatasi(neden), kesin: kesinMi(neden) });
+      const belirsiz = !hata?.gitmedi && belirsizMi(neden, d.durum === 'denetleniyor');
+      Object.assign(d, { durum: 'hata', hata: belirsiz ? BELIRSIZ : yuklemeHatasi(neden), kesin: kesinMi(neden), belirsiz });
       ciz(d);
-      say();
+      say(belirsiz ? 'belirsiz' : 'hata');
       gorunurYap(d.satir);
       duyur(`${d.dosya.name}: ${d.hata}`);
       // Yanıt yolda kaybolmuş olabilir. Dosya gittiyse kişi onu mesajlarda görür.
@@ -220,7 +227,8 @@ export function dosyaKuyruguKur({ kanal, gonder, duyur, uyar, hataDegisti, degis
   return {
     alan,
     ekle,
-    hataVar: () => dosyalar.some((d) => d.durum === 'hata'),
+    /** Kanal satırındaki kısa yazı. Hatalı dosya yoksa boştur. */
+    hataYazisi: () => (!hatalilar().length ? '' : hatalilar().every((d) => d.belirsiz) ? 'Dosya gitmiş olabilir' : 'Dosya gönderilemedi'),
     hazirVar: () => dosyalar.some((d) => d.durum === 'hazir'),
     /** Hazır dosyaları sıraya koyar. Yazı ve yanıt ilk dosyayla gider. */
     gonder(ek) {

@@ -22,7 +22,7 @@ export function iletiOzeti(m) {
 
 /**
  * `kisiAdi(m)`     yazanın adı
- * `kendi()`        `{ kimlik, takimlar }`
+ * `kendi()`        `{ kimlik, takimlar, adlar }`. `adlar`, kişi listesi yenilenince değişen sayıdır.
  * `dosyaCiz(m)`    dosya iletisinin gövdesi
  * `tepkiCiz(m)`    tepki düğmeleri
  * `eylemCiz(m)`    mesajın altındaki düğmeler
@@ -35,6 +35,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
   const kartlar = new Map();
   let altta = true;
   let sesSayaci = 0;
+  let cizilenAdlar = kendi().adlar;
   /** Liste topluca dolunca ekran okuyucu bütün mesajları okumaz. Sonra gelen tek mesajı okur. */
   const sessizDoldur = () => {
     liste.setAttribute('aria-live', 'off');
@@ -77,7 +78,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
       guncelle(m) {
         const ben = kendi();
         const govde = oge('div', { class: 'cs-mesaj-govde' });
-        const govdeImzasi = [m.text, ben, m.file];
+        const govdeImzasi = [m.text, ben.kimlik, ben.takimlar, m.file];
         let bana = null;
         if (imzalar.govde !== JSON.stringify(govdeImzasi)) {
           govde.append(guvenliIcerik(m.text || '', ben));
@@ -91,14 +92,14 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
           oge('time', { class: 'cs-mesaj-saat', datetime: String(m.creation).replace(' ', 'T').slice(0, 19) }, zamanYaz(m.creation)),
           Number(m.is_edited) ? oge('span', { class: 'cs-mesaj-saat cs-duzenlendi' }, 'düzenlendi') : null,
           li.dataset.bana ? oge('span', { class: 'cs-bana' }, li.dataset.bana === 'takim' ? 'Takımınıza seslenildi' : 'Size seslenildi') : null));
-        koy('alinti', [m.is_reply, m.replied_message_details], () => alintiyiCiz(m));
+        koy('alinti', [m.is_reply, m.replied_message_details, ben.adlar], () => alintiyiCiz(m));
         koy('dosya', [m.message_type, m.file, m.file_size, m.thumbnail_width], () => dosyaCiz(m));
         koy('govde', govdeImzasi, () => {
           const yazi = govde.textContent.trim();
           // Açıklaması olmayan dosyada ad bir kez yazılır.
           return yazi && !(m.file && ayniDosyaAdi(yazi, dosyaAdi(m.file))) ? govde : null;
         });
-        koy('tepki', [m.message_reactions, ben.kimlik], () => tepkiCiz(m));
+        koy('tepki', [m.message_reactions, ben.kimlik, ben.adlar], () => tepkiCiz(m));
         koy('eylem', eylemImzasi(m), () => eylemCiz(m));
       },
     };
@@ -119,6 +120,7 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
     dugmeBul,
     odakla,
     var: (kimlik) => kartlar.has(kimlik),
+    odakBurada: (kimlik) => Boolean(kartlar.get(kimlik)?.li.contains(document.activeElement)),
     /** Mesajları eskiden yeniye çizer. Kişi en alttaysa yeni mesaj görünür, değilse baktığı yer kaymaz. */
     ciz(mesajlar, asagi = false) {
       const inilecek = asagi || altaYakin();
@@ -130,7 +132,8 @@ export function mesajListesiKur({ kisiAdi, kendi, dosyaCiz, tepkiCiz, eylemCiz, 
       const odakMesaji = odakli && [...kartlar].find(([, k]) => k.li.contains(odakli))?.[0];
 
       const kalan = new Set(mesajlar.map((m) => m.name));
-      if (![...kartlar.keys()].some((ad) => kalan.has(ad))) sessizDoldur();
+      if (![...kartlar.keys()].some((ad) => kalan.has(ad)) || kendi().adlar !== cizilenAdlar) sessizDoldur();
+      cizilenAdlar = kendi().adlar;
       for (const [ad, kart] of kartlar) {
         if (kalan.has(ad)) continue;
         kart.li.remove();

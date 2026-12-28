@@ -32,9 +32,10 @@ export function eslesmeleriAyir(yazi, aranan) {
 
 /**
  * `ara(metin, isaret)` sunucuya sorar. `ac(sonuc)` bulunan mesajı açar.
+ * `izinli(kanal)` kişinin kanalı hâlâ gördüğünü söyler. Göremediği kanalın sonucu yazılmaz.
  * `gorunum(acik)` arama açılınca kanal listesini gizler, kapanınca gösterir.
  */
-export function aramayiKur({ girdi, temizle, yer, ara, ac, gorunum, kisiAdi, kanalAdi, modulAdresi }) {
+export function aramayiKur({ girdi, temizle, yer, ara, ac, izinli, gorunum, kisiAdi, kanalAdi, modulAdresi }) {
   const stil = oge('link', { rel: 'stylesheet', href: new URL('arama.css', new URL(modulAdresi, location.href)).href });
   document.head.append(stil);
   const yazi = oge('p', { class: 'cs-bos cs-ara-durum', role: 'status' });
@@ -61,9 +62,11 @@ export function aramayiKur({ girdi, temizle, yer, ara, ac, gorunum, kisiAdi, kan
     liste.replaceChildren(...satirlar);
   };
 
+  const sayiYaz = (sayi) => (sayi ? `${sayi} mesaj bulundu.` : YAZILAR.bos);
+
   function satir(sonuc, aranan) {
     const kanal = kanalAdi(sonuc.channel_id);
-    return oge('li', {},
+    return oge('li', { 'data-sonuc-kanali': sonuc.channel_id },
       oge('button', { type: 'button', class: 'cs-satir cs-sonuc', onclick: (olay) => {
         liste.querySelector('[data-son]')?.removeAttribute('data-son');
         olay.currentTarget.dataset.son = 'evet';
@@ -81,8 +84,8 @@ export function aramayiKur({ girdi, temizle, yer, ara, ac, gorunum, kisiAdi, kan
     try {
       const yanit = await ara(metin, benim.signal);
       if (benim !== istek) return;
-      const bulunan = Array.isArray(yanit?.messages) ? yanit.messages : [];
-      goster(bulunan.length ? `${bulunan.length} mesaj bulundu.` : YAZILAR.bos,
+      const bulunan = (Array.isArray(yanit?.messages) ? yanit.messages : []).filter((s) => izinli(s.channel_id));
+      goster(sayiYaz(bulunan.length),
         { satirlar: bulunan.map((s) => satir(s, metin)), dahaVar: yanit?.more === true });
     } catch (hata) {
       if (benim !== istek) return;
@@ -134,6 +137,17 @@ export function aramayiKur({ girdi, temizle, yer, ara, ac, gorunum, kisiAdi, kan
   basla();
 
   return {
+    /** Kişinin artık göremediği kanalların sonuçları kalkar. */
+    suz(gorulen = izinli) {
+      const kalkan = [...liste.children].filter((li) => !gorulen(li.dataset.sonucKanali));
+      if (!kalkan.length) return;
+      const odakGider = kalkan.some((li) => li.contains(document.activeElement));
+      kalkan.forEach((li) => li.remove());
+      if (!liste.children.length) not.hidden = true;
+      // Yeni arama sürüyorsa “Aranıyor…” yazısı durur.
+      if (!liste.inert) yazi.textContent = sayiYaz(liste.children.length);
+      if (odakGider) girdi.focus({ preventScroll: true });
+    },
     kaldir() {
       durdur();
       stil.remove();

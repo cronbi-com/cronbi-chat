@@ -135,8 +135,9 @@ export function acilirKur(yer, kaydirilan) {
 
 /**
  * Silme onayı. `sil(kimlik)` mesajı siler. `kapandi(kimlik, silindi)` odağı uygun yere götürür.
+ * `gecSonuc(kimlik, silindi)` pencere silme bitmeden kapandıysa sonucu söyler.
  */
-export function silmeOnayiKur({ kok, sil, kapandi }) {
+export function silmeOnayiKur({ kok, sil, kapandi, gecSonuc }) {
   const mesajOzeti = oge('p', { class: 'cs-pencere-ozet', id: 'cs-sil-ozet' });
   const aciklama = oge('p', { class: 'cs-pencere-yazi', id: 'cs-sil-aciklama' });
   const hata = oge('p', { class: 'cs-pencere-hata', role: 'alert' });
@@ -163,13 +164,11 @@ export function silmeOnayiKur({ kok, sil, kapandi }) {
     const benim = mesaj;
     hata.textContent = '';
     bekle(true);
-    try {
-      await sil(benim);
-      silindi = benim === mesaj;
-    } catch {
-      if (benim === mesaj) hata.textContent = 'Mesaj silinemedi. Yeniden deneyin.';
-    }
-    if (benim !== mesaj) return;
+    const oldu = await sil(benim.kimlik).then(() => true, () => false);
+    // Tarayıcı ikinci Escape'te pencereyi kapatabilir. Sonuç o zaman konuşmada yazar.
+    if (benim !== mesaj) return gecSonuc(benim.kimlik, oldu);
+    silindi = oldu;
+    if (!oldu) hata.textContent = 'Mesaj silinemedi. Yeniden deneyin.';
     bekle(false);
     if (silindi) pencere.close();
   }
@@ -180,15 +179,15 @@ export function silmeOnayiKur({ kok, sil, kapandi }) {
     const benim = mesaj;
     mesaj = null;
     bekle(false);
-    if (benim) kapandi(benim, silindi);
+    if (benim) kapandi(benim.kimlik, silindi);
   });
   kok.append(pencere);
 
   return {
-    acikMesaj: () => mesaj,
+    acikMesaj: () => mesaj?.kimlik ?? null,
     suruyorMu: () => suruyor,
     ac({ kimlik, metin, yanitVar }) {
-      mesaj = kimlik;
+      mesaj = { kimlik };
       silindi = false;
       hata.textContent = '';
       mesajOzeti.textContent = metin;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eslesmeleriAyir } from '../sohbet-modulu/arama.js';
 import { ayniDosyaAdi, dosyaAdi } from '../sohbet-modulu/dosya-goster.js';
-import { EN_BUYUK_DOSYA, yuklemeHatasi } from '../sohbet-modulu/dosya.js';
+import { EN_BUYUK_DOSYA, belirsizMi, yuklemeHatasi } from '../sohbet-modulu/dosya.js';
 import { silinmisMi } from '../sohbet-modulu/mesaj-listesi.js';
 import { tepkileriOku } from '../sohbet-modulu/mesaj-eylemleri.js';
 import { boyutYaz, katla, zamanYaz } from '../sohbet-modulu/ortak.js';
@@ -115,7 +115,10 @@ test('gönderilen yazı taslaktan çıkar, sonradan yazılan kalır', () => {
   const taslak = (metin, yanitlanan = null, duzenlenen = null) => ({ metin, isaretler: [], yanitlanan, duzenlenen });
   const an = { metin: 'selam', yanitlanan: yanit, duzenlenen: null };
   assert.deepEqual(gonderileniCikar(taslak('selam', yanit), an), taslak(''));
-  assert.deepEqual(gonderileniCikar(taslak('selam ek', yanit), an), taslak('selam ek'));
+  assert.deepEqual(gonderileniCikar(taslak('selam ek', yanit), an), taslak(' ek'));
+  assert.deepEqual(gonderileniCikar(taslak('ek selam', yanit), an), taslak('ek selam'));
+  const isaretli = { ...taslak('selam @Işıl ve @Can', yanit), isaretler: [{ bas: 0, son: 5, kisi: 'a' }, { bas: 6, son: 11, kisi: 'b' }, { bas: 15, son: 19, kisi: 'c' }] };
+  assert.deepEqual(gonderileniCikar(isaretli, an), { ...taslak(' @Işıl ve @Can'), isaretler: [{ bas: 1, son: 6, kisi: 'b' }, { bas: 10, son: 14, kisi: 'c' }] });
   const yeniYanit = { kimlik: 'y2' };
   assert.deepEqual(gonderileniCikar(taslak('selam', yeniYanit), an), taslak('', yeniYanit));
   // Kişi bu arada düzenlemeye geçti: gönderilen yazı alttaki yarım mesajdan çıkar.
@@ -138,4 +141,11 @@ test('takımın kişiye ulaştığını `me` söyler, `me` yoksa `mine` listesin
   assert.deepEqual(kendiTakimlari([takim('devs', true), takim('satis', false)], ['satis']), ['devs']);
   assert.deepEqual(kendiTakimlari([takim('devs'), takim('satis')], ['satis']), ['satis']);
   assert.deepEqual(kendiTakimlari([], ['devs']), ['devs']);
+});
+
+test('baytlar gittikten sonra kopan yükleme belirsizdir, bilinen hata kesindir', () => {
+  for (const durum of [0, 502, 503, 504]) assert.equal(belirsizMi({ durum }, true), true);
+  assert.equal(belirsizMi({ durum: 0 }, false), false);
+  assert.equal(belirsizMi({ durum: 500 }, true), false);
+  assert.equal(belirsizMi({ durum: 503, tur: 'ScannerUnavailableError' }, true), false);
 });

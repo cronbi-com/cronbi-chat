@@ -68,6 +68,7 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - O yükleme başarısız olursa kanalın satırında “Dosya gönderilemedi” yazar.
 - Panel modülü kaldırınca süren yükleme durur. Örneğin kişi panelde başka sayfaya geçince dosya gitmez.
 - Kişi kanaldan çıkarılırsa modül o kanalın yarım mesajını ve dosyalarını siler.
+- Dosyanın tümü gittikten sonra bağlantı koparsa “Dosya gitmiş olabilir. Önce mesajlara bakın.” yazar.
 - Virüslü ve çok büyük dosyada “Yeniden dene” düğmesi çıkmaz.
 - Aynı içerikli dosya başka adla gönderilirse ekranda ilk dosyanın adı görünür. Bu, Frappe'nin davranışıdır.
 - Modül dosyayı yalnız `cronbi_chat.panel.files.read` ucundan okur.
@@ -75,6 +76,12 @@ Bu klasörde Raven'in frontend kodundan kopya yoktur.
 - Öteki dosyalar yalnız iner. PDF, SVG ve HTML dosyası panelde açılmaz.
 - 5 MB üstündeki resim kendiliğinden inmez. Kişi “Resmi göster” düğmesine basar.
 - Modül resmi `data:` adresiyle çizer. İstoç ve Thoptan panelleri `blob:` adresli resme izin vermez.
+
+## Gönderme sürerken
+
+- Mesaj sunucuya giderken kişi kanaldan çıkabilir. Sonuç gelene kadar o kanalda “Gönder” düğmesi kapalı kalır.
+- Mesaj gönderilemezse kişi bunu bulunduğu ekranda okur. Kanalın satırında da “Mesaj gönderilemedi” yazar.
+- Yanıt yolda kaybolursa “Mesaj gitmiş olabilir. Önce mesajlara bakın.” yazar.
 
 ## Takımlar
 
@@ -120,6 +127,14 @@ const baglanti = window.CronbiSohbet.sohbetModulunuBagla(oge, {
 });
 baglanti.kaldir();
 ```
+
+`kodAl` işlevinin sonucu sohbetin kapanıp kapanmayacağını belirler:
+
+- İzin yoksa `null` dönün. Modül mesajları hemen ekrandan kaldırır ve `gizle` işlevini çağırır.
+- Panelin sunucusuna ulaşılamadıysa `fetch` hatasını yakalamayın. Modül ekranı korur ve 15 saniye sonra yeniden dener.
+- Panelin sunucusu 5xx ya da 429 döndüyse hatayı `durum` alanıyla fırlatın. Örneğin `throw Object.assign(new Error(), { durum: 503 })` yazın.
+- Panel ağ hatasında da `null` dönerse modül bunu “izin yok” sayar ve sohbeti kapatır.
+- Bu kural açılıştan sonrası içindir. Sohbet hiç açılamazsa modül her durumda gizlenir.
 
 Oturum belirteci yalnız bellekte durur. Belirteç adrese, çereze ve tarayıcı deposuna yazılmaz.
 

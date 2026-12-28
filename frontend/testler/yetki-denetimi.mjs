@@ -9,15 +9,16 @@ const require = createRequire(process.env.PLAYWRIGHT_KOK || import.meta.url);
 const { chromium, webkit } = require('@playwright/test');
 
 const KANALLAR = ['a-kanali', 'b-kanali'];
-let uyelik, oturumlar, kodSayisi, siteKapali;
-const sifirla = () => { uyelik = new Set(KANALLAR); oturumlar = new Set(); kodSayisi = 0; siteKapali = false; };
+let uyelik, oturumlar, kodSayisi, siteKapali, girisArizasi, kodKopuk;
+const sifirla = () => { uyelik = new Set(KANALLAR); oturumlar = new Set(); kodSayisi = 0; siteKapali = false; girisArizasi = 0; kodKopuk = false; };
 const KANCALI = { js: 'text/javascript', css: 'text/css' };
 const SAYFA = `<!doctype html><html lang="tr"><meta charset="utf-8"><title>Deneme</title><div id="kap" style="height:600px"></div>
 <script type="module">
 import { sohbetModulunuBagla } from '/modul/sohbet-modulu.js';
 window.gizlendi = 0;
+window.kodIstegi = 0;
 sohbetModulunuBagla(document.getElementById('kap'), { sohbetAdresi: location.origin, modulAdresi: '/modul/',
-  kodAl: async () => { const y = await fetch('/kod', { method: 'POST' }); return y.ok ? (await y.json()).kod : null; },
+  kodAl: async () => { window.kodIstegi += 1; const y = await fetch('/kod', { method: 'POST' }); return y.ok ? (await y.json()).kod : null; },
   gizle: () => { window.gizlendi += 1; } });
 </script></html>`;
 const sunucu = createServer(async (istek, yanit) => {
@@ -29,8 +30,9 @@ const sunucu = createServer(async (istek, yanit) => {
     yanit.writeHead(200, { 'content-type': KANCALI[extname(dosya.pathname).slice(1)] || 'text/plain' });
     return yanit.end(await readFile(dosya));
   }
-  if (adres.pathname === '/kod') { kodSayisi += 1; return uyelik.size ? json(200, { kod: 'k' + kodSayisi }) : json(404, {}); }
+  if (adres.pathname === '/kod') { kodSayisi += 1; if (kodKopuk) return istek.socket.destroy(); return uyelik.size ? json(200, { kod: 'k' + kodSayisi }) : json(404, {}); }
   if (siteKapali) return istek.socket.destroy();
+  if (adres.pathname.endsWith('redeem_code') && girisArizasi) return girisArizasi === 'kes' ? istek.socket.destroy() : json(girisArizasi, {});
   if (adres.pathname.endsWith('redeem_code')) { const b = 'b' + kodSayisi; oturumlar.add(b); return json(200, { message: { access_token: b } }); }
   const belirtec = (istek.headers.authorization || '').slice(7);
   if (!uyelik.size || !oturumlar.has(belirtec)) return json(403, {});
@@ -108,6 +110,28 @@ for (const genislik of [320, 1100]) {
   await ilerlet(s, 16);
   adim('klavye odağı listedeyken de çıkarılan kanal düştü', (await kanalVar(s, 'a-kanali')) === 0);
   adim('odak aynı kanalda kaldı', await s.evaluate(() => document.activeElement?.dataset?.kanal === 'b-kanali'));
+  await s.context().close();
+}
+for (const [ad, boz] of [['giriş 503', () => { girisArizasi = 503; }], ['giriş koptu', () => { girisArizasi = 'kes'; }], ['kod ucu koptu', () => { kodKopuk = true; }]]) {
+  const s = await ac();
+  await s.locator('[data-kanal="a-kanali"]').click();
+  await s.getByText('gizli a-kanali').waitFor();
+  await s.locator('.cs-kutu').fill('yarım yazı');
+  boz();
+  oturumlar.clear();
+  await ilerlet(s, 32);
+  const duruyor = async () => (await s.locator('.cs-kutu').inputValue({ timeout: 1000 }).catch(() => null)) === 'yarım yazı';
+  adim(`${ad}: sohbet gizlenmedi, taslak durdu`, (await s.evaluate(() => window.gizlendi)) === 0 && await duruyor());
+  // Tarayıcı kopan bağlantıyı kendisi de yeniden dener. Bu yüzden modülün isteği sayfada sayılır.
+  const kodIstegi = await s.evaluate(() => window.kodIstegi);
+  adim(`${ad}: kod 15 saniyede birden sık istenmedi`, kodIstegi <= 4, `${kodIstegi} istek`);
+  girisArizasi = 0;
+  kodKopuk = false;
+  await ilerlet(s, 32);
+  adim(`${ad}: sonraki yenileme oturumu açtı, taslak durdu`, oturumlar.size > 0 && (await mesajVar(s, 'a-kanali')) === 1 && await duruyor());
+  uyelik.clear();
+  await ilerlet(s, 6);
+  adim(`${ad}: izin gerçekten kalkınca sohbet hemen kapandı`, (await mesajVar(s, 'a-kanali')) === 0 && (await s.evaluate(() => window.gizlendi)) === 1);
   await s.context().close();
 }
 await tarayici.close();

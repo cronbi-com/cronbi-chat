@@ -107,7 +107,7 @@ await bolum('dosya hataları', async () => {
   const satir = (ad) => s.locator('.cs-dosya-satiri', { hasText: ad });
   for (const [ad, yazi] of [
     ['virus.exe', 'Bu dosyada virüs bulundu. Dosya gönderilmedi.'], ['tarayici.txt', 'Virüs taraması şu anda yapılamıyor.'],
-    ['bozuk.pdf', 'Sunucu bu dosyayı kabul etmedi.'], ['sinir.bin', 'Dosya çok büyük. Dosya gönderilmedi.'], ['corssuz.bin', 'İnternet bağlantınızı ve dosyanın boyutunu denetleyin.'],
+    ['bozuk.pdf', 'Sunucu bu dosyayı kabul etmedi.'], ['sinir.bin', 'Dosya çok büyük. Dosya gönderilmedi.'], ['corssuz.bin', 'Dosya gitmiş olabilir. Önce mesajlara bakın.'],
   ]) {
     await p.dosyaSec(dosya(ad, 'x'));
     if (ad === 'bozuk.pdf') await p.kutu.fill('Kaybolmasın');
@@ -596,7 +596,7 @@ await bolum('gönderme sürerken', async () => {
   await kutu.fill('ilk ve ek');
   await p.dugme('Yanıtla', p.mesaj('çizime bakabilir')).click();
   birak();
-  adim('sürerken: sonradan yazılan yazı ve seçilen yanıt durdu', await gorunur(p.mesaj('ilk')) && await olur(() => s.locator('.cs-gonder').isEnabled()) && (await kutu.inputValue()) === 'ilk ve ek' && (await s.locator('.cs-yanit-seridi').count()) === 1);
+  adim('sürerken: giden yazı çıktı, sonradan yazılan yazı ve seçilen yanıt durdu', await gorunur(p.mesaj('ilk')) && await olur(() => s.locator('.cs-gonder').isEnabled()) && (await kutu.inputValue()) === ' ve ek' && (await s.locator('.cs-yanit-seridi').count()) === 1);
   delete d.ariza['raven_message.send_message'];
   await p.dugme('Yanıttan vazgeç').click();
   birak = null;
@@ -615,6 +615,253 @@ await bolum('gönderme sürerken', async () => {
   await s.keyboard.press('Escape');
   adim('düzenleme: kip bitince kutunun adı geri geldi', (await kutu.getAttribute('aria-label')) === 'Mesaj' && (await kutu.getAttribute('aria-describedby')) === null);
   await p.bitir('sürerken');
+});
+
+/** Kanaldan çıkıp öteki kanala geçer. Dar ekranda önce listeye döner. */
+const kanalaGec = async (s, ad) => {
+  if (await s.locator('.cs-geri').isVisible()) await s.locator('.cs-geri').click();
+  await s.locator(`[data-kanal="${ad}"]`).click();
+};
+const HATA_500 = { durum: 500, govde: {} };
+
+await bolum('kanal değişince gönderim', async () => {
+  for (const en of [320, 1280]) {
+    const p = await ac({ en, hazirla: ornekKonusma });
+    const { s, d, kutu } = p;
+    const tut = (uc) => {
+      let birak;
+      d.ariza[uc] = () => new Promise((r) => { birak = r; });
+      return { geldi: () => olur(() => Boolean(birak)), birak: (yanit) => { delete d.ariza[uc]; birak(yanit); } };
+    };
+    const destekSatiri = s.locator('[data-kanal="destek"]');
+    const gonder = s.locator('.cs-gonder');
+    let istek = tut('raven_message.send_message');
+    await kutu.fill('tek kez');
+    await p.gonder();
+    await istek.geldi();
+    await kanalaGec(s, 'satis');
+    adim(`${en} gönderim: öteki kanalda düğme açık`, await gonder.isEnabled());
+    await kanalaGec(s, 'destek');
+    const kapali = await gonder.isDisabled();
+    await kutu.press('Enter');
+    await s.waitForTimeout(150);
+    adim(`${en} gönderim: A→B→A sonrası Enter ikinci isteği göndermedi`, kapali && p.say('send_message') === 1, `düğme kapalı: ${kapali}, istek: ${p.say('send_message')}`);
+    istek.birak(undefined);
+    adim(`${en} gönderim: sonuç gelince düğme açıldı, giden yazı kutudan çıktı`, await gorunur(p.mesaj('tek kez')) && await olur(() => gonder.isEnabled()) && (await kutu.inputValue()) === '');
+
+    istek = tut('raven_message.send_message');
+    await kutu.fill('gitmeyen');
+    await p.gonder();
+    await istek.geldi();
+    await kanalaGec(s, 'satis');
+    istek.birak(HATA_500);
+    adim(`${en} gönderim: hata öteki kanaldayken göründü`, await gorunur(s.locator('.cs-uyari', { hasText: 'destek kanalında mesaj gönderilemedi.' }), 2000));
+    if (en < 720) await s.locator('.cs-geri').click();
+    adim(`${en} gönderim: kanal satırında hata yazıyor`, await gorunur(destekSatiri.getByText('Mesaj gönderilemedi'), 2000));
+    await p.cek(`${en}-gonderilemeyen-satir`);
+    await destekSatiri.click();
+    adim(`${en} gönderim: kanala dönünce hata ve yazı duruyor`, await gorunur(s.locator('.cs-uyari', { hasText: 'Mesaj gönderilemedi. Yeniden deneyin.' }), 2000) && (await kutu.inputValue()) === 'gitmeyen' && await gonder.isEnabled());
+
+    if (en < 720) {
+      istek = tut('raven_message.send_message');
+      await p.gonder();
+      await istek.geldi();
+      await s.locator('.cs-geri').click();
+      istek.birak(HATA_500);
+      adim(`${en} gönderim: hata listedeyken göründü`, await gorunur(s.locator('.cs-liste').getByRole('status').getByText('destek kanalında mesaj gönderilemedi.'), 2000));
+      await destekSatiri.click();
+    }
+    await kutu.fill('');
+
+    const duzenle = async () => {
+      await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+      await s.getByRole('menuitem', { name: 'Düzenle' }).click();
+      await kutu.press('End');
+      await kutu.pressSequentially(' ek');
+    };
+    await duzenle();
+    istek = tut('panel.messages.edit');
+    await p.gonder();
+    await istek.geldi();
+    await kanalaGec(s, 'satis');
+    await kanalaGec(s, 'destek');
+    await kutu.press('Enter');
+    await s.waitForTimeout(150);
+    adim(`${en} düzenleme: A→B→A sonrası Enter ikinci isteği göndermedi`, p.say('messages.edit') === 1 && await gonder.isDisabled(), `istek: ${p.say('messages.edit')}`);
+    istek.birak(undefined);
+    adim(`${en} düzenleme: sonuç gelince kip kapandı`, await olur(async () => (await gonder.innerText()) === 'Gönder' && await gonder.isEnabled()) && p.benim.is_edited === 1);
+    await duzenle();
+    istek = tut('panel.messages.edit');
+    await p.gonder();
+    await istek.geldi();
+    await kanalaGec(s, 'satis');
+    istek.birak(HATA_500);
+    adim(`${en} düzenleme: hata öteki kanaldayken göründü`, await gorunur(s.locator('.cs-uyari', { hasText: 'destek kanalında değişiklik kaydedilemedi.' }), 2000));
+    if (en < 720) await s.locator('.cs-geri').click();
+    adim(`${en} düzenleme: kanal satırında hata yazıyor`, await gorunur(destekSatiri.getByText('Değişiklik kaydedilemedi'), 2000));
+    await destekSatiri.click();
+    adim(`${en} düzenleme: kanala dönünce düzenlenen yazı duruyor`, (await kutu.inputValue()).endsWith(' ek ek') && (await gonder.innerText()) === 'Kaydet');
+    await p.bitir(`${en} gönderim`);
+  }
+});
+
+await bolum('belirsiz sonuç', async () => {
+  const p = await ac({ hazirla: ornekKonusma });
+  const { s, d, kutu } = p;
+  for (const [ad, yanit] of [['kopan bağlantı', 'kes'], ['502', { durum: 502, govde: {} }], ['503', { durum: 503, govde: {} }], ['504', { durum: 504, html: '<h1>504</h1>', corsYok: true }]]) {
+    d.ariza['raven_message.send_message'] = () => yanit;
+    await kutu.fill(`belirsiz ${ad}`);
+    await p.gonder();
+    adim(`belirsiz ${ad}: mesajın gitmiş olabileceği yazdı`, await gorunur(s.locator('.cs-uyari', { hasText: 'Mesaj gitmiş olabilir. Önce mesajlara bakın.' }), 3000));
+    d.ariza.upload_file_with_message = () => yanit;
+    await p.dosyaSec(dosya('belirsiz.txt', 'x'));
+    await kutu.fill('');
+    await p.gonder();
+    adim(`belirsiz ${ad}: dosyanın gitmiş olabileceği yazdı`, await gorunur(s.locator('.cs-dosya-durum', { hasText: 'Dosya gitmiş olabilir. Önce mesajlara bakın.' }), 3000));
+    await p.dugme('Çıkar: belirsiz.txt').click();
+  }
+  await p.bitir('belirsiz');
+});
+
+await bolum('kalkan erişim ve arama', async () => {
+  for (const [en, acik] of [[320, true], [320, false], [1280, true], [1280, false]]) {
+    const ad = `${en} ${acik ? 'konuşma açık' : 'konuşma kapalı'}`;
+    const p = await ac({ saat: true, en, hazirla: (d) => {
+      const o = ornekKonusma(d);
+      d.mesaj({ text: '<p>Gizli kalem fiyatı</p>' });
+      d.mesaj({ channel_id: 'satis', text: '<p>Satış kalem listesi</p>' });
+      return o;
+    } });
+    const { s, d } = p;
+    if (en < 720) await s.locator('.cs-geri').click();
+    const girdi = s.getByRole('searchbox');
+    const destekSonucu = s.locator('.cs-sonuc', { hasText: 'destek' });
+    await girdi.fill('kalem');
+    await gorunur(destekSonucu.first());
+    const ilkSayi = await s.locator('.cs-sonuc').count();
+    if (acik) {
+      await destekSonucu.first().click();
+      await gorunur(p.mesaj('Gizli kalem'));
+    } else if (en >= 720) {
+      await girdi.fill('');
+      await s.locator('[data-kanal="satis"]').click();
+      await girdi.fill('kalem');
+      await gorunur(destekSonucu.first());
+    }
+    d.kanallar.shift();
+    await s.clock.runFor(16000);
+    adim(`${ad}: çıkarılan kanalın sonuçları kalktı, sayı düzeldi`, ilkSayi > 1 && await olur(async () => (await destekSonucu.count()) === 0) && (await s.locator('.cs-sonuc').count()) === 1 && (await s.locator('.cs-ara-durum').innerText()) === '1 mesaj bulundu.', `${ilkSayi} → ${await s.locator('.cs-ara-durum').textContent()}`);
+    adim(`${ad}: gizli yazı sayfada kalmadı`, await s.evaluate(() => !document.querySelector('.cronbi-sohbet').textContent.includes('Gizli')));
+    // Yoldaki eski yanıt: sunucu, erişim kalkmadan önce bulduklarını geç gönderir.
+    const eski = { messages: [{ name: 'x1', channel_id: 'destek', thread: null, owner: BEN, creation: '2026-12-01 10:00:00', message_type: 'Text', excerpt: 'Gizli geç kalem' }], more: false };
+    d.ariza['panel.messages.search'] = () => eski;
+    await girdi.fill('geç kalem');
+    adim(`${ad}: geç gelen eski yanıt da süzüldü`, await gorunur(s.locator('.cs-ara-durum', { hasText: 'eşleşen mesaj bulunamadı' })) && (await s.locator('.cs-sonuc').count()) === 0);
+    await p.bitir(ad);
+  }
+});
+
+await bolum('aramadan konu dizisi', async () => {
+  for (const [bas, son] of [['destek', 'satis'], ['satis', 'destek']]) {
+    const p = await ac({ saat: true, en: 1280, kanal: bas, hazirla: (d) => {
+      for (const k of ['destek', 'satis']) {
+        const kok = d.mesaj({ channel_id: k, text: `<p>${k} kökü</p>`, is_thread: 1 });
+        d.mesaj({ channel_id: kok.name, text: `<p>${k} dizisinde pusula</p>` });
+      }
+    } });
+    const { s, d, kutu } = p;
+    await kutu.fill(`${bas} taslağı`);
+    await s.getByRole('searchbox').fill('pusula');
+    await s.locator('.cs-sonuc', { hasText: son }).click();
+    await gorunur(p.mesaj(`${son} dizisinde`));
+    const kalkan = d.kanallar.find((k) => k.name === son);
+    d.kanallar = d.kanallar.filter((k) => k !== kalkan);
+    await s.clock.runFor(16000);
+    await olur(async () => (await s.locator(`[data-kanal="${son}"]`).count()) === 0);
+    await s.getByRole('searchbox').fill('');
+    await s.locator(`[data-kanal="${bas}"]`).click();
+    adim(`${bas}→${son} dizisi: ${son} kapanınca ${bas} taslağı durdu`, (await kutu.inputValue()) === `${bas} taslağı`);
+    d.kanallar.push(kalkan);
+    await s.clock.runFor(16000);
+    await s.locator(`[data-kanal="${son}"]`).waitFor();
+    await s.getByRole('searchbox').fill('pusula');
+    await s.locator('.cs-sonuc', { hasText: son }).click();
+    await gorunur(p.mesaj(`${son} dizisinde`));
+    d.kanallar = d.kanallar.filter((k) => k.name !== bas);
+    await s.clock.runFor(16000);
+    await olur(async () => (await s.locator(`[data-kanal="${bas}"]`).count()) === 0);
+    d.kanallar.push({ name: bas, channel_name: bas, workspace: 'Örnek Şirket' });
+    await s.clock.runFor(16000);
+    await s.getByRole('searchbox').fill('');
+    await s.locator(`[data-kanal="${bas}"]`).click();
+    adim(`${bas}→${son} dizisi: ${bas} kapanınca ${bas} taslağı silindi`, (await kutu.inputValue()) === '');
+    await p.bitir(`${bas}→${son}`);
+  }
+});
+
+await bolum('tepki sonucu', async () => {
+  const p = await ac({ saat: true, hazirla: ornekKonusma });
+  const { s, d } = p;
+  const cip = p.mesaj('Rafın son hâli').locator('.cs-tepki').first();
+  const duyuru = s.locator('.cs-konusma > .cs-gizli-yazi');
+  await s.clock.runFor(1500);
+  d.ariza['chat_stream.get_messages'] = () => HATA_500;
+  const once = p.say('get_messages');
+  await cip.click();
+  await olur(() => p.say('react') === 1 && p.say('get_messages') > once);
+  await s.waitForTimeout(150);
+  adim('tepki sonucu: yenileme olmayınca sonuç duyurulmadı', !/Tepki/.test(await duyuru.textContent()) && (await s.locator('.cs-uyari').innerText()) === '', await duyuru.textContent());
+  delete d.ariza['chat_stream.get_messages'];
+  d.ariza['reactions.react'] = () => new Promise(() => {});
+  await cip.click();
+  await olur(() => p.say('react') === 2);
+  const oncekiYenileme = p.say('get_messages');
+  await s.clock.runFor(12100);
+  adim('tepki sonucu: süre aşımında tepkinin kaydedilmiş olabileceği yazdı', await gorunur(s.locator('.cs-uyari', { hasText: 'Tepki kaydedilmiş olabilir.' }), 2000) && p.say('get_messages') > oncekiYenileme);
+  await p.bitir('tepki sonucu');
+});
+
+await bolum('kişi listesi', async () => {
+  const p = await ac({ saat: true, hazirla: (d) => { d.ariza['raven_users.get_list'] = () => HATA_500; return ornekKonusma(d); } });
+  const { s, d, kutu } = p;
+  adim('kişiler: liste gelmeyince ad bilinmiyor', await gorunur(p.mesaj('Merhaba').getByText('Adı bilinmeyen kişi')));
+  for (let i = 0; i < 6; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(40); }
+  adim('kişiler: liste dakikada birden sık sorulmadı', p.say('raven_users.get_list') === 1, `${p.say('raven_users.get_list')}`);
+  delete d.ariza['raven_users.get_list'];
+  for (let i = 0; i < 7; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(40); }
+  adim('kişiler: liste yeniden sorulunca adlar geldi', await gorunur(p.mesaj('Merhaba').getByText('Işıl Şahin')) && p.say('raven_users.get_list') === 2, `${p.say('raven_users.get_list')}`);
+  await kutu.pressSequentially('@ış');
+  adim('kişiler: seslenme listesi de düzeldi', await gorunur(s.getByRole('option', { name: /Işıl/ })));
+  await s.keyboard.press('Escape');
+  d.mesaj({ owner: 'yeni@ornek.test', text: '<p>Yeni kişiden</p>' });
+  for (let i = 0; i < 26; i += 1) { await s.clock.runFor(5100); await s.waitForTimeout(20); }
+  adim('kişiler: bilinmeyen kişi görülünce en çok dakikada bir soruldu', p.say('raven_users.get_list') >= 4 && p.say('raven_users.get_list') <= 5, `${p.say('raven_users.get_list')}`);
+  await p.bitir('kişiler');
+});
+
+await bolum('silerken Escape', async () => {
+  const p = await ac({ hazirla: ornekKonusma });
+  const { s, d } = p;
+  const duyuru = s.locator('.cs-konusma > .cs-gizli-yazi');
+  const pencere = s.locator('dialog.cs-pencere:not(.cs-buyuk)');
+  const sil = async () => {
+    let birak;
+    d.ariza.delete_messages = () => new Promise((r) => { birak = r; });
+    await p.dugme('Diğer', p.mesaj('Teşekkürler')).click();
+    await s.getByRole('menuitem', { name: 'Sil' }).click();
+    await p.dugme('Mesajı sil', pencere).click();
+    await olur(() => Boolean(birak));
+    await s.keyboard.press('Escape');
+    await s.keyboard.press('Escape');
+    // Bazı tarayıcılar ikinci Escape'i durdurmaya izin vermez. Test pencereyi her tarayıcıda kapatır.
+    await pencere.evaluate((e) => e.close());
+    return (yanit) => { delete d.ariza.delete_messages; birak(yanit); };
+  };
+  (await sil())(HATA_500);
+  adim('silerken Escape: hata yine göründü', await gorunur(s.locator('.cs-uyari', { hasText: 'Mesaj silinemedi. Yeniden deneyin.' }), 2000));
+  (await sil())(undefined);
+  adim('silerken Escape: silindiği yine duyuruldu, odak kaybolmadı', await olur(async () => (await duyuru.textContent()) === 'Mesaj silindi.' && (await p.mesaj('Teşekkürler').count()) === 0) && await s.evaluate(() => document.activeElement !== document.body));
+  await p.bitir('silerken Escape');
 });
 
 await bolum('ağ', async () => {

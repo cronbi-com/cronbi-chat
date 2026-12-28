@@ -1,6 +1,6 @@
 ### Devir notu
 
-Bu not 25 Aralık 2026 Cuma günü yenilendi. İşi devralan kişi önce bu notu okur.
+Bu not 28 Aralık 2026 Pazartesi günü yenilendi. İşi devralan kişi önce bu notu okur.
 
 Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen özel notta durur.
 
@@ -36,12 +36,13 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 28. Ana ekrandan açılan sohbet aşağı çekince yenileniyor. Yarım yazı ve açık kanal korunuyor.
 29. Sunucu yüklenen her dosyada virüs taraması yapıyor. Kurallar `docs/VIRUS-TARAMASI.md` dosyasındadır.
 30. Takım adıyla seslenme yazıldı. `@devs` yazınca takımın kanaldaki üyeleri bildirim alıyor. Kurallar `docs/SOHBET-YONETIMI.md` dosyasındadır. Tarayıcı denetimi `scripts/takim-denetimi.mjs` dosyasındadır. Gerçek telefon ve gerçek ekran okuyucu denenmedi.
+31. Paneldeki sohbet dosya gönderiyor, kişiye sesleniyor ve arıyor. Kişi kendi mesajını düzenliyor, siliyor ve tepki veriyor.
 
 ## Kalan adımlar
 
 1. CRM deposundaki `feat/sohbet-tamamlama` dalının birleştirilmesi. Dal yereldedir ve gönderilmedi.
 2. `chat.cronbi.com` sitesinin Press'te kurulması. Adımlar `docs/YAYIN-NOTU.md` dosyasının “Kurulum sabahı” bölümündedir.
-3. Modülde olmayan Raven faydaları: tepkiler, dosya gönderme, bahsetme, düzenleme, silme ve arama.
+3. Yeni sohbet modülünün CRM deposuna kopyalanması. Komut `frontend/README.md` dosyasındadır.
 4. Gerçek API anahtarıyla deneme, özetin ekranı ve yanıt taslağı.
 5. Yayın notu yazıldı. Not Frappe Press üzerinde denenmedi.
 
@@ -83,6 +84,8 @@ Yerel ortama ait ayrıntılar bu notta yoktur. O ayrıntılar depoya girmeyen ö
 | Canlı destek, gerçek HTTP | 36 denetimin 36'sı geçti. Aynı anda gelen istekler de denendi. |
 | Canlı destek, izole Chromium ve WebKit | Chromium'da 208, WebKit'te 207 adımın hepsi geçti. Sayfa sıkı CSP ile yayınlandı. |
 | Canlı destekte dosya, iPhone simülatörü, iOS 26.5 Safari | Resim göründü. PDF kendi adıyla indi. Gerçek telefonda denenmedi. |
+| Bütün uygulama, 28 Aralık 2026 Pazartesi günü | 785 testin 785'i geçti. |
+| Panel uçlarını bilerek bozma | 16 bozmanın 15'ini testler yakaladı. Kalan bozmada ikinci denetim işi yine durdurdu. |
 
 Test komutu `deploy/local/README.md` dosyasındadır.
 
@@ -100,11 +103,14 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - iPhone simülatörü bildirim iznini verdi, ama bildirim kaydını kabul etmedi. Bu yüzden iPhone bildirimi gerçek telefonda denenmelidir.
 - Aşağı çekince yenileme gerçek telefonda denenmedi.
 - Virüs taraması canlı sunucuda denenmedi. Canlı site bu sürümü henüz çalıştırmıyor.
+- Paneldeki yeni özellikler gerçek telefonda ve ekran okuyucuyla denenmedi. Gerçek virüs taramasıyla da denenmedi.
 - CI yoktur. Bütün sonuçlar yerel sonuçtur.
 
 ## Açık kalan inceleme bulguları
 
 - Bir kişi aynı adlı iki dosyayı aynı anda yüklerse Frappe dosyaları karıştırabilir. Biri hata verir ya da bozuk kaydedilir. Kusur Frappe'nin kendi yükleme kodundadır.
+- Aynı içerikli dosya başka adla yeniden gönderilirse ekranda ilk dosyanın adı çıkar. Frappe aynı içeriği iki kez saklamaz.
+- Paneldeki sohbet doğrudan mesajları göstermez. Arama da doğrudan mesajlara bakmaz.
 - Aşağı çekme hareketinin düğmesi yoktur. Parmağını sürükleyemeyen kişi sayfayı kapatıp yeniden açmalıdır.
 - Konu dizisine yazılan yanıt kanal üyelerine bildirim göndermeyebilir. Ekranda denenmedi.
 - Bilinmeyen kaynak ile bilinen kaynağın yanıt süresi farklıdır.
@@ -134,6 +140,8 @@ Test komutu `deploy/local/README.md` dosyasındadır.
 - Yeni kullanıcı ilk girişte Raven'in “Profilinizi oluşturun” ekranını görür.
 - Raven'in kendi telefon uygulaması bildirim için Raven Cloud ister. Tarayıcı bildirimi istemez.
 - Deponun eski adı `raven` idi. O adla `bench get-app` komutu Raven'in üstüne yazmayı soruyordu. Ad `cronbi-chat` oldu ve komut artık Raven'e dokunmuyor.
+- Web sunucusu özel dosyayı başka adresteki bir sayfaya okutmaz. Panel bu yüzden dosyayı `cronbi_chat.panel.files.read` ucundan alır.
+- Raven'in kendi araması üye olunmayan açık kanalları da gösterir. Panel bu yüzden `cronbi_chat.panel.messages.search` ucunu kullanır.
 - Başka adresten gelen canlı bağlantı (socket) sunucu ayarına bağlıdır. Paneldeki sohbet yeni mesajı kısa aralıkla soracak.
 
 ## Sıradaki tek adım

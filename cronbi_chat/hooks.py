@@ -53,6 +53,8 @@ after_migrate = [
 website_redirects = [{"source": "/", "target": "/raven", "redirect_http_status": 302}]
 # The frames of all mails in templates/emails use this. They carry the logo and fetch nothing.
 jinja = {"methods": ["cronbi_chat.setup.mail.without_remote_content"]}
+# The logo leaves as a part of the mail (cid), not as data in the HTML. Outlook warns about data.
+make_email_body_message = "cronbi_chat.setup.mail.attach_pictures"
 # After signing in as well. A manager opens /desk by typing it.
 role_home_page = {"Raven User": "raven"}
 # Raven's "add people" window works for a chat manager too.

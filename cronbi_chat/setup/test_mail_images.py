@@ -4,11 +4,13 @@ Every mail template of every installed app goes the real way: `frappe.sendmail`,
 message as it leaves for one person. A new template that Frappe or Raven adds is tested by itself.
 """
 
-import base64
 import email
 import os
 import re
 from email import policy
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from types import SimpleNamespace
 
 import frappe
 from bs4 import BeautifulSoup
@@ -17,18 +19,20 @@ from frappe.tests import IntegrationTestCase
 from jinja2 import meta
 
 from cronbi_chat.setup import brand
+from cronbi_chat.setup.mail import attach_pictures
 
 PERSON = "deniz.logo@ornek.test"
-# Our own logo is the only picture a mail may carry. Its bytes are in the mail.
-EMBEDDED = r'src="data:image/png;base64,[A-Za-z0-9+/=]+"'
+# Our own logo is the only picture a mail may carry. It travels as a part of the mail (cid).
+# Outlook warns about a picture written into the HTML (data:), and Gmail and SOGo do not show it.
+ATTACHED = r'src="cid:[A-Za-z0-9]+"'
 REMOTE = {
-	"img": rf"<img(?![^>]*\s{EMBEDDED})",
+	"img": rf"<img(?![^>]*\s{ATTACHED})",
 	"background attribute": r"\sbackground\s*=",
 	"css url()": r"url\s*\(",
 	"@import": r"@import",
 	"link tag": r"<link\b",
-	"other media": r"<(?:image|picture|source|video|audio|iframe|object|embed|use)\b|\ssrcset\s*=|\ssrc\s*=(?!\s*\"data:image/png;base64,)",
-	"cid attachment": r"cid:",
+	"other media": r"<(?:image|picture|source|video|audio|iframe|object|embed|use)\b|\ssrcset\s*=|\ssrc\s*=(?!\s*\"cid:)",
+	"picture inside the HTML": r"data:image",
 }
 # These are pieces of a mail, not mails.
 PIECES = {"standard", "auth_email", "email_header", "email_footer", "print_link", "macros", "brand"}
@@ -126,8 +130,25 @@ class TestMailImages(IntegrationTestCase):
 		context.email_account_doc = frappe.get_doc("Email Account", self.account.name)
 		raw = context.build_message(PERSON)
 		message = email.message_from_bytes(raw if isinstance(raw, bytes) else raw.encode(), policy=policy.default)
-		self.assertEqual([p for p in message.walk() if p.get_content_maintype() == "image"], [])
-		return next(p for p in message.walk() if p.get_content_type() == "text/html").get_content()
+		html = next(p for p in message.walk() if p.get_content_type() == "text/html").get_content()
+		self.assert_every_picture_is_attached(message, html)
+		text = next(p for p in message.walk() if p.get_content_type() == "text/plain").get_content()
+		self.assertNotRegex(text, r"data:image|cid:|assets/")
+		return html
+
+	def assert_every_picture_is_attached(self, message, html: str):
+		"""Each `cid:` address has its PNG next to the HTML, and no PNG is left over as a visible attachment."""
+		pictures = {}
+		for related in (p for p in message.walk() if p.get_content_type() == "multipart/related"):
+			for part in related.iter_parts():
+				if part.get_content_maintype() == "image":
+					self.assertEqual(part.get_content_type(), "image/png")
+					self.assertEqual(part.get_content_disposition(), "inline")
+					self.assertEqual(part.get_content()[:8], b"\x89PNG\r\n\x1a\n")
+					self.assertLess(len(part.get_content()), 40_000)
+					pictures[part["Content-ID"].strip("<>")] = part
+		self.assertEqual(set(re.findall(r'src="cid:([^"]+)"', html)), set(pictures))
+		self.assertEqual(sum(p.get_content_maintype() == "image" for p in message.walk()), len(pictures))
 
 	def assert_nothing_is_fetched(self, html: str):
 		for name, pattern in REMOTE.items():
@@ -139,20 +160,12 @@ class TestMailImages(IntegrationTestCase):
 		self.assertEqual(len(logos), 1)
 		self.assertEqual(len(page.find_all("img")), 1)
 		picture = logos[0].find("img")
-		# A screen reader skips the picture and reads the name once.
-		self.assertEqual(picture["alt"], "")
-		# With a fixed size an empty frame would stay where the picture is not shown.
-		self.assertFalse(picture.has_attr("width") or picture.has_attr("height"))
-		self.assertNotRegex(picture["style"], r"(?<!max-)(?:width|height)\s*:")
-		data = base64.b64decode(picture["src"].split(",", 1)[1])
-		self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-		self.assertEqual(logos[0].get_text(strip=True), "CronBI")
-		# The box has the height of the picture, so the name below it is not seen.
-		self.assertRegex(logos[0]["style"].replace(" ", ""), r"height:\d+px;.*overflow:hidden")
+		# Without the picture the reader sees this name in its place, and a screen reader reads it once.
+		self.assertEqual(picture["alt"], "CronBI")
+		self.assertEqual(logos[0].get_text(strip=True), "")
+		# Old Outlook ignores CSS sizes. Without these it shows the picture at twice its size.
+		self.assertEqual((picture["width"], picture["height"]), ("161", "28"))
 		self.assertNotIn("frappe", re.sub(r'\s(class|style)="[^"]*"', "", html).lower())
-		# Gmail does not show the picture. The name must still be there.
-		picture.decompose()
-		self.assertIn("CronBI", page.get_text())
 
 	def test_no_template_of_any_app_fetches_anything(self):
 		names = templates()
@@ -165,9 +178,26 @@ class TestMailImages(IntegrationTestCase):
 					self.assert_logo_and_name(html)
 
 	def test_a_mail_without_a_frame_fetches_nothing(self):
-		html = self.sent(message="<p>Merhaba</p>")
+		html = self.sent(message="<p>Merhaba</p>", attachments=[{"fname": "not.txt", "fcontent": "Not"}])
 		self.assert_nothing_is_fetched(html)
 		self.assertIn("Merhaba", html)
+
+	def test_a_broken_picture_does_not_stop_the_mail(self):
+		root = MIMEMultipart("alternative", policy=policy.SMTP)
+		root.attach(MIMEText('<p>Merhaba çğı</p><img src="data:image/png;base64,A">', "html", "utf-8"))
+		attach_pictures(SimpleNamespace(msg_root=root))
+		self.assertIn("Merhaba çğı", root.get_payload()[0].get_payload(decode=True).decode())
+
+	def test_a_picture_that_the_sender_attached_survives(self):
+		html = self.sent(
+			message='<p>Selam çğıöşü</p><img embed="ek.png" alt="Ek">',
+			inline_images=[{"filename": "ek.png", "filecontent": b"\x89PNG\r\n\x1a\nEK"}],
+			raw_html=True,
+			reference_doctype="User",
+			reference_name=PERSON,
+		)
+		self.assertIn("Selam çğıöşü", html)
+		self.assertIn("cid:", html)
 
 	def test_a_picture_in_the_text_becomes_its_description(self):
 		html = self.sent(

@@ -451,9 +451,10 @@ Listede kişinin `email` alanına yeni adresi yazın. Eski adresi `former_email`
 
 Şifre, giriş ve yeni hesap e-postaları CronBI logosuyla gider. Yazıları Türkçedir. Giriş sayfasında da aynı logo vardır.
 
-- Logo e-postanın kendi içindedir. E-posta programı dışarıdan resim yüklemez.
-- Bu yüzden “resimler görünmüyor” uyarısı çıkmaz.
-- Gmail ve eski Outlook bu logoyu göstermez. Orada logonun yerinde “CronBI” yazısı durur.
+- Logo e-postayla birlikte gizli bir parça olarak gider. Bu yönteme CID denir.
+- E-posta programı dışarıdan resim yüklemez. Bu yüzden resim uyarısı çıkmaz.
+- Resim kapalıysa logonun yerinde “CronBI” yazısı durur.
+- Logoyu parçaya `cronbi_chat/setup/mail.py` dosyasındaki `attach_pictures` işlevi çevirir.
 - E-posta hesabının alt yazısına konan resim gönderilmez. Resmin yerine açıklaması yazılır.
 - Sistem e-postanın açılıp açılmadığını izlemez.
 - E-postadaki logo `cronbi_chat/templates/emails/brand.html` dosyasındadır.

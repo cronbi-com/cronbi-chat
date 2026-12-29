@@ -453,7 +453,7 @@ Listede kişinin `email` alanına yeni adresi yazın. Eski adresi `former_email`
 
 - Logo e-postayla birlikte gizli bir parça olarak gider. Bu yönteme CID denir.
 - E-posta programı dışarıdan resim yüklemez. Bu yüzden resim uyarısı çıkmaz.
-- Resim kapalıysa logonun yerinde “CronBI” yazısı durur.
+- Resim kapalıysa logonun yerinde “CronBI” yazısı durur. Safari ailesi bu yazı yerine boş çerçeve gösterir.
 - Logoyu parçaya `cronbi_chat/setup/mail.py` dosyasındaki `attach_pictures` işlevi çevirir.
 - E-posta hesabının alt yazısına konan resim gönderilmez. Resmin yerine açıklaması yazılır.
 - Sistem e-postanın açılıp açılmadığını izlemez.

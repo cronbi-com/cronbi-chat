@@ -4,19 +4,23 @@ Every mail template of every installed app goes the real way: `frappe.sendmail`,
 message as it leaves for one person. A new template that Frappe or Raven adds is tested by itself.
 """
 
+import base64
 import email
+import io
 import os
 import re
 from email import policy
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import frappe
 from bs4 import BeautifulSoup
 from frappe.email.doctype.email_queue.email_queue import SendMailContext
 from frappe.tests import IntegrationTestCase
 from jinja2 import meta
+from PIL import Image
 
 from cronbi_chat.setup import brand
 from cronbi_chat.setup.mail import attach_pictures
@@ -164,7 +168,7 @@ class TestMailImages(IntegrationTestCase):
 		self.assertEqual(picture["alt"], "CronBI")
 		self.assertEqual(logos[0].get_text(strip=True), "")
 		# Old Outlook ignores CSS sizes. Without these it shows the picture at twice its size.
-		self.assertEqual((picture["width"], picture["height"]), ("161", "28"))
+		self.assertEqual((picture["width"], picture["height"]), ("193", "52"))
 		self.assertNotIn("frappe", re.sub(r'\s(class|style)="[^"]*"', "", html).lower())
 
 	def test_no_template_of_any_app_fetches_anything(self):
@@ -181,6 +185,40 @@ class TestMailImages(IntegrationTestCase):
 		html = self.sent(message="<p>Merhaba</p>", attachments=[{"fname": "not.txt", "fcontent": "Not"}])
 		self.assert_nothing_is_fetched(html)
 		self.assertIn("Merhaba", html)
+
+	def test_a_fault_does_not_hold_the_mail_back(self):
+		root = MIMEMultipart("alternative", policy=policy.SMTP)
+		root.attach(MIMEText('<p>Kod</p><img src="data:image/png;base64,AAAA">', "html", "utf-8"))
+		before = root.as_string()
+		with patch("cronbi_chat.setup.mail.MIMEImage", side_effect=RuntimeError("deneme")):
+			attach_pictures(SimpleNamespace(msg_root=root))
+		self.assertEqual(root.as_string(), before)
+
+	def test_the_link_to_unsubscribe_survives(self):
+		"""The hook writes the body anew, and Frappe looks for the place of the link in it."""
+		html = self.sent(
+			message="<p>Merhaba çğı</p>",
+			with_container=True,
+			reference_doctype="User",
+			reference_name=PERSON,
+			add_unsubscribe_link=1,
+			unsubscribe_message="Ayrıl",
+			unsubscribe_method="/api/method/frappe.email.queue.unsubscribe",
+		)
+		self.assertEqual(html.count("data-brand-logo"), 1)
+		self.assertRegex(html, r'href="https?://[^"]+unsubscribe\?[^"]*_signature=')
+		self.assertNotIn("<!--unsubscribe", html)
+
+	def test_the_logo_lies_on_a_white_plate(self):
+		"""Its letters are dark. In dark mode they stay readable on the plate that the picture carries."""
+		with open(frappe.get_app_path("cronbi_chat", "templates", "emails", "brand.html")) as file:
+			data = re.search(r"base64,([A-Za-z0-9+/=]+)", file.read())[1]
+		image = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
+		width, height = image.size
+		self.assertEqual((width // 2, height // 2), (193, 52))
+		self.assertEqual(image.getpixel((0, 0))[3], 0)
+		for box in ((16, 0, width - 16, 24), (16, height - 24, width - 16, height), (0, 16, 30, height - 16)):
+			self.assertEqual(image.crop(box).getcolors(), [((box[2] - box[0]) * (box[3] - box[1]), (255,) * 4)])
 
 	def test_a_broken_picture_does_not_stop_the_mail(self):
 		root = MIMEMultipart("alternative", policy=policy.SMTP)

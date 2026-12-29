@@ -11,9 +11,11 @@ import base64
 import binascii
 import hashlib
 import re
+from contextlib import suppress
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 
+import frappe
 from bs4 import BeautifulSoup
 
 # These fetch a file by their mere presence. A picture leaves its description behind.
@@ -31,47 +33,66 @@ def attach_pictures(mail) -> None:
 
 	Every mail of the site passes here before it enters the queue. Frappe's own `embed` is not used, because
 	it reads the built `assets` folder, and a server without it would send the mail without a logo.
+	A fault here must not hold back a password mail: the mail then leaves as it was.
 	"""
-	for box in [part for part in mail.msg_root.walk() if part.is_multipart()]:
+	try:
+		_attach(mail.msg_root)
+	except Exception:
+		with suppress(Exception):
+			frappe.log_error(title="The picture of a mail was not attached")
+
+
+def _attach(root) -> None:
+	for box in [part for part in root.walk() if part.is_multipart()]:
 		for place, part in enumerate(box.get_payload()):
 			if part.get_content_disposition() == "attachment":
 				continue
 			if part.get_content_type() == "text/plain":
-				_rewrite(part, PICTURE_IN_TEXT, r"\1")
+				old = _text(part)
+				_write(part, old, PICTURE_IN_TEXT.sub(r"\1", old))
 			elif part.get_content_type() == "text/html":
-				pictures = {}
-
-				def attach(found, pictures=pictures):
-					try:
-						data = base64.b64decode(found[2])
-					except binascii.Error:
-						return found[0]  # a broken picture must not stop the mail
-					cid = hashlib.sha256(data).hexdigest()[:20]
-					pictures[cid] = (found[1], data)
-					return f'src="cid:{cid}"'
-
-				_rewrite(part, PICTURE, attach)
-				if not pictures:
+				old = _text(part)
+				new, images = _take_pictures(old)
+				if not images:
 					continue
 				related = box
 				if box.get_content_type() != "multipart/related":
-					related = MIMEMultipart("related", policy=mail.msg_root.policy)
+					related = MIMEMultipart("related", type="text/html", policy=root.policy)
 					related.attach(part)
 					box.get_payload()[place] = related
-				for cid, (kind, data) in pictures.items():
-					image = MIMEImage(data, _subtype=kind)
-					image.add_header("Content-Disposition", "inline", filename=f"{cid}.{kind}")
-					image.add_header("Content-ID", f"<{cid}>")
+				_write(part, old, new)
+				for image in images:
 					related.attach(image)
 
 
-def _rewrite(part, pattern: re.Pattern, new) -> None:
-	charset = part.get_charset()
-	old = part.get_payload(decode=True).decode(str(charset or "utf-8"))
-	text = pattern.sub(new, old)
-	if text != old:
+def _take_pictures(html: str) -> tuple[str, list[MIMEImage]]:
+	images = {}
+
+	def take(found):
+		try:
+			data = base64.b64decode(found[2])
+		except binascii.Error:
+			return found[0]
+		cid = hashlib.sha256(data).hexdigest()[:20]
+		image = MIMEImage(data, _subtype=found[1])
+		image.add_header("Content-Disposition", "inline", filename=f"{cid}.{found[1]}")
+		image.add_header("Content-ID", f"<{cid}>")
+		images[cid] = image
+		return f'src="cid:{cid}"'
+
+	return PICTURE.sub(take, html), list(images.values())
+
+
+def _text(part) -> str:
+	return part.get_payload(decode=True).decode(str(part.get_charset() or "utf-8"))
+
+
+def _write(part, old: str, new: str) -> None:
+	"""Keeps the charset object of Frappe. It writes readable text, and Frappe looks for its placeholders in it."""
+	if new != old:
+		charset = part.get_charset() or "utf-8"
 		del part["Content-Transfer-Encoding"]
-		part.set_payload(text, charset or "utf-8")
+		part.set_payload(new, charset)
 
 
 def without_remote_content(html: str | None) -> str:

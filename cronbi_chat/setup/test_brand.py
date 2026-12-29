@@ -66,8 +66,8 @@ class TestBrand(IntegrationTestCase):
 		for name in MAILS:
 			with self.subTest(mail=name):
 				html = self.mail(name)
-				self.assertIn(brand.BRAND["app_logo"], html)
-				self.assertIn('alt="CronBI"', html)
+				self.assertIn('src="data:image/png;base64,', html)
+				self.assertNotIn(brand.BRAND["app_logo"], html)
 				# Class names of the style sheet are not read by anybody.
 				self.assertNotIn("frappe", re.sub(r'\s(class|style)="[^"]*"', "", html).lower())
 

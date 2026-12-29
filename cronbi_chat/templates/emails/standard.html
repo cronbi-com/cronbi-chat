@@ -1,0 +1,49 @@
+{#- Takes the place of Frappe's own frame for all other mails. See auth_email.html for the reason. -#}
+{%- set framed = header or with_container -%}
+<!DOCTYPE html>
+<html lang="{{ frappe.lang or 'tr' }}">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>{{ subject or "" }}</title>
+</head>
+<body>
+	<table role="presentation" class="body-table {% if framed %}with-container{% endif %}" cellpadding="0" cellspacing="0">
+		<tr>
+			<td class="body-content" align="center" valign="top">
+				<table role="presentation" class="email-container" border="0" cellpadding="0" cellspacing="0" width="{{ 600 if framed else '100%' }}">
+					{% if framed %}
+					<tr>
+						<td align="left" valign="middle" class="email-masthead">{% include "cronbi_chat/templates/emails/brand.html" %}</td>
+					</tr>
+					{% endif %}
+					<tr>
+						<td valign="top" class="email-title-cell">{{ header or "" }}</td>
+					</tr>
+					<tr>
+						<td valign="top" class="email-body-cell">
+							<table role="presentation" class="email-body" border="0" cellpadding="0" cellspacing="0" width="100%">
+								<tr>
+									<td valign="top"><div>{{ without_remote_content(content) }}</div></td>
+								</tr>
+							</table>
+						</td>
+					</tr>
+					<tr>
+						<td valign="top" class="email-footer-cell {% if footer and 'with-divider' in footer %}filled{% endif %}">
+							<table role="presentation" class="email-footer" border="0" cellpadding="0" cellspacing="0" width="100%">
+								<tr>
+									<td valign="top" data-email-footer="true">{{ without_remote_content(footer) }}</td>
+								</tr>
+								<tr>
+									<td valign="top"><div class="print-html">{{ without_remote_content(print_html) }}</div></td>
+								</tr>
+							</table>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>

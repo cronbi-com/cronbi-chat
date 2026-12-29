@@ -51,6 +51,8 @@ after_migrate = [
 
 # The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.
 website_redirects = [{"source": "/", "target": "/raven", "redirect_http_status": 302}]
+# The frames of all mails in templates/emails use this. They carry the logo and fetch nothing.
+jinja = {"methods": ["cronbi_chat.setup.mail.without_remote_content"]}
 # After signing in as well. A manager opens /desk by typing it.
 role_home_page = {"Raven User": "raven"}
 # Raven's "add people" window works for a chat manager too.

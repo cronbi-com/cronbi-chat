@@ -1,0 +1,34 @@
+{#- Takes the place of Frappe's own frame for account mails. Frappe's frame loads the logo from the site,
+    and mail programs then warn about pictures from outside. The class names are those of Frappe's mail style. -#}
+<!DOCTYPE html>
+<html lang="{{ frappe.lang or 'tr' }}">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="color-scheme" content="light" />
+	<meta name="supported-color-schemes" content="light" />
+	<title>{{ subject or "" }}</title>
+</head>
+<body>
+	<table role="presentation" class="body-table auth-email" cellpadding="0" cellspacing="0">
+		<tr>
+			<td class="body-content" align="center" valign="top">
+				<!--[if mso]><table role="presentation" align="center" width="600" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+				<div class="email-card">
+					<div class="email-content">
+						{{ header or "" }}
+						{{ without_remote_content(content) }}
+					</div>
+					<div class="email-divider"></div>
+					<div class="email-footer">{% include "cronbi_chat/templates/emails/brand.html" %}</div>
+				</div>
+				<!--[if mso]></td></tr></table><![endif]-->
+				<div class="email-footer-meta">
+					<div data-email-footer="true">{{ without_remote_content(footer) }}</div>
+					<div class="print-html">{{ without_remote_content(print_html) }}</div>
+				</div>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>

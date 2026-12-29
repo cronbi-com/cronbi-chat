@@ -4,7 +4,8 @@ Frappe shows its own name and logo wherever a site has set none: in the password
 e-mail, on the sign-in page and in the browser tab. This fills those empty places
 on every `bench migrate`. What somebody chose on the site stays.
 
-E-mail programs do not show an SVG picture, so the logo is a PNG file.
+The logo here is for the pages. A mail must not load a picture, so the frames in
+`templates/emails/` carry the logo themselves.
 """
 
 from __future__ import annotations

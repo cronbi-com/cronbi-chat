@@ -148,6 +148,18 @@ Dosyada virüs varsa dosya kaydedilmez. Kutuda “Virüs bulundu, dosya kaydedil
 
 Virüs taramasını DevOps mühendisi açar. Tarama açılmadan önce kutuda sonuç yazmaz.
 
+## Bağlantı önizlemesi
+
+Mesajdaki bağlantının altında önizleme kartı çıkmaz. Bu kural bütün bağlantılar için geçerlidir. Video, harita ve toplantı bağlantıları da buna dahildir.
+
+Bağlantı mesajda durur ve basınca açılır. Yüklenen resimler, dosyalar, alıntılar ve belge kartları görünür.
+
+Kural eski mesajlar için de geçerlidir. Yayın sırasında sunucu onları kendisi düzeltir. Sizin bir şey yapmanız gerekmez.
+
+Mesaj yazılınca sunucu bağlantının sayfasını açmaz. Kanal ayarındaki bağlantı listesi eski resimleri göstermeye devam eder.
+
+Raven'in ayarlarında bağlantı önizlemesi seçeneği durur. Bu seçenek artık bir şeyi değiştirmez.
+
 ## Canlı destek görüşmesini silme
 
 Görüşmeler son mesajdan 3 yıl sonra kendiliğinden silinir. Ziyaretçi daha önce silinmesini isterse şunları yapın:

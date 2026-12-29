@@ -47,6 +47,7 @@ after_migrate = [
 	"cronbi_chat.live.retention.apply_on_migrate",
 	"cronbi_chat.antivirus.tell_state",
 	"cronbi_chat.setup.brand.apply_on_migrate",
+	"cronbi_chat.link_previews.hide_old_ones",
 ]
 
 # The site holds nothing but chat, so its bare address opens Raven. 302: a browser must not keep it for ever.
@@ -73,8 +74,12 @@ has_permission = {
 	"Raven Message": "cronbi_chat.live.retention.may_delete_message",
 }
 
-# A file is scanned for viruses before it is stored. The site config names the scanner.
-extend_doctype_class = {"File": ["cronbi_chat.antivirus.ScannedFile"]}
+extend_doctype_class = {
+	# A file is scanned for viruses before it is stored. The site config names the scanner.
+	"File": ["cronbi_chat.antivirus.ScannedFile"],
+	# A link in a message has no preview card.
+	"Raven Message": ["cronbi_chat.link_previews.MessageWithoutPreview"],
+}
 
 doc_events = {
 	# Channel membership decides who may open a panel, so adding people is guarded there.

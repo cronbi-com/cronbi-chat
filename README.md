@@ -13,7 +13,8 @@ Raven açık kaynak bir ekip sohbeti uygulamasıdır. Cronbi Chat, Raven'in yan�
 5. Mesaj yazarken “/” ile bağlı sitedeki ürünü mesaja ekler.
 6. Yeni mesajı tarayıcı bildirimiyle haber verir.
 7. Kanal ve özel yazışma açmayı sohbetin sahibine bırakır.
-8. Sitenin kök adresini Raven'e yönlendirir. Bu yüzden uygulamayı yalnız sohbet sitesine kurun.
+8. Mesajdaki bağlantının altında önizleme kartı göstermez.
+9. Sitenin kök adresini Raven'e yönlendirir. Bu yüzden uygulamayı yalnız sohbet sitesine kurun.
 
 Uygulama Raven'i değiştirmez. Raven ayrı kurulur ve ayrı güncellenir.
 

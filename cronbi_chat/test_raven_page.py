@@ -22,7 +22,7 @@ class TestPage(IntegrationTestCase):
 	def test_the_chat_page_gets_each_script_once(self):
 		for path in ("/raven", "/raven/", "/raven/Helpdesk/a-kanali", "/raven/dm-channel/x"):
 			body = self.answer(path)
-			for folder in ("urun-secimi", "takim", "bildirim", "yenileme"):
+			for folder in ("urun-secimi", "takim", "bildirim", "yenileme", "onizleme"):
 				self.assertEqual(body.count(f"/assets/cronbi_chat/{folder}/raven.js?v="), 1, path)
 			self.assertIn('<script type="module"', body.split("</head>")[0])
 			self.assertEqual(body.replace(page.script_tags(), ""), HTML)
